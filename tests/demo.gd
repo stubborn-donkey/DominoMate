@@ -74,6 +74,9 @@ func _ready() -> void:
 
 func _process(_d: float) -> void:
 	t += 1
+	if "--teletest" in OS.get_cmdline_user_args():   # 플레이 기록 보내기 검사 (--telemetry-test=주소 와 같이)
+		tele_step()
+		return
 	if "--savetest" in OS.get_cmdline_user_args():   # 힌트·못 놓는 칸·중간 저장/이어하기 검사
 		if t == 8:
 			main.coins = 10
@@ -270,3 +273,38 @@ func _move(p: Vector2) -> void:
 	var e := InputEventMouseMotion.new()
 	e.position = p
 	main._unhandled_input(e)
+
+# 플레이 기록 검사: 스테이지 1판을 정답으로 깨고 → 다시 하기 → 밀지 않고 끝내기 → 도전 모드 힌트 → 도전 끝
+var tstep := 0
+func tele_place_solution() -> void:
+	for tl in main.map.sol:
+		for x in tl:
+			main.map.doms.append({x = x.x, y = x.y, dir = x.dir, p = x.p})
+			main.hand.erase(x.p)
+
+func tele_step() -> void:
+	match tstep:
+		0:
+			if t < 5: return
+			main.start_level(0)
+			tele_place_solution()
+			main.try_push()
+			tstep = 1
+		1:
+			if main.phase != "result": return
+			main.replay()   # 다시보기로 또 끝나도 기록은 한 번만
+			tstep = 2
+		2:
+			if main.phase != "result": return
+			main.retry()
+			main.end_stage()   # 밀지 않고 끝내기 → giveup
+			main.new_run()
+			main.coins = 10
+			main.buy_hint()
+			main.run_over(false)
+			tstep = 3
+			t = 0
+		3:
+			if (main.tele.fs_queue.is_empty() and main.tele.ga_queue.is_empty()) or t > 300:
+				print("TELE_DONE fs=%d ga=%d" % [main.tele.fs_queue.size(), main.tele.ga_queue.size()])
+				main.get_tree().quit()

@@ -1,0 +1,15 @@
+rules_version = '2';
+// 플레이 기록 받는 규칙 (telemetry.gd)
+//  - 게임은 "events" 모음에 새 기록을 만들기만 할 수 있어요.
+//  - 읽기·고치기·지우기는 막혀 있어요. 기록은 Firebase 콘솔에서 주인만 봐요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /events/{id} {
+      allow create: if request.resource.data.keys().hasAll(['name', 'uid', 't'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() < 40
+        && request.resource.data.size() < 40;
+      allow read, update, delete: if false;
+    }
+  }
+}
