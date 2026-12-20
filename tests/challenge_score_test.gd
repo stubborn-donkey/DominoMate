@@ -1,0 +1,26 @@
+extends SceneTree
+const Score = preload("res://challenge_score.gd")
+
+func _init():
+	var run := Score.new_run()
+	run.merge({kills=48, chain=15, retries=3, bosses=1, hints=2, clean=9}, true)
+	var sample := Score.calculate(run,14,9)
+	assert(sample.total == 4080)
+	assert(sample.groups.values() == [2600,480,1140,-140])
+	assert(Score.calculate(run,14,21).total == 4085)
+	assert(Score.title(run,14) == "연쇄의 달인")
+	run = Score.new_run()
+	Score.commit_board(run,2,3,12,true,1)
+	assert(run.kills == 0 and run.chain == 0)
+	Score.commit_board(run,3,3,7,false,1)
+	run.bosses += 1
+	assert(Score.title(run,10) == "그랜드마스터")
+	Score.commit_board(run,1,2,6,false,1)
+	Score.commit_board(run,2,3,8,true,0)
+	assert(run.clean == 1 and run.chain == 8 and run.kills == 6)
+	assert(Score.calculate(run,11,0).total == 2410)
+	run = Score.restore({kills=2,chain=1,retries=3,bosses=0,coins=0})
+	assert(run.legacy and run.hints == 0 and run.clean == 0)
+	assert(Score.calculate(run,1,0).total == 0)
+	print("Challenge scoring OK")
+	quit()

@@ -299,6 +299,7 @@ func buy_hint() -> void:
 		RelicRules.consume(run,"book")
 		rail.notify_effect("book","무료 힌트")
 	hint_list.append(nxt)
+	run.hints += 1
 	save_run("stage")
 	show_hint()
 	sfx.play("click", -4.0)
@@ -339,7 +340,7 @@ func resume_run() -> void:
 	max_hp = d.max_hp
 	coins = d.coins
 	relics = d.relics
-	run = d.run
+	run = ChallengeScore.restore(d.run)
 	uid = d.uid
 	hand = d.hand.duplicate(true)
 	map = d.map.duplicate(true)
@@ -373,7 +374,7 @@ func new_run() -> void:
 	ui_last_hp = -1
 	clear_run_save()
 	mode = "challenge"
-	run = {kills = 0, coins = 0, chain = 0, retries = 0, bosses = 0}
+	run = ChallengeScore.new_run()
 	title.visible = false
 	screen = ""
 	hp = 5
@@ -384,6 +385,7 @@ func new_run() -> void:
 	relics = {}
 	if dev_on:   # 개발자 모드에서 고른 유물은 새 도전에도 처음부터 가짐
 		for k in dev_relics:
+			run.practice = true
 			relics[k] = 1
 			RelicRules.acquired(run, k)
 	uid = 0
@@ -818,8 +820,6 @@ func fire_event(e: Dictionary, now: float) -> void:
 			var d: Dictionary = map.doms[e.f.d]
 			anim.combo.append({x = d.x, y = d.y, t = e.t, n = e.n})
 		"land":
-			if mode == "challenge":
-				run.chain = maxi(run.chain, e.n)
 			buzz(12, 0.25)   # 도미노가 넘어져 닿을 때마다 약하게
 			# 연쇄가 길어질수록 조금씩 높아지고(신나게), 매번 살짝 다르게(기계음 같지 않게)
 			sfx.play("domino", -4.0, 0.95 + mini(e.n, 16) * 0.015 + randf_range(-0.06, 0.06))
@@ -915,7 +915,6 @@ func settle(result: Dictionary) -> void:
 		add_piece(special.k, special.el)
 	var fell = map.doms.filter(func(d): return d.get("fell", false))
 	coins += gain
-	run.kills += kills
 	run.coins += gain
 	for d in map.doms:
 		if not d.get("fell", false) and not d.get("fixed", false):
@@ -928,6 +927,7 @@ func settle(result: Dictionary) -> void:
 	board.build_dynamic()
 	ui()
 	var boss_alive = map.enemies.any(func(e): return e.type == "boss" and not e.get("dead", false))
+	ChallengeScore.commit_board(run, kills, map.enemies.size(), fell.size(), boss_alive, hp)
 	if hp <= 0:
 		return run_over(false)
 	save_run("between")
@@ -1164,173 +1164,42 @@ func skip_anim() -> void:
 	anim.ei = anim.ev.size()
 
 # =====================================================================
-# 도전 모드 최종 결과: 화면 가운데 큰 판에 이번 도전 기록을 한 줄씩 보여 줌
-#  숫자는 0부터 올라가고, 최고 기록을 넘으면 "최고 기록!" 딱지. 끝나면 버튼 두 개
-# =====================================================================
-var run := {kills = 0, coins = 0, chain = 0, retries = 0, bosses = 0}
-var best := {stage = 0, kills = 0, chain = 0, clears = 0}
+# 도전 모드 최종 결과
+const ChallengeScore = preload("res://challenge_score.gd")
+const ChallengeResult = preload("res://challenge_result.gd")
+var run := ChallengeScore.new_run()
+var best := {stage = 0, kills = 0, chain = 0, clears = 0, score = 0}
 var final_box: Control
 
-func run_over(won: bool) -> void:
+func run_over(_won: bool) -> void:
+	if final_box != null: return
 	clear_run_save()
 	res_panel.visible = false
-	var reach := stage   # 끝난 판 = 이번 도전의 기록 (끝없이 이어지므로 체력이 0이 된 판)
-	var news := {}
-	if reach > best.stage:
-		news.stage = true
-		best.stage = reach
-	if run.kills > best.kills:
-		news.kills = true
-		best.kills = run.kills
-	if run.chain > best.chain:
-		news.chain = true
-		best.chain = run.chain
+	var previous := best.duplicate()
+	var score := ChallengeScore.calculate(run, stage, hand.size())
+	if not run.practice:
+		best.stage = maxi(stage, best.stage)
+		best.kills = maxi(run.kills, best.kills)
+		best.chain = maxi(run.chain, best.chain)
+		if not run.get("legacy", false):
+			best.score = maxi(score.total, best.score)
 	write_save()
-	if final_box != null:
-		final_box.queue_free()
 	final_box = dim_layer()
-	final_box.visible = true
-	(final_box.get_child(0) as ColorRect).color = Color(0, 0, 0, 0.0)
-	final_box.create_tween().tween_property(final_box.get_child(0), "color:a", 0.8, 0.4)
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(14, 8)))
-	pc.custom_minimum_size = Vector2(300, 0)
-	final_box.get_child(1).add_child(pc)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
-	pc.add_child(v)
-	# 제목: 크게 쿵 박힘
-	var tl := shadow_label("도전 끝", Color("#e8323c"))
-	tl.add_theme_font_size_override("font_size", 24)
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(tl)
-	# 핵심 기록: 몇 스테이지까지 갔나 (가장 크게, 최고 기록이면 딱지)
-	var rec := HBoxContainer.new()
-	rec.alignment = BoxContainer.ALIGNMENT_CENTER
-	rec.add_theme_constant_override("separation", 6)
-	v.add_child(rec)
-	var rl := shadow_label("STAGE %d" % reach, Color("#facb42"))
-	rl.add_theme_font_size_override("font_size", 24)
-	rec.add_child(rl)
-	if news.has("stage"):
-		var nb := res_label("최고 기록!", Color("#ea8c2c"))
-		rec.add_child(nb)
-	var lp := floori((reach - 1) / 9.0)
-	var sl := (reach - 1) % 9 + 1
-	var sub := res_label("%d바퀴, 보스 %d번 처치" % [lp + 1, run.bosses], Color("#a3827c"))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	# 진행 막대: 이번 바퀴의 1~8판 + 보스, 지난 판 금색, 멈춘 판 빨강
-	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(0, 12)
-	bar.draw.connect(func():
-		var n := 9
-		var w := 24.0
-		var x0 := roundf((bar.size.x - n * (w + 2)) / 2)
-		for i in n:
-			var on := i + 1 < sl
-			var cur := i + 1 == sl
-			var col := Color("#facb42") if on else (Color("#e8323c") if cur else Color("#3e3541"))
-			var r := Rect2(x0 + i * (w + 2), 2, w if i < 8 else w + 6, 8)
-			bar.draw_rect(r.grow(1), Color("#18101d"))
-			bar.draw_rect(r, col))
-	v.add_child(bar)
-	var line := ColorRect.new()
-	line.color = Color("#6c473e")
-	line.custom_minimum_size = Vector2(0, 1)
-	v.add_child(line)
-	var rows := [
-		["쓰러뜨린 적", run.kills, "", news.has("kills")],
-		["모은 코인", run.coins, "", false],
-		["최고 연쇄", run.chain, "", news.has("chain")],
-		["다시 하기", run.retries, "번", false],
-	]
-	var t := 0.45
-	for rw in rows:
-		var r := HBoxContainer.new()
-		r.modulate.a = 0.0
-		v.add_child(r)
-		var a := res_label(rw[0], INK)
-		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(a)
-		if rw[3]:
-			var nw := res_label("최고 기록!", Color("#ea8c2c"))
-			nw.modulate.a = 0.0
-			r.add_child(nw)
-			var tw0 := nw.create_tween()
-			tw0.tween_interval(t + 0.5)
-			tw0.tween_property(nw, "modulate:a", 1.0, 0.05)
-			tw0.tween_callback(func(): sfx.play("ting", -3.0, 1.3))
-		var val := res_label("0" + rw[2], Color("#f5c542"))
-		val.custom_minimum_size = Vector2(44, 0)
-		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		r.add_child(val)
-		var tw := r.create_tween()
-		tw.tween_interval(t)
-		tw.tween_property(r, "modulate:a", 1.0, 0.12)
-		tw.tween_callback(func(): sfx.play("coin", -8.0, 0.9))
-		var target: int = rw[1]
-		var suf: String = rw[2]
-		tw.tween_method(func(x: float): val.text = str(int(round(x))) + suf, 0.0, float(target), 0.4)
-		t += 0.35
-	# 마지막 가방: 도미노 그림 한 줄
-	var bag := HBoxContainer.new()
-	bag.alignment = BoxContainer.ALIGNMENT_CENTER
-	bag.add_theme_constant_override("separation", 2)
-	bag.modulate.a = 0.0
-	v.add_child(bag)
-	var bl := res_label("가방 ", Color("#a3827c"))
-	bag.add_child(bl)
-	for i in mini(hand.size(), 14):
-		var ic := TextureRect.new()
-		ic.texture = piece_tex(hand[i])
-		bag.add_child(ic)
-	bag.create_tween().tween_interval(t).finished.connect(func(): bag.modulate.a = 1.0)
-	t += 0.3
-	# 최고 기록 한 줄
-	var bst := res_label("최고: STAGE %d, 연쇄 %d, 보스 %d번" % [best.stage, best.chain, best.clears], Color("#a3827c"))
-	bst.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bst.modulate.a = 0.0
-	v.add_child(bst)
-	bst.create_tween().tween_interval(t).finished.connect(func(): bst.modulate.a = 1.0)
-	# 버튼: 마지막에 나타남
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.modulate.a = 0.0
-	v.add_child(row)
-	var b1 := mk_btn("다시 도전", func():
-		final_box.queue_free()
-		final_box = null
-		go(new_run, "piece"), row)
-	b1.custom_minimum_size = Vector2(100, 24)
-	for st in ["normal", "hover", "pressed"]:
-		b1.add_theme_stylebox_override(st, pix_box(GOLD))
-	for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b1.add_theme_color_override(fc, Color("#301a0b"))
-	var to_menu := func(): show_screen("menu")
-	var b2 := mk_btn("처음 화면", func():
-		final_box.queue_free()
-		final_box = null
-		go(to_menu), row)
-	b2.custom_minimum_size = Vector2(100, 24)
-	row.create_tween().tween_interval(t + 0.3).finished.connect(func(): row.modulate.a = 1.0)
-	# 제목 쿵: 크게 시작해서 줄어들며 박힘 + 소리
-	tl.pivot_offset = Vector2(150, 20)
-	# 크기는 정수배(2배→1배)로만 바꿔 점이 뭉개지지 않게
-	tl.scale = Vector2(2, 2)
-	tl.modulate.a = 0.0
-	var tt := tl.create_tween()
-	tt.tween_property(tl, "modulate:a", 1.0, 0.08)
-	tt.tween_interval(0.06)
-	tt.tween_callback(func(): tl.scale = Vector2.ONE)
-	if won:
-		sfx.play("fanfare", -1.0)
-		buzz(160, 1.0)
+	var view := ChallengeResult.new()
+	final_box.get_child(1).add_child(view)
+	view.setup_view(self, previous, score)
+	final_box.show()
+	sfx.play("box_thud", -3.0)
+	buzz(120, 0.6)
+
+func leave_run_result(restart: bool) -> void:
+	if final_box == null: return
+	final_box.queue_free()
+	final_box = null
+	if restart:
+		go(new_run, "piece")
 	else:
-		sfx.play("box_thud", -3.0)
-		sfx.play("fail", -3.0, 1.0, 0.25)
-		buzz(220, 0.8)
+		go(func(): show_screen("menu"))
 
 # ----- 저장 (기기 안에 별 기록을 남김. 웹에서는 브라우저 저장소) -----
 const SAVE_PATH := "user://save.cfg"
@@ -1541,6 +1410,7 @@ func open_dev() -> void:
 		close_modal()
 		new_run()
 		stage = opt.get_selected_id()
+		run.practice = true
 		dev_fill()
 		start_stage(), row)
 	mk_btn("유물 고르기 (%d)" % dev_relics.size(), func(): open_dev_relics(open_dev), row)
@@ -1626,6 +1496,7 @@ func in_challenge() -> bool:
 func dev_apply_relics() -> void:
 	if not in_challenge():
 		return
+	run.practice = true
 	for k in relics.keys():
 		if not dev_relics.has(k):
 			relics.erase(k)
@@ -5495,6 +5366,7 @@ func build_side() -> void:
 		anim = null
 		mode = "challenge"
 		stage = opt.get_selected_id()
+		run.practice = true
 		if hand.size() < 12:
 			dev_fill()
 		start_stage()
@@ -6013,6 +5885,7 @@ func toggle_dev_solution() -> void:
 	show_sol = reveal
 	board.show_solution(reveal)
 	if reveal:
+		if mode == "challenge": run.practice = true
 		var result := check_solution(map, relics, hand)
 		var note := "정답 검증 성공" if result.alive == 0 else "정답 실패 · 적 %d 남음" % result.alive
 		if result.missing:
@@ -6025,6 +5898,7 @@ func toggle_dev_solution() -> void:
 	ui()
 
 func dev_fill() -> void:
+	if mode == "challenge": run.practice = true
 	for p in [["n", ""], ["n", ""], ["n", ""], ["n", "fire"], ["n", "water"], ["n", "elec"], ["big", ""], ["big", "elec"], ["split", ""], ["split", "water"]]:
 		add_piece(p[0], p[1])
 	sort_hand()
