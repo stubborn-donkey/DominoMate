@@ -152,12 +152,18 @@ const THINT := {
 	boss = "",
 }
 const RELICS := {
-	recycle = {n = "재활용 상자", d = "판이 끝나면 쓰러진 도미노 1개를 돌려받음"},
-	fire = {n = "불꽃 심장", d = "불 피해 +1"},
-	lucky = {n = "행운 동전", d = "캡슐이 4개 나옴"},
-	vital = {n = "튼튼한 몸", d = "최대 체력 +3, 체력 +3"},
-	shock = {n = "피뢰침", d = "감전이 대각선까지 퍼짐"},
-	coin = {n = "복주머니", d = "판이 끝날 때마다 코인 +1"},
+	fire = {n="화염의 심장", d="불 공격 피해 +1. 불 면역은 그대로 유지됩니다."},
+	pearl = {n="심해의 진주", d="물로 적을 처치하면 정산할 때 체력 1 회복. 9판 한 바퀴에 한 번."},
+	shock = {n="뇌전의 수정", d="젖은 칸에 전기가 흐르면 대각선으로 인접한 적도 감전됩니다."},
+	feather = {n="불사조의 깃털", d="체력이 바닥나면 체력 1로 부활합니다. 도전당 한 번."},
+	coin = {n="왕의 왕관", d="적이 남아도 판을 정산할 때 코인을 1개 더 받습니다."},
+	lucky = {n="여왕의 홀", d="다음 뽑기부터 4장 중 하나를 고릅니다. 유물 확률은 같습니다."},
+	shield = {n="기사의 방패", d="판 종료 시 피해가 2 이상이면 1 감소. 9판 한 바퀴에 한 번."},
+	bounty = {n="탐욕의 금화", d="한 판에 적을 3기 이상 처치하면 코인 2개를 더 받습니다."},
+	gear = {n="연쇄의 톱니", d="한 판에 도미노가 8개 이상 넘어지면 코인을 1개 더 받습니다."},
+	hourglass = {n="기억의 모래시계", d="획득 후 세 번째 판마다 다시 하기 1회 무료. 이월되지 않습니다."},
+	book = {n="마법사의 책", d="획득 후 세 번째 판마다 힌트 1회 무료. 이월되지 않습니다."},
+	twin = {n="쌍둥이 조각", d="넘어진 내 2칸·갈래 도미노 중 무작위 1개를 정산 때 돌려받습니다."}
 }
 
 # 두 방향 번호(8방향)의 차이: 0=같음, 1=45도, 2=90도 ...
@@ -225,7 +231,7 @@ class Sim:
 	var burnt := {}
 	var mirs := {}          # 반사벽에서 같은 방향으로 두 번 꺾이지 않게 (끝없이 도는 것 방지)
 	var press_t := -1.0     # 스위치가 눌린 때 (-1 = 안 눌림)
-	var out := {lines = [], hits = [], fx = [], falls = [], rolls = [], moves = [], wobbles = [], efalls = [], maxT = 0.0, press = -1.0}
+	var out := {terrain_fx = {}, lines = [], hits = [], fx = [], falls = [], rolls = [], moves = [], wobbles = [], efalls = [], maxT = 0.0, press = -1.0}
 
 	func _init(map: Dictionary, rel: Dictionary) -> void:
 		m = map
@@ -269,7 +275,15 @@ class Sim:
 	func line(x1, y1, x2, y2, el, k, t) -> void:
 		out.lines.append({x1 = x1, y1 = y1, x2 = x2, y2 = y2, el = el, k = k, t = t})
 
+	# 연출용 도착 시각. 여러 경로가 만날 때 가장 먼저 도착한 방향을 쓴다.
+	func terrain_hit(k: int, t: float, direction := Vector2i.RIGHT) -> void:
+		var cell := Vector2i(k % W, k / W)
+		if not out.terrain_fx.has(cell) or t < out.terrain_fx[cell].t:
+			out.terrain_fx[cell] = {kind = m.cells[k].t, t = t, direction = direction}
+
 	func wet_at(k: int, t: float) -> void:
+		if m.cells[k].t == "puddle":
+			terrain_hit(k, t)
 		if not wet.has(k):
 			wet[k] = t
 
@@ -599,6 +613,7 @@ class Sim:
 			if e >= 0 and hp[e] > 0:
 				hit(e, "elec", t, zap_dir.get(e))
 			if tt == "wire":
+				terrain_hit(k, t)
 				var dd: int = dom_at.get(k, -1)
 				if dd >= 0 and not fallen.has(dd):
 					q.append({d = dd, t = t, el = "elec", from = null})
@@ -625,6 +640,7 @@ class Sim:
 		while i < bq.size():
 			var k: int = bq[i][0]
 			var T: float = bq[i][1]
+			terrain_hit(k, T)
 			var x := k % W
 			var y := k / W
 			out.maxT = maxf(out.maxT, T + 1)
@@ -689,11 +705,13 @@ class Sim:
 			var x2 := x
 			var y2 := y
 			var T := t + dt
+			terrain_hit(k, T, Vector2i(vx, vy))
 			while inb(x2 + vx, y2 + vy) and m.cells[(y2 + vy) * W + x2 + vx].t == c.t:
 				line(x2, y2, x2 + vx, y2 + vy, el, "go", T)
 				x2 += vx
 				y2 += vy
 				T += 0.4
+				terrain_hit(y2 * W + x2, T, Vector2i(vx, vy))
 			touch(x2, y2, x2 + vx, y2 + vy, el, T, dt, false)
 			return "block"
 		var bl: int = balls.get(k, -1)
@@ -862,6 +880,7 @@ static func simulate(m: Dictionary, starts: Array, apply: bool, relics: Dictiona
 # 맵 만들기: 가방(손패) → 정답 배치 → 그 길목에 적
 # ===================================================================
 const FIXP := {k = "n", el = "", fixed = true}
+const FIXB := {k = "big", el = "", fixed = true}
 const FIXS := {k = "split", el = "", fixed = true}
 
 class Gen:
@@ -1147,8 +1166,12 @@ class Gen:
 					if randf() < 0.45:
 						d = (hf + (1 if randf() < 0.5 else 7)) % 8
 				var pi := -1
-				var p: Dictionary = FIXS if randf() < 0.35 and cfg.th != "normal" else FIXP
-				if not fx:
+				var p: Dictionary
+				if fx:
+					# 모든 테마에서 기본형 위주로 뽑고, 실제 경로와 정답은 아래에서 검증한다.
+					var roll := randf()
+					p = FIXP if roll < 0.6 else (FIXB if roll < 0.8 else FIXS)
+				else:
 					if avail.is_empty():
 						return null
 					pi = avail.pop_back()
