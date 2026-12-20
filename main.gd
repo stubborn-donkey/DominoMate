@@ -9,7 +9,7 @@ const COST := 4        # 블럭 더 뽑기 값
 const HINT_COST := 2   # 도전 모드 힌트 값 (코인): 정답의 첫 도미노 하나를 보여 줌
 const RUN_PATH := "user://run.save"   # 도전 모드 중간 저장 (앱을 꺼도 이어하기)
 const RETRY_COST := 3  # 도전 모드 다시 하기 값 (코인). 체력은 판이 끝날 때 남은 적만큼만 줄어요
-const NAV_BTN := Vector2(92, 26)   # 화면 위 이동 버튼(← 처음 화면 · ← 모드 고르기 · ← 테마 고르기 · ☰ 메뉴) 공통 크기
+const NAV_BTN := Vector2(92, 26)   # 화면 위 이동 버튼(← 처음 화면 · ← 모드 고르기 · ← 테마 고르기) 공통 크기
 const MSG_H := 18      # 판 위 안내 띠 줄 높이 (띠가 판을 가리지 않게 판은 그 아래에 맞춤)
 const LEFT_W := 112    # (예전 왼쪽 패널 너비: 결과 창 폭 등에 씀)
 const DOCK_H := 38     # 아래 얇은 줄 높이: 손패 · 목표/체력 · PUSH (사용자 A안)
@@ -22,7 +22,7 @@ var max_hp := 5
 var coins := 0
 var stage := 1
 var hand := []           # 가방(손패) 도미노들 {k, el, id}
-var relics := {}         # 가진 부적
+var relics := {}         # 가진 유물
 var uid := 0
 var map := {}            # 지금 판의 맵
 var kills := 0
@@ -117,7 +117,8 @@ var msg: Label
 const DominoTray = preload("res://domino_tray.gd")
 var dock: DominoTray
 var dir_btn: Button
-var view_btn: Button
+const BoardButton = preload("res://board_button.gd")
+var view_btn: BoardButton
 var push_btn: Button
 var side: PanelContainer
 var side_btn: Button
@@ -126,9 +127,28 @@ var cam_box: VBoxContainer   # 판 오른쪽 아래에 떠 있는 시점 버튼�
 var bag_list: GridContainer
 var bag_sub: Label
 var relic_lbl: Label
-const RELIC_SHORT := {recycle = "도미노 1개 회수", fire = "불 피해 +1", lucky = "캡슐 4개", vital = "체력 +3", shock = "감전 대각선도", coin = "판마다 코인 +1"}   # 메뉴 한 줄 설명용
-var relic_tip := ""   # 메뉴에서 마지막으로 누른 부적 (설명 유지용)
-var relic_row: HBoxContainer   # 메뉴의 부적 아이콘 6칸
+# 네 장일 때도 카드 안에 들어가는 두 줄 설명. 메뉴에서도 같은 문구를 쓴다.
+const RelicRules = preload("res://relic_rules.gd")
+const RelicRail = preload("res://relic_rail.gd")
+var rail: RelicRail
+const RELIC_EFFECT := {
+	fire = "불 공격 시\n피해 1 추가",
+	pearl = "물 처치로 1회복\n한 바퀴에 1회",
+	shock = "젖은 칸 대각선\n적도 감전",
+	feather = "체력 1로 부활\n도전당 1회",
+	coin = "매 판 정산 시\n코인 1개 추가",
+	lucky = "다음 뽑기부터\n4장 중 1장 선택",
+	shield = "피해 2 이상 -1\n한 바퀴에 1회",
+	bounty = "한 판에 3기 처치\n코인 2개 추가",
+	gear = "8개 이상 넘어짐\n코인 1개 추가",
+	hourglass = "3판마다 1회\n다시 하기 무료",
+	book = "3판마다 1회\n힌트 무료",
+	twin = "넘어진 특수 블록\n1개 회수",
+	recycle = "판 종료 시 넘어진\n도미노 1개 회수",
+	vital = "최대 체력 +3\n획득 시 3 회복"
+}
+var relic_tip := ""   # 메뉴에서 마지막으로 누른 유물 (설명 유지용)
+var relic_row: HBoxContainer   # 메뉴의 유물 아이콘 6칸
 var shop_btn: Button
 var tool_btns := {}
 var stage_result: Control
@@ -195,7 +215,7 @@ func _ready() -> void:
 			map.doms = []
 			begin_map("적 그림 확인")
 			board.spin = "--spin" in OS.get_cmdline_user_args()
-		if "--relics" in OS.get_cmdline_user_args():   # 부적 칸 모양 확인용: 부적 셋, 코인 5개
+		if "--relics" in OS.get_cmdline_user_args():   # 유물 칸 모양 확인용: 유물 셋, 코인 5개
 			for k in ["fire", "shock", "lucky"]:
 				relics[k] = true
 			coins = 5
@@ -271,9 +291,13 @@ func buy_hint() -> void:
 			nxt = [ti, si]
 	if nxt == null:
 		return say("더 볼 힌트 없음")
-	if coins < HINT_COST:
+	var cost := RelicRules.price(relics,run,"book",HINT_COST)
+	if coins < cost:
 		return say("코인 부족 (힌트 %d)" % HINT_COST)
-	coins -= HINT_COST
+	coins -= cost
+	if cost == 0:
+		RelicRules.consume(run,"book")
+		rail.notify_effect("book","무료 힌트")
 	hint_list.append(nxt)
 	save_run("stage")
 	show_hint()
@@ -335,12 +359,12 @@ func resume_run() -> void:
 	var note := stage_name() + " 이어하기"
 	if d.kind == "pushed":
 		# 민 뒤에 껐다 켜면 다시 하기와 같음: 다시 하기 값을 냄 (모자라면 있는 만큼)
-		var c := mini(coins, RETRY_COST)
+		var c := mini(coins, retry_price())
+		if retry_price() == 0: RelicRules.consume(run,"hourglass")
 		coins -= c
 		run.retries += 1
 		note += ", 코인 -%d" % c
-	begin_map(note)
-	hint_list = d.get("hint", [])
+	begin_map(note, d.get("hint", []))
 	if not hint_list.is_empty():
 		show_hint()
 
@@ -471,7 +495,7 @@ func par() -> int:
 	return n
 
 # 맵을 화면에 올리고 배치를 시작
-func begin_map(text: String) -> void:
+func begin_map(text: String, saved_hints: Array = []) -> void:
 	close_stage_result()
 	cam_man = null
 	kills = 0
@@ -480,7 +504,7 @@ func begin_map(text: String) -> void:
 	anim = null
 	res_panel.visible = false
 	snap = {map = map.duplicate(true), hand = hand.duplicate(true), coins = coins}
-	hint_list = []
+	hint_list = saved_hints
 	board.sol_only = []
 	save_run("stage")
 	board.build_terrain(map)
@@ -510,13 +534,16 @@ func reset_stage() -> void:
 	if mode == "stage":
 		say("처음 상태로 되돌림")
 	else:
-		say("처음 상태로, 코인 -%d" % RETRY_COST)
+		say("처음 상태로, 코인 -%d" % retry_price() if retry_price() else "무료 다시 하기")
 	ui()
 
 # 다시 하기 (스테이지 모드는 공짜, 도전 모드는 코인 RETRY_COST개)
-#  지금 가진 코인에서 값을 냄. 판 중에 뽑은 캡슐(도미노·부적)은 그대로 가지고 다시 시작
+#  지금 가진 코인에서 값을 냄. 판 중에 뽑은 캡슐(도미노·유물)은 그대로 가지고 다시 시작
+func retry_price() -> int:
+	return RelicRules.price(relics, run, "hourglass", RETRY_COST)
+
 func can_retry() -> bool:
-	return mode == "stage" or coins >= RETRY_COST
+	return mode == "stage" or coins >= retry_price()
 
 func retry() -> void:
 	if mode == "stage":
@@ -524,7 +551,11 @@ func retry() -> void:
 		reset_stage()
 		return
 	reset_stage()
-	coins -= RETRY_COST
+	var cost := retry_price()
+	coins -= cost
+	if cost == 0:
+		RelicRules.consume(run,"hourglass")
+		rail.notify_effect("hourglass","무료 재시도")
 	run.retries += 1
 	save_run("stage")
 	if not hint_list.is_empty():
@@ -723,6 +754,11 @@ func run_chain(ds: Array, slow: bool) -> void:
 	for h in o.hits:
 		var e: Dictionary = map.enemies[h.e]
 		ev.append({t = h.t, k = "hit", h = h, kill = e.get("dead", false) and e.deadT == h.t})
+	if relics.has("shock"):
+		for line in o.lines:
+			if line.k == "shock" and line.x1 != line.x2 and line.y1 != line.y2:
+				ev.append({t=line.t+0.5,k="shock"})
+				break
 	# 글자 효과(딸깍!, 덜컹 등)에 맞춰 나는 소리
 	for f in o.fx:
 		if FX_SOUND.has(f.txt):
@@ -770,6 +806,8 @@ const FX_SOUND := {
 # 연출 사건 하나가 일어날 때 (소리, 콤보 숫자, 히트스톱, 전멸 연출)
 func fire_event(e: Dictionary, now: float) -> void:
 	match e.k:
+		"shock":
+			rail.notify_effect("shock","대각선 감전")
 		"fxs":
 			sfx.play(e.s[0], e.s[1], e.s[2])
 		"fall":
@@ -788,6 +826,8 @@ func fire_event(e: Dictionary, now: float) -> void:
 			var fv2: Vector2i = Rules.D8[ld.dir]
 			board.debris(Vector3(ld.x + 0.5 + fv2.x * 0.55, 0.55, ld.y + 0.5 + fv2.y * 0.55), Board.FIXED_COL if ld.get("fixed", false) else Rules.EL[ld.p.el].c, ld.p.el, int(ld.p.get("skin", 0)))
 		"hit":
+			if e.h.el == "fire" and e.h.dmg >= 2 and relics.has("fire"):
+				rail.notify_effect("fire", "불 피해 +1")
 			if e.h.dmg and not e.kill:
 				sfx.play("enemy_crack", -2.0, randf_range(0.95, 1.05))   # 체력이 남은 말: 금 가는 소리
 			else:
@@ -831,33 +871,44 @@ func end_stage() -> void:
 		return end_level()
 	var alive = map.enemies.filter(func(e): return not e.get("dead", false))
 	kills = map.enemies.size() - alive.size()
-	var left := 0
-	for e in alive:
-		left += 3 if e.type == "boss" else 1
 	phase = "result"
 	ui()
-	var gain := kills + (0 if left else 2) + (1 if relics.has("coin") else 0)
-	# 결과 창이 왼쪽 좁은 칸에 뜨므로 짧은 줄로 나눠 씀 (쓰러진 도미노가 사라지는 규칙은 설명 창에)
-	if left:
-		say("남은 적 %d" % alive.size())
-		var btns := [["결과 받기", func(): settle(left, gain)]]
+	var result := RelicRules.outcome(relics,run,lap(),hp,max_hp,map)
+	var rows := [["처치 %d" % kills, "+%d" % kills]]
+	var buttons := []
+	var title_text := "클리어!"
+	var effects := []
+	if alive.is_empty():
+		rows.append(["전멸 보너스", "+2"])
+		buttons.append(["캡슐 받고 다음", func(): settle(result)])
+	else:
+		title_text = "적 %d 남음" % alive.size()
+		rows.append(["방패 적용" if result.shield else "남은 적", "체력 -%d" % result.loss, Color("#ff887d")])
+		buttons.append(["결과 받기", func(): settle(result)])
 		if can_retry():
-			btns.append(["다시 하기 (코인 %d)" % RETRY_COST, retry])
-		btns.append(["다시보기", replay])
-		result_card({title = "적 %d 남음" % alive.size(), sub = stage_name(), progress = slot(),
-			rows = [["처치 %d" % kills, "+%d" % kills], ["남은 적", "체력 -%d" % left, Color("#e8323c")]],
-			coin = coins + gain, coin_from = coins, note = "다시 하기: 코인 -%d" % RETRY_COST if can_retry() else "코인 부족"}, btns)
-		return
-	say("적 전멸!")
-	var rws := [["처치 %d" % kills, "+%d" % kills], ["전멸 보너스", "+2"]]
-	if relics.has("coin"):
-		rws.append([Rules.RELICS.coin.n, "+1"])
-	result_card({title = "클리어!", sub = stage_name(), progress = slot(), rows = rws, coin = coins + gain, coin_from = coins},
-		[["캡슐 받고 다음", func(): settle(0, gain)], ["다시보기", replay]])
+			buttons.append(["다시 하기 (코인 %d)" % retry_price() if retry_price() else "무료 다시 하기", retry])
+	if result.pearl: effects.append("진주 +1")
+	if result.revive: effects.append("부활")
+	if not result.special.is_empty(): effects.append("특수 1개 회수")
+	if not result.bonus.is_empty():
+		var extra: int = result.gain - kills - (2 if alive.is_empty() else 0)
+		rows.append(["유물 보너스", "+%d" % extra])
+	buttons.append(["다시보기", replay])
+	result_card({title=title_text, sub=stage_name(), progress=slot(), rows=rows,
+		coin=coins+result.gain, coin_from=coins, note=" · ".join(effects)}, buttons)
+	rail.show_result(result)
 
-func settle(left: int, gain: int) -> void:
+func settle(result: Dictionary) -> void:
+	if phase != "result": return
+	phase = "between"
+	var left: int = result.loss
+	var gain: int = result.gain
+	RelicRules.commit(run,result,lap())
+	hp = result.hp
+	if not result.special.is_empty():
+		var special: Dictionary = Rules.pick(result.special)
+		add_piece(special.k, special.el)
 	var fell = map.doms.filter(func(d): return d.get("fell", false))
-	hp -= left
 	coins += gain
 	run.kills += kills
 	run.coins += gain
@@ -1041,6 +1092,7 @@ func _notification(what: int) -> void:
 var quit_open := false
 
 func back_pressed() -> void:
+	if rail and rail.dismiss(): return
 	if dock.details.visible:
 		dock.details.hide()
 		return
@@ -1051,6 +1103,9 @@ func back_pressed() -> void:
 		boss_entry.finish()
 		return
 	if logo_layer and logo_layer.visible:
+		return
+	if end_prompt:
+		close_modal()
 		return
 	if quit_open:
 		quit_open = false
@@ -2780,7 +2835,7 @@ func build_guide() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 3)
 	v.add_child(head)
-	var names := ["조작", "모드", "속성", "적", "부적"]
+	var names := ["조작", "모드", "속성", "적", "유물"]
 	for i in names.size():
 		var b := mk_btn(names[i], func(): guide_tab(i), head)
 		b.custom_minimum_size = Vector2(52, 22)
@@ -2835,9 +2890,9 @@ func build_guide() -> void:
 	guide_piece(grid, "queen_none", "퀸  (중간보스)", [["체력 여러 칸", gold], ["색 = 약점 속성", tan]])
 	guide_piece(grid, "king_none", "킹  (보스)", [["체력 여러 칸", gold], ["색 = 약점 속성", tan]])
 	p3.add_child(guide_text("- 말 색 = 속성 (속성 탭)\n- 머리 위 하트 = 체력"))
-	# 부적: 도전 모드 캡슐에서 나오는 지속 효과
+	# 유물: 도전 모드 캡슐에서 나오는 지속 효과
 	var pr := guide_scroll(v)
-	pr.add_child(guide_text("[color=#f5c542]부적[/color]\n- 도전 모드 캡슐에서 획득, 그 도전 끝까지 효과 유지\n- 최대 6개, 아래 줄 메뉴의 부적 칸에서 확인"))
+	pr.add_child(guide_text("[color=#f5c542]유물[/color]\n- 도전 모드 캡슐에서 획득, 그 도전 끝까지 효과 유지\n- 미보유 유물이 있으면 뽑기당 %d%% 확률로 한 장 등장\n- 최대 6개, 메뉴에서 유물을 누르면 효과 확인" % RELIC_PERCENT))
 	var rg := VBoxContainer.new()
 	rg.add_theme_constant_override("separation", 4)
 	pr.add_child(rg)
@@ -2860,7 +2915,7 @@ func guide_text(t: String) -> RichTextLabel:
 	rt.text = "\n".join(ls)
 	return rt
 
-# 부적 카드: 아이콘 + 이름 + 효과
+# 유물 카드: 아이콘 + 이름 + 효과
 func guide_relic(parent: Node, k: String) -> void:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(5, 3)))
@@ -2870,7 +2925,7 @@ func guide_relic(parent: Node, k: String) -> void:
 	r.add_theme_constant_override("separation", 6)
 	pc.add_child(r)
 	var ic := TextureRect.new()
-	ic.texture = icon_tex("r_" + k)
+	ic.texture = charm(k)
 	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -2881,10 +2936,10 @@ func guide_relic(parent: Node, k: String) -> void:
 	v.add_theme_constant_override("separation", 0)
 	r.add_child(v)
 	var n := Label.new()
-	n.text = Rules.RELICS[k].n
+	n.text = RelicRules.info(k).n
 	n.add_theme_color_override("font_color", Color("#facb42"))
 	v.add_child(n)
-	var l := small_wide(Rules.RELICS[k].d)
+	var l := small_wide(RelicRules.info(k).d)
 	l.add_theme_color_override("font_color", Color("#e5cfa1"))
 	v.add_child(l)
 
@@ -3398,23 +3453,48 @@ func r_el3() -> String:
 		return Rules.THE[cap_th]
 	return Rules.pick(["fire", "water", "elec"])
 
-var gacha_force := ""   # 시험용: "relic" 이면 부적만
-func roll_cap() -> Dictionary:
-	var r := randf()
-	if gacha_force == "relic":
-		r = 0.0
-	if r < 0.12:
-		var left := Rules.RELICS.keys().filter(func(k): return not relics.has(k))
-		if left.size() > 0:
-			return {relic = Rules.pick(left), rar = "부적", cc = Color("#a3827c")}
-	if r < 0.2:
-		return {heal = 3, rar = "회복", cc = Color("#e2a940")}
-	if r < 0.45:
-		return {items = [["big", r_el()], ["n", ""], ["n", ""]], rar = "2칸 꾸러미", cc = Color("#3aa0ff")}
-	if r < 0.6:
-		return {items = [["split", r_el()], ["n", ""], ["n", ""]], rar = "갈래 꾸러미", cc = Color("#facb42")}
-	# 1칸 꾸러미: 일반 4개 + 속성 하나 섞일 수 있음
-	return {items = [["n", ""], ["n", ""], ["n", ""], ["n", ""], ["n", r_el3()]], rar = "1칸 꾸러미", cc = Color("#a8dbc6")}
+# 유물은 카드 수와 무관하게 한 번만 판정한다. 나머지 보상은 종류별로 비복원 추출.
+const RELIC_PERCENT := 7
+var gacha_force := ""   # tests/demo.gd --relic 전용
+
+func capsule_options() -> Array:
+	var count := 4 if relics.has("lucky") else 3
+	var options := []
+	var missing := Rules.RELICS.keys().filter(func(k): return not relics.has(k))
+	if relics.size() < RelicRules.LIMIT and (gacha_force == "relic" or randi_range(1, 100) <= RELIC_PERCENT):
+		missing.shuffle()
+		for k in missing.slice(0, mini(count, RelicRules.LIMIT-relics.size()) if gacha_force == "relic" else 1):
+			options.append({relic = k, rar = "유물", cc = Color("#5cdbb0")})
+	# 체력이 가득 찬 일반 테마에서도 네 가지 선택지를 보장한다.
+	var weights := {single = 40, big = 25, split = 15, mixed = 6}
+	if hp < max_hp:
+		weights.heal = 8
+	while options.size() < count:
+		var total := 0
+		for weight in weights.values():
+			total += weight
+		var roll := randi_range(1, total)
+		for kind in weights.keys():
+			roll -= weights[kind]
+			if roll <= 0:
+				options.append(capsule_reward(kind))
+				weights.erase(kind)
+				break
+	options.shuffle()
+	return options
+
+func capsule_reward(kind: String) -> Dictionary:
+	match kind:
+		"heal":
+			return {heal = mini(3, max_hp - hp), rar = "회복", cc = Color("#e2a940")}
+		"big":
+			return {items = [["big", r_el()], ["n", ""], ["n", ""]], rar = "2칸 꾸러미", cc = Color("#3aa0ff")}
+		"split":
+			return {items = [["split", r_el()], ["n", ""], ["n", ""]], rar = "갈래 꾸러미", cc = Color("#facb42")}
+		"mixed":
+			return {items = [["big", ""], ["split", ""]], rar = "혼합 꾸러미", cc = Color("#c7a4ff")}
+		_:
+			return {items = [["n", r_el3()], ["n", ""], ["n", ""], ["n", ""], ["n", ""]], rar = "1칸 꾸러미", cc = Color("#a8dbc6")}
 
 func gacha(mode: String) -> void:
 	if mode == "shop":
@@ -3427,19 +3507,15 @@ func gacha(mode: String) -> void:
 	var idx := (nxt - 1) % 9
 	cap_th = Rules.STAGES[idx].th
 	gacha_tws.clear()
-	var opts := []
-	for i in (4 if relics.has("lucky") else 3):
-		# 같은 부적이 두 장 나오지 않게 (겹치면 다시 뽑기)
-		var o := roll_cap()
-		for tries in 8:
-			if not (o.has("relic") and opts.any(func(q): return q.get("relic", "") == o.relic)):
-				break
-			o = roll_cap()
-		if o.has("relic") and opts.any(func(q): return q.get("relic", "") == o.relic):
-			o = {items = [["n", r_el()], ["n", r_el()], ["n", r_el()], ["n", r_el()]], rar = "1칸 꾸러미", cc = Color("#a8dbc6")}
-		opts.append(o)
-	clear_modal("판 보상 캡슐" if mode == "free" else "블럭 더 뽑기")
-	add_text("캡슐 등장! 하나 고르면 다음 스테이지로" if mode == "free" else "%d코인 사용, 하나 고르면 가방에 추가" % COST)
+	var opts := capsule_options()
+	clear_modal("판 보상 캡슐" if mode == "free" else "캡슐 뽑기")
+	var banner := modal_box.get_child(-1) as Label
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.custom_minimum_size.y = 22
+	banner.draw.connect(MenuArt.heading.bind(banner, font_bold, banner.text))
+	banner.text = ""
+	add_text("다음 판으로 가져갈 보상을 하나 고르세요" if mode == "free" else "%d코인 사용   ·   원하는 보상을 하나 고르세요" % COST)
+	(modal_box.get_child(-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3449,7 +3525,7 @@ func gacha(mode: String) -> void:
 	for i in n_opt:
 		var o: Dictionary = opts[i]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(118 if n_opt < 4 else 92, 124)
+		b.custom_minimum_size = Vector2(124 if n_opt < 4 else 94, 128)
 		b.focus_mode = Control.FOCUS_NONE
 		b.clip_contents = true   # 캡슐은 카드 위 가장자리에서 떨어져 들어옴
 		b.add_theme_stylebox_override("normal", pix_box(WSLAB, Vector2(4, 6)))
@@ -3458,9 +3534,9 @@ func gacha(mode: String) -> void:
 		# 카드 글: 첫 줄 이름(캡슐 색), 아래는 같은 도미노끼리 묶어 "1칸 ×3" 처럼 짧게
 		var t := ""
 		if o.has("relic"):
-			t = Rules.RELICS[o.relic].n + "\n" + RELIC_SHORT.get(o.relic, "")
+			t = RELIC_EFFECT[o.relic]
 		elif o.has("heal"):
-			t = "체력 +3"
+			t = "체력 %d 회복" % o.heal
 		else:
 			# 종류(1칸·2칸·갈래) → 속성(일반·불·물·전기) 순으로 정렬, 일반도 "일반"을 붙여 글자 줄을 맞춤
 			var kord := ["n", "big", "split"]
@@ -3484,6 +3560,10 @@ func gacha(mode: String) -> void:
 				gacha_skip()
 				return
 			gacha_lock = true
+			var source := b.global_position + Vector2(b.size.x/2, 24)
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for card_button in row.get_children():
+				card_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			sfx.play("get_item", -3.0)
 			# 고른 카드: 금빛으로 번쩍 커짐, 나머지는 흐려짐 → 잠깐 뒤 받기
 			for c in row.get_children():
@@ -3497,11 +3577,10 @@ func gacha(mode: String) -> void:
 				gacha_lock = false
 				if o.has("relic"):
 					relics[o.relic] = 1
-					if o.relic == "vital":
-						max_hp += 3
-						hp += 3
+					RelicRules.acquired(run,o.relic)
+					side_open = false
 				elif o.has("heal"):
-					hp = mini(max_hp, hp + 3)
+					hp = mini(max_hp, hp + o.heal)
 				else:
 					for it in o.items:
 						add_piece(it[0], it[1])
@@ -3516,13 +3595,21 @@ func gacha(mode: String) -> void:
 						stage += 1
 					start_stage()
 				else:
-					say("캡슐 획득: %s" % o.rar)
+					if o.has("relic"):
+						relic_tip = o.relic
+						say("")
+					else:
+						say("캡슐 획득 · " + o.rar)
 					save_run("stage" if phase == "place" else "pushed")
-					ui()))
+					ui()
+				if o.has("relic"):
+					rail.acquire(o.relic,source)))
 		row.add_child(b)
 	# 다 열리면 고를 수 있음 (누르면 바로 다 열림)
 	get_tree().create_timer(0.35 + 0.22 * n_opt + 0.75).timeout.connect(func(): gacha_lock = false)
-	if Rules.THE.has(cap_th):
+	if opts.any(func(o): return o.has("relic")):
+		add_text("유물은 선택하면 이번 도전이 끝날 때까지 자동 적용됩니다", true)
+	elif Rules.THE.has(cap_th):
 		add_text("%s 테마 캡슐: %s 도미노 확률 높음" % [Rules.TNAME[cap_th], Rules.EL[Rules.THE[cap_th]].n], true)
 	elif cap_th == "normal":
 		add_text("노말 테마 캡슐: 무속성 도미노만", true)
@@ -3560,11 +3647,16 @@ func build_capsule_card(b: Button, o: Dictionary, t: String, i: int) -> void:
 	item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	item.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	if o.has("relic"):
-		item.texture = icon_x("r_" + o.relic, 2)
+		item.texture = charm(o.relic, 2)
 	elif o.has("heal"):
 		item.texture = icon_x("heart", 2)
 	else:
 		item.texture = piece_x({k = o.items[0][0], el = o.items[0][1]}, 2)
+		if o.items[0][0] == "big" and o.items[1][0] == "split":
+			var pair := Image.create(50, 44, false, Image.FORMAT_RGBA8)
+			pair.blit_rect(item.texture.get_image(), Rect2i(0,0,24,44), Vector2i.ZERO)
+			pair.blit_rect(piece_x({k="split",el=""},2).get_image(), Rect2i(0,0,24,44), Vector2i(26,0))
+			item.texture = ImageTexture.create_from_image(pair)
 	item.size = Vector2(44, 46)
 	item.position = Vector2(cx - 22, 20)
 	item.modulate.a = 0.0
@@ -3589,7 +3681,7 @@ func build_capsule_card(b: Button, o: Dictionary, t: String, i: int) -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cap.add_child(top)
 	# 이름 + 내용 글
-	var nm := res_label(o.rar, cc.lightened(0.25))
+	var nm := res_label(Rules.RELICS[o.relic].n if o.has("relic") else o.rar, cc.lightened(0.25))
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nm.position = Vector2(0, 52)
 	nm.size = Vector2(W, 14)
@@ -3617,13 +3709,22 @@ func build_capsule_card(b: Button, o: Dictionary, t: String, i: int) -> void:
 			grid.add_child(res_label(ln.substr(sp + 1), INK))
 		else:
 			grid.columns = 1
-			var one := res_label(ln, INK if grid.get_child_count() == 0 else Color("#a3827c"))   # 부적: 이름 아래 효과는 흐린 글씨
+			var one := res_label(ln, Color("#fff2ce") if grid.get_child_count() == 0 else Color("#9de7cc"))
 			one.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			grid.add_child(one)
 	stg.add_child(body)
+	var pick := res_label("유물 선택" if o.has("relic") else "선택",Color("#fff2cb"))
+	pick.position = Vector2(5,103)
+	pick.size = Vector2(W-10,20)
+	pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pick.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pick.add_theme_stylebox_override("normal",pix_box(JADE if o.has("relic") else WOOD,Vector2.ZERO))
+	pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stg.add_child(pick)
+	pick.modulate.a = 0.0
 	var d := 0.05 + 0.22 * i
 	var tw := stg.create_tween()
-	gacha_tws.append([tw, cap, top, rays, item, nm, body, cx])
+	gacha_tws.append([tw, cap, top, rays, item, nm, body, cx, pick])
 	tw.tween_interval(d)
 	tw.tween_callback(func(): sfx.play("click", -10.0, 0.7 + 0.1 * i))
 	tw.tween_property(cap, "position:y", 4.0, 0.42).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
@@ -3643,6 +3744,7 @@ func build_capsule_card(b: Button, o: Dictionary, t: String, i: int) -> void:
 	tw.tween_property(item, "position:y", 5.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(cap, "modulate:a", 0.0, 0.25).set_delay(0.1)
 	tw.tween_property(nm, "modulate:a", 1.0, 0.2).set_delay(0.15)
+	tw.tween_property(pick, "modulate:a", 1.0, 0.2).set_delay(0.25)
 	tw.tween_property(body, "modulate:a", 1.0, 0.2).set_delay(0.25)
 	tw.chain().tween_property(rays, "modulate", Color(1, 1, 1, 0.7), 0.4)
 	# 빛줄기는 돌리지 않고(도트가 뭉개짐) 천천히 밝아졌다 어두워짐
@@ -3664,6 +3766,7 @@ func gacha_skip() -> void:
 		g[4].position.y = 5.0
 		g[5].modulate.a = 1.0
 		g[6].modulate.a = 1.0
+		g[8].modulate.a = 1.0
 	gacha_tws.clear()
 	gacha_lock = false
 
@@ -3702,7 +3805,15 @@ func cap_half(c: Color, top: bool) -> ImageTexture:
 					col = Color("#ea8c2c") if y == 0 else Color("#a2642f")   # 금띠 아래쪽
 			img.set_pixel(x, y, ol if edge and r > 0.8 else col)
 	if not top:
-		img.set_pixel(w / 2, 0, Color("#fff0a0"))   # 가운데 징
+		# 황동 걸쇠와 청록색 보석
+		img.fill_rect(Rect2i(7,0,6,5),ol)
+		img.fill_rect(Rect2i(8,0,4,5),Color("#b86732"))
+		img.fill_rect(Rect2i(8,0,4,4),Color("#ffcf64"))
+		img.fill_rect(Rect2i(9,1,2,2),Color("#238075"))
+		img.set_pixel(9,1,Color("#abffe4"))
+		for col in [4,15]:
+			img.fill_rect(Rect2i(col,2,1,6),Color("#995234"))
+			img.set_pixel(col,2,Color("#ffdd82"))
 	img.resize(w * 2, h * 2, Image.INTERPOLATE_NEAREST)
 	var tx := ImageTexture.create_from_image(img)
 	_tex[key] = tx
@@ -3872,12 +3983,14 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	dock.position = Vector2(0, vp.y - dh)
 	dock.size = Vector2(vp.x, DOCK_H)
 	hud_t = lerpf(hud_t, 0.0 if animating else 1.0, 1.0 - exp(-delta * 10.0))   # 메뉴 버튼은 결과 중에도 보임
-	hud.position = Vector2(2, 2 - 24 * (1.0 - hud_t))
+	hud.position = Vector2(0, 2 - 36 * (1.0 - hud_t))
 	hud.visible = not title.visible and hud_t > 0.01
 	# 메뉴는 왼쪽에서 나와 덮음 (판은 그대로 보임)
 	side.position = Vector2(-(SIDE_W + 4) * (1.0 - side_t), 0)
 	side.size = Vector2(SIDE_W, vp.y)
 	side.visible = side_t > 0.01
+	side_shade.visible = side.visible
+	side_shade.color = Color(0.07, 0.04, 0.1, 0.46 * side_t)
 	dock.visible = not title.visible and dock_t > 0.01
 	update_flash()
 	if title.visible and screen == "menu" and view3d.visible:
@@ -3887,7 +4000,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	msg.modulate.a = lerpf(msg.modulate.a, ma, k * (3 if ma > 0.5 else 8))
 	msg.visible = msg.modulate.a > 0.02 and not title.visible
 	msg.size = Vector2(msg.custom_minimum_size.x, MSG_H - 2)
-	msg.position = Vector2((vp.x - msg.size.x) / 2.0, 3)
+	msg.position = Vector2((vp.x - msg.size.x + SIDE_W * side_t) / 2.0, 3)
 	# 결과 창: 오른쪽에 세로로 (아래 줄 위)
 	push_btn.disabled = phase != "place"
 	dock.update_push(push_ready())
@@ -3899,13 +4012,14 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	res_tab.size = Vector2.ZERO
 	res_tab.position = Vector2(vp.x - res_tab.get_combined_minimum_size().x - 2, vp.y / 2.0 - 14)
 	update_result()
-	cam_btn.disabled = cam_man == null   # 카메라를 직접 움직였을 때만 밝아짐
+	cam_btn.visible = cam_man != null
 	cam_box.visible = dock.visible and not dock.details.visible and dock_t > 0.5 and not side_open and not res_panel.visible
 	cam_box.size = Vector2.ZERO
-	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(6, dh + 4)
+	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(1, dh + 2)
 	# 카메라 목표: 기본은 판 전체가 화면에 꽉 차게
 	var top_pad := 11 if mode == "stage" else 4
-	var area := Rect2(2, top_pad, vp.x - 4 - SIDE_W * res_k, vp.y - dh - top_pad - 2)   # 결과 패널이 나오면 왼쪽 남은 자리에 판을 맞춤
+	var pad := 39 if mode == "challenge" and not relics.is_empty() and not animating and not res_panel.visible else 2
+	var area := Rect2(pad, top_pad, vp.x - 2 * pad - SIDE_W * res_k, vp.y - dh - top_pad - 2)   # 결과 패널이 나오면 왼쪽 남은 자리에 판을 맞춤
 	var pit := stage_pitch()
 	var tgt = board.fit_params(area, vp, pit)
 	var yaw := 0.0
@@ -3947,7 +4061,8 @@ func stage_pitch() -> float:
 func snap_camera() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var top_pad := 11 if mode == "stage" else 4
-	var tgt = board.fit_params(Rect2(2, top_pad, vp.x - 4, vp.y - DOCK_H - top_pad - 2), vp, stage_pitch())
+	var pad := 39 if mode == "challenge" and not relics.is_empty() else 2
+	var tgt = board.fit_params(Rect2(pad, top_pad, vp.x - 2 * pad, vp.y - DOCK_H - top_pad - 2), vp, stage_pitch())
 	board.size = tgt.size
 	board.focus = tgt.focus
 	board.off = tgt.off
@@ -4244,6 +4359,8 @@ func _draw_overlay() -> void:
 # =====================================================================
 func _unhandled_input(ev: InputEvent) -> void:
 	if stage_result != null:
+		return
+	if side_open and not (ev is InputEventKey and ev.keycode in [KEY_B, KEY_H]):
 		return
 	if map.is_empty() or modal.visible or help.visible or dock.details.visible:
 		return
@@ -4606,7 +4723,7 @@ const ICONS := {
 	play = ["kk.....", "kkkk...", "kkkkkk.", "kkkkkkk", "kkkkkk.", "kkkk...", "kk....."],
 	book = ["ooooooooo", "okeeeeeeo", "okeyyyyeo", "okeeeeeeo", "okeyyyyeo", "okeeeeeeo", "okeeeeeeo", "ooooooooo", ".olllllll", ".oooooooo"],
 	gear = ["...ll...", ".l.ll.l.", "..llll..", "llloolll", "llloolll", "..llll..", ".l.ll.l.", "...ll..."],
-	# 부적 아이콘 (9x9)
+	# 유물 아이콘 (9x9)
 	r_recycle = ["....o....", "...ono...", "..onnno..", "oooonoooo", "ommmnmmmo", "ommmmmmmo", "ommmmmmmo", "ooooooooo"],
 	r_fire = ["....o....", "...oeo...", "...oeeo..", "..oeyeo..", ".oeyyyeo.", ".oeylyeo.", "oeyllyyeo", "oeyyyyyeo", ".ooooooo."],
 	r_lucky = ["..ooooo..", ".oyyyyyo.", "oyyylyyyo", "oylllllyo", "oyylllyyo", "oyylylyyo", ".oyyyyyo.", "..ooooo.."],
@@ -4633,6 +4750,16 @@ const ICONS := {
 	stud = [".ooo.", "olyyo", "oyyyo", "oyydo", ".ooo."],   # 금 징 (칸 제목 앞)
 	flag = ["oo.......", "osffffo..", "osfffffo.", "osffffo..", "osoooo...", "os.......", "os.......", "oo......."],
 }
+const RelicArt = preload("res://relic_art.gd")
+const JADE := [Color("#21605a"), Color("#120e18"), Color("#64c6a6"), Color("#153637")]
+const JADE_H := [Color("#30766a"), Color("#120e18"), Color("#95edc6"), Color("#194641")]
+
+func charm(key: String, scale := 1) -> ImageTexture:
+	var id := "charm_%s_%d" % [key,scale]
+	if not _tex.has(id):
+		_tex[id] = RelicArt.texture({"lucky":"scepter","coin":"crown"}.get(key,key), scale)
+	return _tex[id]
+
 func icon_tex(name: String) -> ImageTexture:
 	var key := "icon" + name
 	if _tex.has(key):
@@ -4770,9 +4897,8 @@ func build_ui() -> void:
 	# 위 왼쪽: 메뉴 버튼 하나만 (설명·전체 화면은 메뉴 안)
 	hud = VBoxContainer.new()
 	ui_root.add_child(hud)
-	side_btn = mk_btn("☰ 메뉴", toggle_side, hud)
-	side_btn.custom_minimum_size = Vector2(64, NAV_BTN.y)   # 16:9에서 첫 줄 왼쪽 폰을 가리지 않게
-	side_btn.add_theme_color_override("font_color", Color("#facb42"))
+	side_btn = BoardButton.new(BoardButton.Symbol.MENU, "메뉴", toggle_side)
+	hud.add_child(side_btn)
 	tool_btns.quick_sol = mk_btn("정답", toggle_dev_solution, hud)
 	tool_btns.quick_sol.visible = false
 	chip_top = VBoxContainer.new()   # (예전 판 이름 칩 자리: 이제 안 씀)
@@ -4789,16 +4915,12 @@ func build_ui() -> void:
 	# (방향 화살표 버튼은 뺌: 방향은 칸을 누른 채 끌어서 정하거나, 이어 놓으면 자동)
 	# 시점 버튼: 패널이 아니라 판 화면 오른쪽 아래 구석에 떠 있음 (판을 보는 방법이라 판 옆에)
 	cam_box = VBoxContainer.new()
-	cam_box.add_theme_constant_override("separation", 3)
+	cam_box.add_theme_constant_override("separation", 0)
 	ui_root.add_child(cam_box)
-	view_btn = mk_btn("", toggle_view, cam_box)
-	view_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	view_btn.custom_minimum_size = Vector2(30, 26)
-	cam_btn = mk_btn("", func(): cam_man = null, cam_box)
-	cam_btn.icon = icon_big("reset")
-	cam_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cam_btn.custom_minimum_size = Vector2(30, 26)
-	cam_btn.tooltip_text = "시점 초기화"
+	cam_btn = BoardButton.new(BoardButton.Symbol.RESET, "시점 초기화", func(): cam_man = null)
+	cam_box.add_child(cam_btn)
+	view_btn = BoardButton.new(BoardButton.Symbol.TOP, "위에서 보기", toggle_view)
+	cam_box.add_child(view_btn)
 	push_btn = mk_btn("", try_push, dock)
 	push_btn.tooltip_text = "도미노 밀기"
 	dock.setup(font_bold, chip_grid, push_btn)
@@ -4813,6 +4935,9 @@ func build_ui() -> void:
 	res_tab = mk_btn("◀ 결과", func(): res_hidden = false, ui_root)
 	res_tab.custom_minimum_size = Vector2(0, 28)
 	res_tab.visible = false
+	rail = RelicRail.new()
+	rail.game = self
+	ui_root.add_child(rail)
 	build_side()   # 메뉴 패널 (왼쪽에서 나옴)
 	# 가운데 창 (캡슐, 게임 오버)
 	modal = dim_layer()
@@ -4849,7 +4974,7 @@ func build_ui() -> void:
 	ui_root.move_child(title, modal.get_index())   # 설명·개발자 창이 처음 화면 위에 뜨도록
 
 # ----- 오른쪽 메뉴 -----
-# 카드(묶음) 여러 개: 가방 / 부적 / 설정 / 이번 판 / 개발자
+# 카드(묶음) 여러 개: 가방 / 유물 / 설정 / 이번 판 / 개발자
 func card(parent: Node, title: String) -> VBoxContainer:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", pix_box(PAPER, Vector2(6, 4)))
@@ -4893,7 +5018,8 @@ func toggle_row(parent: Node, t: String, cb: Callable) -> Button:
 	l.add_theme_color_override("font_color", INK)
 	r.add_child(l)
 	var b := mk_btn("", cb, r)
-	b.custom_minimum_size = Vector2(46, 0)
+	b.custom_minimum_size = Vector2(46, 32)
+	b.accessibility_name = t
 	return b
 
 # 켜짐/꺼짐: 글씨 버튼 대신 도트로 그린 밀어 끼우는 스위치 (화면 통일 12-18)
@@ -4998,17 +5124,84 @@ func grip_tex(hot: bool) -> ImageTexture:
 	_tex[key] = t
 	return t
 
+const MenuArt = preload("res://menu_art.gd")
+var side_options := false
+var end_prompt := false
+var side_shade: ColorRect
+
+# 가격은 버튼의 일부다. 가격 영역도 같은 터치로 처리한다.
+func draw_price(button: Button, amount: int, dy: int) -> void:
+	var x := int(button.size.x)-39
+	var y := floori(button.size.y/2)-9+dy
+	button.draw_rect(Rect2(x,y+1,33,16), Color("#231724"))
+	button.draw_rect(Rect2(x+1,y,31,18), Color("#231724"))
+	button.draw_texture(icon_tex("coin2"),Vector2(x+4,y+3))
+	button.draw_string(font_bold,Vector2(x+20,y+13),str(amount),HORIZONTAL_ALIGNMENT_LEFT,-1,11,
+			Color("#ffdb81") if coins >= amount else Color("#ff9582"))
+
+func price_action(button: Button, label: String, amount: int) -> void:
+	button.draw.connect(func():
+		if mode != "challenge":
+			return
+		var dy := 1 if button.button_pressed else 0
+		button.draw_string(font_bold,Vector2(0,19+dy),label,HORIZONTAL_ALIGNMENT_CENTER,int(button.size.x)-38,11,Color("#fff0d4"))
+		var price := RelicRules.price(relics,run,"book" if button==tool_btns.hint else "hourglass",amount)
+		if price > 0:
+			draw_price(button, price, dy)
+		else:
+			button.draw_string(font_bold,Vector2(button.size.x-34,19+dy),"무료",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#8ffadc")))
+
+func side_action(label: String, cb: Callable, parent: Container) -> Button:
+	var b := mk_btn(label, cb, parent)
+	b.custom_minimum_size.y = 29
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_stylebox_override("normal", pix_box(WSLAB))
+	b.add_theme_stylebox_override("hover", pix_box(WSLAB_H))
+	b.add_theme_stylebox_override("pressed", pix_box(WSLAB_D))
+	return b
+
+func side_page(options: bool) -> void:
+	side_options = options
+	tool_btns.side_scroll.scroll_vertical = 0
+	tool_btns.play_page.visible = not options
+	tool_btns.options_page.visible = options
+	for tab in [tool_btns.play_tab, tool_btns.options_tab]:
+		var active: bool = (tab == tool_btns.options_tab) == options
+		tab.add_theme_stylebox_override("normal", pix_box(WOOD if active else WSLAB))
+		tab.add_theme_stylebox_override("hover", pix_box(WOOD_H if active else WSLAB_H))
+		tab.add_theme_color_override("font_color", Color("#fff0cc") if active else INK)
+
+func confirm_end_turn() -> void:
+	if phase != "place":
+		return
+	end_prompt = true
+	var info := "남은 적만큼 체력을 잃습니다." if mode == "challenge" else "이번 시도는 실패로 기록됩니다."
+	show_modal("밀지 않고 끝낼까요?", info, [["취소", close_modal], ["끝내기", func():
+		close_modal()
+		side_open = false
+		end_stage()]])
+
 func build_side() -> void:
+	side_shade = ColorRect.new()
+	side_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	side_shade.hide()
+	ui_root.add_child(side_shade)
+	side_shade.gui_input.connect(func(event):
+		if side_open and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			toggle_side())
 	side = PanelContainer.new()
-	side.add_theme_stylebox_override("panel", pix_box(DARKWOOD, Vector2(6, 5)))
+	side.add_theme_stylebox_override("panel", pix_box([Color("#39212a"), Color("#170f1c"), Color("#aa663f"), Color("#6c3832")], Vector2(10, 8)))
+	side.draw.connect(MenuArt.frame.bind(side))
 	ui_root.add_child(side)
 	var outer := VBoxContainer.new()
 	side.add_child(outer)
 	var head := HBoxContainer.new()
 	outer.add_child(head)
 	var tl := Label.new()
-	tl.text = "☰ 메뉴"
+	tool_btns.side_title = tl
+	tl.add_theme_font_override("font", font_bold)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	tl.add_theme_color_override("font_color", Color("#fff0a0"))
 	head.add_child(tl)
 	mk_btn("?", func(): help.visible = true, head).custom_minimum_size = Vector2(24, 0)
@@ -5017,31 +5210,67 @@ func build_side() -> void:
 		var w := DisplayServer.window_get_mode()
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if w == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN), head)
 	icon_btn("close", toggle_side, head)
+	for button in head.get_children():
+		if button is Button:
+			button.custom_minimum_size = Vector2(28, 26)
+			button.add_theme_stylebox_override("normal", pix_box(WSLAB))
+	var tabs := HBoxContainer.new()
+	outer.add_child(tabs)
+	tool_btns.play_tab = side_action("이번 판", func(): side_page(false), tabs)
+	tool_btns.options_tab = side_action("설정", func(): side_page(true), tabs)
 	var ss := ScrollContainer.new()
 	ss.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ss.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(ss)
+	tool_btns.side_scroll = ss
 	var sv := VBoxContainer.new()
 	sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sv.add_theme_constant_override("separation", 5)
+	sv.add_theme_constant_override("separation", 3)
 	ss.add_child(sv)
-	# 캡슐 · 부적: 한 줄 아이콘 칸 (사용자 요청). 왼쪽 캡슐 뽑기 버튼, 오른쪽 부적 6칸
-	var c1 := card(sv, "캡슐과 부적")
+	tool_btns.play_page = sv
+	var options := VBoxContainer.new()
+	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ss.add_child(options)
+	tool_btns.options_page = options
+	var summary := Control.new()
+	summary.custom_minimum_size.y = 78
+	summary.draw.connect(MenuArt.medals.bind(summary, font_bold, dock))
+	sv.add_child(summary)
+	tool_btns.summary = summary
+	var chest := PanelContainer.new()
+	chest.add_theme_stylebox_override("panel", pix_box(WSLAB_D, Vector2(4, 2)))
+	sv.add_child(chest)
+	var c1 := VBoxContainer.new()
+	chest.add_child(c1)
+	c1.add_theme_constant_override("separation", 1)
 	bag_list = GridContainer.new()   # 예전 가방 목록 (메뉴에선 안 보임)
 	bag_list.visible = false
 	c1.add_child(bag_list)
 	tool_btns.sel_name = small("")
 	tool_btns.sel_name.visible = false
 	c1.add_child(tool_btns.sel_name)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	c1.add_child(row)
 	shop_btn = Button.new()
 	shop_btn.focus_mode = Control.FOCUS_NONE
-	shop_btn.custom_minimum_size = Vector2(34, 30)
-	shop_btn.icon = capsule_tex(Color("#ff6b3d"), 16)
-	shop_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	shop_btn.tooltip_text = "캡슐 뽑기 (코인 %d)" % COST
+	shop_btn.custom_minimum_size.y = 30
+	shop_btn.accessibility_name = "캡슐 뽑기 %d코인" % COST
+	shop_btn.tooltip_text = shop_btn.accessibility_name
+	c1.add_child(shop_btn)
+	var capsule := capsule_tex(Color("#ff6552"), 24)
+	shop_btn.draw.connect(func():
+		var down := 1 if shop_btn.button_pressed else 0
+		var ready := coins >= COST and phase == "place"
+		var w := int(shop_btn.size.x)
+		if ready:
+			shop_btn.draw_rect(Rect2(2,2+down,w-4,3),Color("#a6f8d3"))
+			shop_btn.draw_rect(Rect2(2,23+down,w-4,4),Color("#3bb89d"))
+			for pt in [Vector2(9,10),Vector2(37,18)]:
+				pt.y += down
+				shop_btn.draw_rect(Rect2(pt-Vector2(2,0),Vector2(5,1)),Color("#fffbd3"))
+				shop_btn.draw_rect(Rect2(pt-Vector2(0,2),Vector2(1,5)),Color("#fffbd3"))
+		shop_btn.draw_texture(capsule,Vector2(13,2+down))
+		shop_btn.draw_string(font_bold,Vector2(0,19+down),"캡슐 뽑기",HORIZONTAL_ALIGNMENT_CENTER,w,11,
+				Color("#152429") if ready else Color("#fff0d4"))
+		draw_price(shop_btn, COST, down))
 	shop_btn.pressed.connect(func():
 		if phase != "place":
 			return
@@ -5049,53 +5278,22 @@ func build_side() -> void:
 			gacha("shop")
 		else:
 			say("코인 부족 (필요 %d, 보유 %d)" % [COST, coins]))
-	var cost := HBoxContainer.new()   # 오른쪽 아래 딱지: 동전 + 값
-	cost.add_theme_constant_override("separation", 2)
-	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ci := TextureRect.new()
-	ci.texture = icon_tex("coin")
-	ci.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	ci.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pl := Label.new()
-	pl.text = "뽑기"
-	pl.add_theme_color_override("font_color", INK)
-	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cost.add_child(pl)
-	cost.add_child(ci)
-	var cl := Label.new()
-	cl.text = str(COST)
-	cl.add_theme_color_override("font_color", INK)
-	cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cost.add_child(cl)
-	var ccol := VBoxContainer.new()
-	ccol.add_theme_constant_override("separation", 0)
-	ccol.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ccol.add_child(shop_btn)
-	ccol.add_child(cost)
-	cost.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(ccol)
-	var bar := ColorRect.new()
-	bar.color = Color("#a49b98")
-	bar.custom_minimum_size = Vector2(1, 0)
-	row.add_child(bar)
 	relic_row = HBoxContainer.new()
 	relic_row.add_theme_constant_override("separation", 2)
-	var rcol := VBoxContainer.new()   # 부적 칸 + 바로 밑 설명
-	rcol.add_theme_constant_override("separation", 2)
-	rcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(rcol)
-	rcol.add_child(relic_row)
+	c1.add_child(relic_row)
 	bag_sub = Label.new()
-	bag_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bag_sub.custom_minimum_size = Vector2(120, 0)
-	bag_sub.add_theme_color_override("font_color", Color("#a49b98"))
-	rcol.add_child(bag_sub)
+	bag_sub.custom_minimum_size.y = 28
+	bag_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bag_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bag_sub.add_theme_constant_override("line_spacing", 0)
+	bag_sub.add_theme_color_override("font_color", Color("#efca96"))
+	c1.add_child(bag_sub)
 	tool_btns.shop_card = c1
 	tool_btns.relic_card = c1
 	relic_lbl = small("")
 	relic_lbl.visible = false
 	c1.add_child(relic_lbl)
-	var c3 := card(sv, "설정")
+	var c3 := card(options, "소리와 진동")
 	tool_btns.prev = toggle_row(c3, "경로 미리보기", toggle_prev)
 	tool_btns.prev.get_parent().visible = dev_on   # 미리보기는 튜토리얼 전용, 설정 줄은 개발자만
 	tool_btns.follow = toggle_row(c3, "연쇄 따라가기", func():
@@ -5116,7 +5314,7 @@ func build_side() -> void:
 	sl.max_value = 10
 	sl.step = 1
 	sl.value = round(volume * 10)
-	sl.custom_minimum_size = Vector2(80, 16)
+	sl.custom_minimum_size = Vector2(124, 32)
 	sl.focus_mode = Control.FOCUS_NONE
 	pix_slider(sl)
 	sl.value_changed.connect(func(v):
@@ -5139,8 +5337,10 @@ func build_side() -> void:
 		write_save()
 		buzz(30, 0.6)
 		ui())
-	var c4 := card(sv, "이번 판")
-	tool_btns.retry = wide_btn("다시 하기", func():
+	tool_btns.resume = menu_btn("계속하기", false, toggle_side, sv)
+	var actions := HBoxContainer.new()
+	sv.add_child(actions)
+	tool_btns.retry = side_action("다시 하기", func():
 		if phase != "place":
 			return
 		if not map.doms.any(func(d): return not d.get("fixed", false)):
@@ -5149,15 +5349,21 @@ func build_side() -> void:
 		if not can_retry():
 			say("코인 부족 (필요 %d)" % RETRY_COST)
 			return
-		retry(), c4)
-	tool_btns.hint = wide_btn("힌트 (코인 %d)" % HINT_COST, func():
-		side_open = false   # 메뉴를 닫아야 판 위 힌트가 보임
-		buy_hint(), c4)
-	wide_btn("밀지 않고 끝내기", func():
-		if phase == "place":
-			end_stage(), c4)
-	tool_btns.sol = wide_btn("", toggle_dev_solution, c4)
-	wide_btn("처음 화면으로", func(): show_title(mode == "stage"), c4)
+		side_open = false
+		retry(), actions)
+	tool_btns.hint = side_action("", func():
+		side_open = false
+		buy_hint(), actions)
+	price_action(tool_btns.retry, "다시 하기", RETRY_COST)
+	price_action(tool_btns.hint, "힌트", HINT_COST)
+	tool_btns.hint.accessibility_name = "힌트 %d코인" % HINT_COST
+	var exits := HBoxContainer.new()
+	sv.add_child(exits)
+	tool_btns.finish = side_action("밀지 않고 끝내기", confirm_end_turn, exits)
+	tool_btns.finish.add_theme_color_override("font_color", Color("#ffab85"))
+	side_action("처음 화면으로", func(): show_title(mode == "stage"), exits)
+	tool_btns.sol = wide_btn("", toggle_dev_solution, sv)
+	side_page(false)
 	var dev := VBoxContainer.new()
 	dev.visible = false
 	var dt := wide_btn("개발자 도구 ▼", func(): dev.visible = not dev.visible, sv)
@@ -5403,6 +5609,7 @@ func show_modal(title: String, body: String, btns: Array) -> void:
 	modal.visible = true
 
 func close_modal() -> void:
+	end_prompt = false
 	modal.visible = false
 
 func res_label(t: String, col: Color, size := 12) -> Label:
@@ -5639,6 +5846,9 @@ func set_pixel(on: bool) -> void:
 
 func toggle_view() -> void:
 	view = 1 - view
+	if cam_man != null:
+		cam_man.pitch = stage_pitch()
+		cam_man.yaw = 0.0
 	ui()
 
 func toggle_prev() -> void:
@@ -5647,6 +5857,8 @@ func toggle_prev() -> void:
 
 func toggle_side() -> void:
 	side_open = not side_open
+	if side_open:
+		side_page(false)
 	relic_tip = ""
 	ui()
 
@@ -5781,7 +5993,9 @@ func flash_ctl(c: Control, col: Color) -> void:
 	c.create_tween().tween_property(c, "modulate", Color.WHITE, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func ui() -> void:
+	# 보상 수령 직후에도 보관함 너비에 이전 체력·코인 칸이 합산되지 않도록 한다.
 	for c in chip_top.get_children() + chip_grid.get_children():
+		c.get_parent().remove_child(c)
 		c.queue_free()
 	# 아래 줄 정보는 꼭 필요한 것만: 스테이지 모드 = 목표 개수, 도전 모드 = 체력 · 코인
 	var chips := []
@@ -5809,11 +6023,10 @@ func ui() -> void:
 		for d in map.get("doms", []):
 			if not d.get("fixed",false): placed_count += 1
 	dock.refresh(g, sel_key, mode == "stage", par(), placed_count, stars.get(level,0), fails.get(level,false))
-	view_btn.text = ""
-	view_btn.icon = icon_big("v_top" if view == 1 else "v_tilt")
+	view_btn.symbol = BoardButton.Symbol.TOP if view == 1 else BoardButton.Symbol.TILT
 	view_btn.tooltip_text = "위에서 보기" if view == 1 else "비스듬히 보기"
 	push_btn.disabled = phase != "place"
-	side_btn.text = "☰ 메뉴"
+	view_btn.accessibility_name = view_btn.tooltip_text
 	# 오른쪽 메뉴: 가방 목록
 	for c in bag_list.get_children():
 		c.queue_free()
@@ -5829,49 +6042,54 @@ func ui() -> void:
 	var placed := 0
 	if not map.is_empty():
 		placed = map.doms.filter(func(d): return not d.get("fell", false) and not d.get("fixed", false)).size()
-	if Rules.RELICS.has(relic_tip):
-		bag_sub.text = RELIC_SHORT.get(relic_tip, Rules.RELICS[relic_tip].d)
+	if relics.has(relic_tip):
+		bag_sub.text = RelicRules.info(relic_tip).n + "\n" + RELIC_EFFECT[relic_tip].replace("\n", " ")
 	elif relic_tip == "-":
-		bag_sub.text = "빈 부적 칸"
+		bag_sub.text = "빈 유물 칸"
 	else:
-		bag_sub.text = "눌러서 효과 보기"
+		bag_sub.text = "유물 %d/6   ·   눌러서 효과 보기" % relics.size() if relics.size() else "유물 0/6   ·   캡슐에서 획득"
 	var sp = sel_p()
 	tool_btns.sel_name.text = ("고른 도미노: " + Rules.pname(sp)) if sp != null else "" 
 	var rl := []
 	for k in relics:
-		rl.append("%s: %s" % [Rules.RELICS[k].n, Rules.RELICS[k].d])
+		rl.append("%s: %s" % [RelicRules.info(k).n, RelicRules.info(k).d])
 	relic_lbl.text = "\n".join(rl) if rl.size() > 0 else "없음, 캡슐에서 획득"
-	# 캡슐 버튼: 코인이 충분하면 금색, 모자라면 종이색
 	var can := phase == "place" and coins >= COST
-	for st in ["normal", "pressed", "disabled"]:
-		shop_btn.add_theme_stylebox_override(st, pix_box(GOLD if can else PAPER2, Vector2.ZERO))
-	shop_btn.add_theme_stylebox_override("hover", pix_box(GOLD_H if can else PAPER, Vector2.ZERO))
-	shop_btn.modulate = Color(1, 1, 1) if can else Color(1, 1, 1, 0.75)
-	# 부적 6칸: 가진 부적은 아이콘, 빈 칸은 어두운 네모. 누르면 설명이 위에 떠요
+	var mint := [Color("#66dfba"),Color("#151421"),Color("#c3ffe4"),Color("#166555")]
+	var mint_hover := [Color("#85edc7"),Color("#151421"),Color("#efffdb"),Color("#22695c")]
+	shop_btn.add_theme_stylebox_override("normal", pix_box(mint if can else JADE))
+	shop_btn.add_theme_stylebox_override("hover", pix_box(mint_hover if can else JADE_H))
+	shop_btn.add_theme_stylebox_override("pressed", pix_box(mint if can else WSLAB_D))
+	shop_btn.queue_redraw()
+	# 유물 6칸: 가진 유물은 아이콘, 빈 칸은 어두운 네모. 누르면 설명이 위에 떠요
 	for c in relic_row.get_children():
 		c.queue_free()
 	var owned := []
 	for k in relics:
 		owned.append(k)
-	for i in Rules.RELICS.size():
+	for i in RelicRules.LIMIT:
 		var rb := Button.new()
 		rb.focus_mode = Control.FOCUS_NONE
-		rb.custom_minimum_size = Vector2(20, 20)
+		rb.custom_minimum_size = Vector2(24, 25)
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if i < owned.size():
 			var rk: String = owned[i]
-			rb.icon = icon_tex("r_" + rk)
+			rb.icon = charm(rk)
 			rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			rb.tooltip_text = "%s: %s" % [Rules.RELICS[rk].n, Rules.RELICS[rk].d]
-			for st in ["normal", "pressed"]:   # 누른 부적은 금색으로 표시 (이름은 금색 칸 + 아래 효과)
-				rb.add_theme_stylebox_override(st, pix_box(GOLD if rk == relic_tip else PAPER2, Vector2.ZERO))
+			rb.tooltip_text = "%s: %s" % [RelicRules.info(rk).n, RelicRules.info(rk).d]
+			for st in ["normal", "pressed"]:   # 누른 유물은 금색으로 표시 (이름은 금색 칸 + 아래 효과)
+				rb.add_theme_stylebox_override(st, pix_box(GOLD if rk == relic_tip else WSLAB_H, Vector2.ZERO))
 			rb.add_theme_stylebox_override("hover", pix_box(GOLD_H, Vector2.ZERO))
 			rb.pressed.connect(func():
 				relic_tip = rk
 				ui())
 		else:
-			rb.tooltip_text = "빈 부적 칸"
+			rb.tooltip_text = "빈 유물 칸"
+			rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			rb.icon = icon_tex("stud")
+			rb.modulate = Color(0.56,0.44,0.54)
 			for st in ["normal", "pressed", "hover"]:
-				rb.add_theme_stylebox_override(st, pix_box(TRAY, Vector2.ZERO))
+				rb.add_theme_stylebox_override(st, pix_box(WSLAB, Vector2.ZERO))
 			rb.pressed.connect(func():
 				relic_tip = "-"
 				ui())
@@ -5892,7 +6110,14 @@ func ui() -> void:
 	tool_btns.follow.get_parent().visible = dev_on
 	tool_btns.pixel.get_parent().visible = dev_on
 	tool_btns.prev.get_parent().visible = dev_on
-	tool_btns.retry.text = "다시 하기" if mode == "stage" else "다시 하기 (코인 %d)" % RETRY_COST
+	tool_btns.side_title.text = ("%02d  %s" % [level+1, Rules.LEVELS[level].n]) if mode == "stage" else "도전  %s" % stage_name()
+	tool_btns.summary.visible = mode == "stage"
+	tool_btns.summary.queue_redraw()
+	tool_btns.retry.text = "다시 하기" if mode == "stage" else ""
+	tool_btns.retry.accessibility_name = "다시 하기" if mode == "stage" else "다시 하기 %d코인" % retry_price()
+	tool_btns.hint.accessibility_name = "힌트 %d코인" % RelicRules.price(relics,run,"book",HINT_COST)
+	tool_btns.retry.queue_redraw()
+	tool_btns.hint.queue_redraw()
 	tool_btns.hint.visible = mode == "challenge"   # 힌트는 도전 모드만 (스테이지 모드는 퍼즐이라 없음)
 	tool_btns.shop_card.get_parent().visible = mode == "challenge"
 	tool_btns.relic_card.get_parent().visible = mode == "challenge"
@@ -5907,7 +6132,7 @@ const HELP_MODE := """[color=#f5c542]스테이지 모드[/color]
 [color=#ff8a4a]도전 모드[/color]
 - 무작위 맵 8판 + 보스, 매번 다른 판
 - 체력 5, 판이 끝날 때 남은 적 수만큼 체력 감소, 0이면 끝
-- 적 처치 = 코인, 코인으로 캡슐 뽑기(도미노·부적)
+- 적 처치 = 코인, 코인으로 캡슐 뽑기(도미노·유물)
 - 판 끝나면 캡슐 하나 무료, 남은 도미노는 다음 판으로
 - 다시 하기: 코인 3 (체력은 안 깎임)
 """
