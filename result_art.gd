@@ -13,6 +13,9 @@ func setup(owner_result) -> void:
 	size = Vector2(W,H)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_NEAREST
+	load_portraits()
+
+func load_portraits() -> void:
 	for e in result.game.map.enemies:
 		var kind := "queen" if e.get("kind","") == "mid" else Pieces.kind(e.type)
 		var el := Sprites.elem(e)
@@ -120,8 +123,8 @@ func tower(x:int,t:float,gold:bool):
 	box(9,-31,2,21,"cc902d" if gold else "b39c86")
 	draw_set_transform(Vector2.ZERO)
 
-func frame(t:float):
-	var gold:bool=result.earned==7 and t>=result.star_time(2)
+func frame(t:float, gilded := false):
+	var gold:bool=gilded or (result.earned==7 and t>=result.star_time(2))
 	var rim:="ffed8f" if gold else "a39faa"
 	var mid:="ecaa2e" if gold else "5e5a75"
 	var shade:="88401d" if gold else "373046"
@@ -224,7 +227,7 @@ func stars(t:float):
 			wave(p,age)
 			sparks(p,age,14)
 
-func remaining(t:float):
+func remaining(t:float, base_y := 129, max_h := 68, brightness := 1.0):
 	# 실제 남은 말만 체스판에 착지한다. 한꺼번에 몰리지 않게 중심부터 펼친다.
 	var n:=standing.size()
 	var gap:=mini(40,floori(154./maxi(1,n)))
@@ -237,24 +240,24 @@ func remaining(t:float):
 		var delay:=.38+minf(.26,z*.08)
 		var u:=clampf((t-delay+.23)/.23,0.,1.)
 		if u==0:continue
-		var h:=mini(70,gap*2) if e.type=="boss" else mini(68,gap*2)
+		var h:=mini(max_h + (2 if e.type=="boss" else 0),gap*2)
 		var w:=roundf(h*tex.get_width()/float(tex.get_height()))
 		var bounce:=sin(PI*clampf((t-delay)/.15,0,1))
-		var y:=roundf(129-10*(1-u*u)-4*bounce)
+		var y:=roundf(base_y-10*(1-u*u)-4*bounce)
 		var r:=mini(gap-2,int(w*.8))
-		box(x-roundf(r*.5),127,r,4,"221725")
+		box(x-roundf(r*.5),base_y-2,r,4,"221725")
 		var angle:=sin(TAU*clampf((t-.60)/.55,0,1))*.12
 		draw_set_transform(Vector2(x,y),angle)
 		var dest:=Rect2(-floorf(w*.5),-h,w,h)
 		if highlights.has(idx):
 			for d in [Vector2.UP, Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN]:
 				draw_texture_rect(highlights[idx],Rect2(dest.position+d,dest.size),false,Color(1,1,1,u))
-		draw_texture_rect(tex,dest,false,Color(1,1,1,u))
+		draw_texture_rect(tex,dest,false,Color(brightness,brightness,brightness,u))
 		draw_set_transform(Vector2.ZERO)
 		if t>=delay and t<delay+.27:
 			var p:=(t-delay)/.27
 			for s in [-1,1]:
-				var q:=Vector2(x+s*(r*.45+13*p),128-7*sin(PI*p)).round()
+				var q:=Vector2(x+s*(r*.45+13*p),base_y-1-7*sin(PI*p)).round()
 				draw_rect(Rect2(q,Vector2(3,2)),Color(1,.62,.23,1-p))
 
 func trophies(t:float):

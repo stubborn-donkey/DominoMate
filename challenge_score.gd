@@ -47,3 +47,12 @@ static func title(run: Dictionary, stage: int) -> String:
 	if stage >= 5 and run.hints == 0: return "전략가"
 	if stage >= 5 and run.retries == 0: return "승부사"
 	return "도전 기록"
+
+# 이번 판을 확정하면 늘어나는 점수. 가방 정산은 도전 종료 때만 적용한다.
+static func board_gain(run: Dictionary, stage: int, kills: int, enemies: int, fallen: int, boss_alive: bool, hp: int, boss: bool) -> int:
+	var projected := run.duplicate()
+	commit_board(projected, kills, enemies, fallen, boss_alive, hp)
+	var passed := hp > 0 and not boss_alive
+	if passed and boss:
+		projected.bosses += 1
+	return calculate(projected, stage + int(passed), 0).raw - calculate(run, stage, 0).raw
