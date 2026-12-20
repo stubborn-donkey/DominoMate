@@ -162,6 +162,7 @@ static func build(type: String, element: String = "default") -> Node3D:
 			var g=Color("#ffbf39")
 			_part(r,lathe(BASE+[[.164,.495],[.129,.826],[.264,.88],[.264,.963],[.17,.993],[.266,1.205],[0,1.205]]),c)
 			_part(r,lathe([[.30,.166],[.30,.223],[.28,.223]]),g)
+			var crown_start := r.get_child_count()
 			_part(r,lathe([[.207,1.082],[.32,1.26],[.32,1.314],[0,1.314]]),g)
 			var ink=Color("#392338")
 			_part(r,lathe([[.221,1.064],[.243,1.133],[.17,1.133]]),ink)
@@ -169,6 +170,8 @@ static func build(type: String, element: String = "default") -> Node3D:
 			box(r,ink,0,1.623,0,.425,.10,.086)
 			box(r,ink,0,1.213,.285,.128,.128,.076,.785)
 			box(r,c,0,1.213,.329,.075,.075,.019,.785)
+			r.set_meta("crown_start", crown_start)
+			r.set_meta("crown_y", 1.064)
 		"pawn": _part(r,lathe(BASE+PAWN),c)
 	return r
 
@@ -186,6 +189,7 @@ static func queen(el:String) -> Node3D:
 	var gold := Color("#efae43")
 	_part(r,lathe(BASE+[[.25,.32],[.17,.52],[.117,.78],[.24,.84],[.24,.91],[.156,.97],[.22,1.11],[0,1.11]]),c)
 	_part(r,lathe([[.318,.16],[.318,.217],[.294,.235]]),silver)
+	var crown_start := r.get_child_count()
 	_part(r,lathe([[.16,.965],[.295,1.12],[.318,1.19],[0,1.19]]),silver)
 	_part(r,lathe([[.235,1.024],[.288,1.083],[.285,1.115]]),gold)
 	for i in 8:
@@ -194,4 +198,6 @@ static func queen(el:String) -> Node3D:
 		_part(r,lathe([[.09,0],[.048,.162],[.062,.183],[.04,.226],[0,.23]],6),pearl,v*.272+Vector3.UP*1.15,Vector3(.38,a,0))
 	_part(r,lathe([[.082,1.18],[.07,1.33],[.126,1.41],[.121,1.5],[.066,1.56],[0,1.57]]),gold)
 	box(r,c,0,1.095,.297,.118,.118,.05,PI/4)
+	r.set_meta("crown_start", crown_start)
+	r.set_meta("crown_y", 0.965)
 	return r

@@ -225,7 +225,7 @@ class Sim:
 	var burnt := {}
 	var mirs := {}          # 반사벽에서 같은 방향으로 두 번 꺾이지 않게 (끝없이 도는 것 방지)
 	var press_t := -1.0     # 스위치가 눌린 때 (-1 = 안 눌림)
-	var out := {lines = [], hits = [], fx = [], falls = [], rolls = [], moves = [], wobbles = [], efalls = [], maxT = 0.0, press = -1.0}
+	var out := {terrain_fx = {}, lines = [], hits = [], fx = [], falls = [], rolls = [], moves = [], wobbles = [], efalls = [], maxT = 0.0, press = -1.0}
 
 	func _init(map: Dictionary, rel: Dictionary) -> void:
 		m = map
@@ -269,7 +269,15 @@ class Sim:
 	func line(x1, y1, x2, y2, el, k, t) -> void:
 		out.lines.append({x1 = x1, y1 = y1, x2 = x2, y2 = y2, el = el, k = k, t = t})
 
+	# 연출용 도착 시각. 여러 경로가 만날 때 가장 먼저 도착한 방향을 쓴다.
+	func terrain_hit(k: int, t: float, direction := Vector2i.RIGHT) -> void:
+		var cell := Vector2i(k % W, k / W)
+		if not out.terrain_fx.has(cell) or t < out.terrain_fx[cell].t:
+			out.terrain_fx[cell] = {kind = m.cells[k].t, t = t, direction = direction}
+
 	func wet_at(k: int, t: float) -> void:
+		if m.cells[k].t == "puddle":
+			terrain_hit(k, t)
 		if not wet.has(k):
 			wet[k] = t
 
@@ -599,6 +607,7 @@ class Sim:
 			if e >= 0 and hp[e] > 0:
 				hit(e, "elec", t, zap_dir.get(e))
 			if tt == "wire":
+				terrain_hit(k, t)
 				var dd: int = dom_at.get(k, -1)
 				if dd >= 0 and not fallen.has(dd):
 					q.append({d = dd, t = t, el = "elec", from = null})
@@ -625,6 +634,7 @@ class Sim:
 		while i < bq.size():
 			var k: int = bq[i][0]
 			var T: float = bq[i][1]
+			terrain_hit(k, T)
 			var x := k % W
 			var y := k / W
 			out.maxT = maxf(out.maxT, T + 1)
@@ -689,11 +699,13 @@ class Sim:
 			var x2 := x
 			var y2 := y
 			var T := t + dt
+			terrain_hit(k, T, Vector2i(vx, vy))
 			while inb(x2 + vx, y2 + vy) and m.cells[(y2 + vy) * W + x2 + vx].t == c.t:
 				line(x2, y2, x2 + vx, y2 + vy, el, "go", T)
 				x2 += vx
 				y2 += vy
 				T += 0.4
+				terrain_hit(y2 * W + x2, T, Vector2i(vx, vy))
 			touch(x2, y2, x2 + vx, y2 + vy, el, T, dt, false)
 			return "block"
 		var bl: int = balls.get(k, -1)

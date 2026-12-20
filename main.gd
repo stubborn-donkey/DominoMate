@@ -114,13 +114,8 @@ var hud: VBoxContainer          # 왼쪽 패널 맨 위: 상태 칩들
 var chip_top: VBoxContainer     # 첫 칩(스테이지 이름)은 한 줄 통째로
 var chip_grid: GridContainer    # 나머지 칩은 두 칸씩
 var msg: Label
-var dock: PanelContainer
-var hand_box: GridContainer
-const HAND_SLOTS := 6   # 아래 줄 블럭 칸 수 (넘치면 ◀ ▶ 로 넘김). 도전 모드는 체력·코인 칸 때문에 5칸
-var hand_off := 0
-var hand_prev: Button
-var hand_next: Button
-var push_shine: Control
+const DominoTray = preload("res://domino_tray.gd")
+var dock: DominoTray
 var dir_btn: Button
 var view_btn: Button
 var push_btn: Button
@@ -136,6 +131,7 @@ var relic_tip := ""   # 메뉴에서 마지막으로 누른 부적 (설명 유�
 var relic_row: HBoxContainer   # 메뉴의 부적 아이콘 6칸
 var shop_btn: Button
 var tool_btns := {}
+var stage_result: Control
 var res_panel: PanelContainer
 # 결과 패널: 메뉴와 같은 크기로 오른쪽에서 밀려 나옴. 숨기면 오른쪽 끝 "◀ 결과" 탭만 남음
 var res_hidden := false
@@ -462,10 +458,10 @@ func start_level(i: int) -> void:
 				x.p = hand[x.pi]
 	var L: Dictionary = Rules.LEVELS[i]
 	cur_theme = Rules.group_of(i)
+	map.stage_boss = L.has("kind")
 	map.decor = cur_theme  # 튜토리얼도 바닥 테마와 별개로 구분한다.
-	# 판 이름은 시작할 때 잠깐만 (튜토리얼은 이름 뒤에 한 줄 안내)
-	var nm := "%d. %s" % [i + 1, L.n]
-	begin_map(nm + ", " + L.tip if L.get("tm", "") == "tutorial" else nm)
+	dock.enter_stage(i, groups().size())
+	begin_map(L.tip if cur_theme == "tutorial" else "")
 
 # 정답에 쓰인 내 도미노 수 (별 목표)
 func par() -> int:
@@ -476,6 +472,7 @@ func par() -> int:
 
 # 맵을 화면에 올리고 배치를 시작
 func begin_map(text: String) -> void:
+	close_stage_result()
 	cam_man = null
 	kills = 0
 	phase = "place"
@@ -495,6 +492,7 @@ func begin_map(text: String) -> void:
 	ui()
 
 func reset_stage() -> void:
+	close_stage_result()
 	map = snap.map.duplicate(true)
 	hand = snap.hand.duplicate(true)
 	# 코인은 되돌리지 않음: 판 중에 뽑은 캡슐은 가챠라서 그대로 남고, 쓴 코인도 그대로 빠져 있음
@@ -672,6 +670,7 @@ func try_push() -> void:
 	ui()
 
 func replay() -> void:
+	close_stage_result()
 	if pre_push.is_empty():
 		return
 	map = pre_push.duplicate(true)
@@ -731,6 +730,8 @@ func run_chain(ds: Array, slow: bool) -> void:
 	for r in o.rolls:   # 구슬이 굴러가기 시작
 		if r.path.size() > 1:
 			ev.append({t = r.path[0].t, k = "fxs", s = ["roll", -4.0, 1.0]})
+	if mode == "stage":
+		last_kill = null  # 스테이지의 마지막 일격과 승리 연출은 한 화면에서 이어진다.
 	if no_final:   # 가이드 장면 찍기: 전멸 연출 없이
 		last_kill = null
 	if last_kill != null:
@@ -740,6 +741,14 @@ func run_chain(ds: Array, slow: bool) -> void:
 	anim = {at = -delay * 1000.0 / step, last = now, stop = 0.0, ev = ev, ei = 0, combo = [], flash = 0.0, banner = 0.0,
 		last_kill = last_kill, last_kill_pos = last_kill_pos, end = o.maxT + (4.2 if last_kill != null else 3.5), maxT = o.maxT,
 		fx = o.fx + kill_fx, hits = o.hits, falls = o.falls, rolls = o.rolls, step = step, focus = null}
+	if mode == "stage" and not no_final:
+		# 마지막 타격까지 점수와 처치 처리를 마친 뒤, 같은 시계로 낙하를 이어 간다.
+		anim.end = 0.0
+		for event in ev:
+			if event.k in ["hit", "land", "fxs", "roll"]:
+				anim.end = maxf(anim.end, event.t + 0.12)
+		if not all_dead:
+			anim.end = o.maxT + 0.6
 	var tr := []
 	for f in o.falls:
 		if f.el != "":
@@ -748,7 +757,7 @@ func run_chain(ds: Array, slow: bool) -> void:
 	for l in o.lines:
 		if l.el != "" and l.k != "rock" and l.k != "out":
 			tr.append({x = l.x2, y = l.y2, el = l.el, t = l.t + 0.6})
-	board.build_trail(tr)
+	board.build_trail(tr, o.fx, o.terrain_fx)
 	board.set_ghost(null, 0, null)
 
 # 글자 효과 → [소리 이름, 크기(dB), 높낮이]
@@ -774,6 +783,8 @@ func fire_event(e: Dictionary, now: float) -> void:
 			sfx.play("domino", -4.0, 0.95 + mini(e.n, 16) * 0.015 + randf_range(-0.06, 0.06))
 			# 부딪힌 자리에 파편 (꾸밈 단계가 높을수록 화려하게)
 			var ld: Dictionary = map.doms[e.f.d]
+			if board.dom_nodes[e.f.d].has_meta("chain_fx") and (ld.p.k == "n" or ld.get("fallEl", "") != "" or board.dom_nodes[e.f.d].has_meta("skin_fx")):
+				return  # 블록 자체 효과가 있는 경우 같은 충돌을 두 번 그리지 않는다.
 			var fv2: Vector2i = Rules.D8[ld.dir]
 			board.debris(Vector3(ld.x + 0.5 + fv2.x * 0.55, 0.55, ld.y + 0.5 + fv2.y * 0.55), Board.FIXED_COL if ld.get("fixed", false) else Rules.EL[ld.p.el].c, ld.p.el, int(ld.p.get("skin", 0)))
 		"hit":
@@ -889,15 +900,12 @@ func end_level() -> void:
 	var alive = map.enemies.filter(func(e): return not e.get("dead", false))
 	var used = map.doms.filter(func(d): return not d.get("fixed", false)).size()
 	var pr := par()
-	var btn_list := []
 	if alive.size() > 0:
 		say("남은 적 %d" % alive.size())
 		if not cleared(level):   # 처음 깨기 전 실패 기록 → 이 판의 "한 번에" 별은 더 못 얻음
 			fails[level] = true
 			write_save()
-		result_card({title = "적 %d 남음" % alive.size(), sub = "%d. %s" % [level + 1, Rules.LEVELS[level].n],
-			stars = 0, conds = [["전멸", 1], ["%d개 이하로" % pr, 4], ["처음 도전에 바로", 2]]},
-			[["다시 하기", retry], ["다시보기", replay], ["스테이지 목록", func(): show_title(true)]])
+		open_stage_result(alive, used, 0)
 		return
 	var got := 1
 	var before0: int = stars.get(level, 0)
@@ -909,19 +917,30 @@ func end_level() -> void:
 	stars[level] = before | got
 	write_save()
 	ui()
-	say("전멸! 별 %d개" % star_n(got))
-	var has_next: bool = level + 1 < Rules.LEVELS.size() and Rules.group_of(level + 1) == Rules.group_of(level)
-	if has_next:
-		btn_list.append(["다음 스테이지", func(): enter_stage(level + 1)])
-	else:
-		btn_list.append(["스테이지 목록", func(): show_title(true)])
-	btn_list.append(["다시 하기", retry])
-	btn_list.append(["다시보기", replay])
-	if has_next:
-		btn_list.append(["목록", func(): show_title(true)])
-	result_card({title = "전멸!", sub = "%d. %s" % [level + 1, Rules.LEVELS[level].n], stars = got,
-		new_bits = (got & ~before) if before != 0 else 0,
-		conds = [["전멸", 1], ["%d개 이하로 (이번 %d개)" % [pr, used], 4], ["처음 도전에 바로", 2]]}, btn_list)
+	open_stage_result([], used, got)
+
+func open_stage_result(alive: Array, used: int, earned: int) -> void:
+	side_open = false
+	say("")
+	dock.hide()
+	hud.hide()
+	pause_btn.hide()
+	cam_box.hide()
+	overlay.hide()
+	stage_result = preload("res://stage_result.gd").new()
+	ui_root.add_child(stage_result)
+	stage_result.begin(self, alive, used, earned, result_beat)
+
+func close_stage_result() -> void:
+	if stage_result == null:
+		return
+	stage_result.hide()
+	stage_result.queue_free()
+	stage_result = null
+	overlay.show()
+	snap_camera()
+
+var result_beat := 0.0
 
 func star(mask: int, bit: int) -> String:
 	return "★" if mask & bit else "☆"
@@ -1022,6 +1041,12 @@ func _notification(what: int) -> void:
 var quit_open := false
 
 func back_pressed() -> void:
+	if dock.details.visible:
+		dock.details.hide()
+		return
+	if stage_result != null:
+		stage_result.back()
+		return
 	if boss_entry != null:
 		boss_entry.finish()
 		return
@@ -1328,6 +1353,7 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	close_stage_result()
 	anim = null
 	close_modal()
 	res_panel.visible = false
@@ -3747,6 +3773,9 @@ func _process(delta: float) -> void:
 	sfx.music("" if (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
 	if map.is_empty():
 		return
+	if stage_result != null:
+		stage_result.advance(delta)
+		return
 	var now := clock
 	# 적을 0.35초 꾹 누르면 그 적의 쓰러지는 모양 표를 보여 줌
 	if down != null and inspect_e == null and down.c != null and drag_dir == null and now - down.get("t", now) > 350:
@@ -3797,6 +3826,7 @@ func _process(delta: float) -> void:
 	overlay.queue_redraw()
 	pause_btn.visible = animating and not paused and not title.visible
 	if anim != null and at > anim.end:
+		result_beat = at
 		anim = null
 		set_paused(false)
 		end_stage()
@@ -3860,10 +3890,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	msg.position = Vector2((vp.x - msg.size.x) / 2.0, 3)
 	# 결과 창: 오른쪽에 세로로 (아래 줄 위)
 	push_btn.disabled = phase != "place"
-	var pr := push_ready()
-	push_btn.self_modulate = Color(0.55, 0.5, 0.45) if push_btn.disabled else Color(1, 1, 1) * (1.0 + (0.18 * (0.5 + 0.5 * sin(clock / 260.0)) if pr else 0.0))
-	push_btn.self_modulate.a = 1.0
-	push_shine.queue_redraw()
+	dock.update_push(push_ready())
 	var rv := res_panel.visible and not res_hidden
 	res_k = lerpf(res_k, 1.0 if rv else 0.0, 1.0 - exp(-delta * 12.0))
 	res_panel.size = Vector2(SIDE_W, vp.y)
@@ -3873,11 +3900,12 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	res_tab.position = Vector2(vp.x - res_tab.get_combined_minimum_size().x - 2, vp.y / 2.0 - 14)
 	update_result()
 	cam_btn.disabled = cam_man == null   # 카메라를 직접 움직였을 때만 밝아짐
-	cam_box.visible = dock.visible and dock_t > 0.5 and not side_open and not res_panel.visible
+	cam_box.visible = dock.visible and not dock.details.visible and dock_t > 0.5 and not side_open and not res_panel.visible
 	cam_box.size = Vector2.ZERO
 	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(6, dh + 4)
 	# 카메라 목표: 기본은 판 전체가 화면에 꽉 차게
-	var area := Rect2(2, 4, vp.x - 4 - SIDE_W * res_k, vp.y - dh - 6)   # 결과 패널이 나오면 왼쪽 남은 자리에 판을 맞춤
+	var top_pad := 11 if mode == "stage" else 4
+	var area := Rect2(2, top_pad, vp.x - 4 - SIDE_W * res_k, vp.y - dh - top_pad - 2)   # 결과 패널이 나오면 왼쪽 남은 자리에 판을 맞춤
 	var pit := stage_pitch()
 	var tgt = board.fit_params(area, vp, pit)
 	var yaw := 0.0
@@ -3918,7 +3946,8 @@ func stage_pitch() -> float:
 
 func snap_camera() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var tgt = board.fit_params(Rect2(2, 4, vp.x - 4, vp.y - DOCK_H - 6), vp, stage_pitch())
+	var top_pad := 11 if mode == "stage" else 4
+	var tgt = board.fit_params(Rect2(2, top_pad, vp.x - 4, vp.y - DOCK_H - top_pad - 2), vp, stage_pitch())
 	board.size = tgt.size
 	board.focus = tgt.focus
 	board.off = tgt.off
@@ -4214,7 +4243,9 @@ func _draw_overlay() -> void:
 # 입력 (터치는 마우스처럼 들어와요)
 # =====================================================================
 func _unhandled_input(ev: InputEvent) -> void:
-	if map.is_empty() or modal.visible or help.visible:
+	if stage_result != null:
+		return
+	if map.is_empty() or modal.visible or help.visible or dock.details.visible:
 		return
 	# --- 두 손가락: 옮기기(이동), 벌리기(확대), 비틀기(회전)
 	if ev is InputEventScreenTouch:
@@ -4369,6 +4400,10 @@ func scroll_drag(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _input(ev: InputEvent) -> void:
+	if stage_result != null:
+		if stage_result.handle_event(ev):
+			get_viewport().set_input_as_handled()
+		return
 	if boss_entry != null:
 		get_viewport().set_input_as_handled()
 		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.button_index==MOUSE_BUTTON_LEFT) or ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel"):
@@ -4744,38 +4779,13 @@ func build_ui() -> void:
 	chip_top.visible = false
 	hud.add_child(chip_top)
 	# 아래 얇은 줄: 왼쪽 손패 칸들 · 오른쪽 목표(도전 모드는 체력·코인) · PUSH
-	dock = PanelContainer.new()
-	dock.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(2, 2)))
+	dock = DominoTray.new()
 	ui_root.add_child(dock)
-	var col := HBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	dock.add_child(col)
-	# 블럭 칸: 6칸 고정. 종류가 더 많으면 양쪽 ◀ ▶ 로 한 칸씩 넘김
-	var hrow := HBoxContainer.new()
-	hrow.add_theme_constant_override("separation", 2)
-	col.add_child(hrow)
-	hand_prev = mk_btn("◀", func():
-		hand_off -= 1
-		ui(), hrow)
-	hand_prev.custom_minimum_size = Vector2(14, 34)
-	hand_box = GridContainer.new()
-	hand_box.columns = HAND_SLOTS
-	hand_box.add_theme_constant_override("h_separation", 2)
-	hrow.add_child(hand_box)
-	hand_next = mk_btn("▶", func():
-		hand_off += 1
-		ui(), hrow)
-	hand_next.custom_minimum_size = Vector2(14, 34)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_child(gap)
 	chip_grid = GridContainer.new()
 	chip_grid.columns = 4
-	chip_grid.add_theme_constant_override("h_separation", 2)
-	chip_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	chip_grid.add_theme_constant_override("h_separation", 4)
 	chip_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(chip_grid)
+	dock.add_child(chip_grid)
 	# (방향 화살표 버튼은 뺌: 방향은 칸을 누른 채 끌어서 정하거나, 이어 놓으면 자동)
 	# 시점 버튼: 패널이 아니라 판 화면 오른쪽 아래 구석에 떠 있음 (판을 보는 방법이라 판 옆에)
 	cam_box = VBoxContainer.new()
@@ -4789,33 +4799,12 @@ func build_ui() -> void:
 	cam_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cam_btn.custom_minimum_size = Vector2(30, 26)
 	cam_btn.tooltip_text = "시점 초기화"
-	push_btn = mk_btn("PUSH", try_push, col)
-	push_btn.custom_minimum_size = Vector2(90, 34)
-	# PUSH 돋보이기: 밀 준비가 되면 숨 쉬듯 밝아지고, 빛줄기가 주기적으로 훑고 지나감
-	push_btn.clip_contents = true
-	push_shine = Control.new()
-	push_shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	push_shine.set_anchors_preset(Control.PRESET_FULL_RECT)
-	push_shine.draw.connect(func():
-		var q := fmod(clock / 1600.0, 1.0)
-		if push_btn.disabled or not push_ready() or q > 0.45:
-			return
-		var x := lerpf(-30.0, push_btn.size.x + 10.0, q / 0.45)
-		var hgt := push_btn.size.y
-		push_shine.draw_colored_polygon(PackedVector2Array([Vector2(x + 8, 2), Vector2(x + 18, 2), Vector2(x + 11, hgt - 6), Vector2(x + 1, hgt - 6)]), Color(1, 1, 0.9, 0.55)))
-	push_btn.add_child(push_shine)
-	push_btn.add_theme_font_override("font", font_bold)
-	push_btn.add_theme_font_size_override("font_size", 24)
-	push_btn.add_theme_stylebox_override("normal", push_box(4))
-	push_btn.add_theme_stylebox_override("hover", push_box(4, true))
-	push_btn.add_theme_stylebox_override("pressed", push_box(1, true))
-	push_btn.add_theme_stylebox_override("disabled", push_box(4))
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-		push_btn.add_theme_color_override(k, Color("#301a0b"))
-	# 글씨는 금판에 새긴 느낌: 아래쪽에 밝은 1점 그림자
-	push_btn.add_theme_color_override("font_shadow_color", Color("#fff0a0"))
-	push_btn.add_theme_constant_override("shadow_offset_x", 0)
-	push_btn.add_theme_constant_override("shadow_offset_y", 1)
+	push_btn = mk_btn("", try_push, dock)
+	push_btn.tooltip_text = "도미노 밀기"
+	dock.setup(font_bold, chip_grid, push_btn)
+	dock.selected.connect(func(key: String):
+		sel_key = key
+		ui())
 	# 결과 줄
 	res_panel = PanelContainer.new()
 	res_panel.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(10, 6)))
@@ -5797,10 +5786,6 @@ func ui() -> void:
 	# 아래 줄 정보는 꼭 필요한 것만: 스테이지 모드 = 목표 개수, 도전 모드 = 체력 · 코인
 	var chips := []
 	if mode == "stage":
-		# 목표 = 별 하나 조건: 도미노를 이 개수 이하로 써서 전멸 → "★ 도미노 N개 이하"
-		chips = [chip("도미노 %d개 이하" % par(), "star")]
-		chips[0].custom_minimum_size = Vector2(0, 32)
-		chips[0].tooltip_text = "별 1개 조건: 도미노 %d개 이하로 전멸" % par()
 		coin_chip = side_btn
 	else:
 		chips = [chip_big("heart", hp_bar(true)), chip_big("coin2", null, str(coins))]
@@ -5819,33 +5804,11 @@ func ui() -> void:
 	var g := groups()
 	if not g.any(func(x): return x.k == sel_key):
 		sel_key = g[0].k if g.size() > 0 else ""
-	for c in hand_box.get_children():
-		c.queue_free()
-	# 6칸 고정: 넘치면 ◀ ▶ (고른 블럭이 칸 밖이면 그쪽으로 맞춤), 모자라면 빈 칸
-	var slots := HAND_SLOTS if mode == "stage" else HAND_SLOTS - 1
-	hand_box.columns = slots
-	var many := g.size() > slots
-	hand_off = clampi(hand_off, 0, maxi(0, g.size() - slots))
-	hand_prev.visible = many
-	hand_next.visible = many
-	hand_prev.disabled = hand_off == 0
-	hand_next.disabled = hand_off >= g.size() - slots
-	for i in slots:
-		var j := i + hand_off
-		if j >= g.size():
-			var e := Panel.new()
-			e.custom_minimum_size = Vector2(30, 34)
-			e.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			e.add_theme_stylebox_override("panel", pix_box(WSLAB_D, Vector2.ZERO))
-			hand_box.add_child(e)
-			continue
-		var x = g[j]
-		var b := piece_tile(x.p, x.n, x.k == sel_key)
-		var key: String = x.k
-		b.pressed.connect(func():
-			sel_key = key
-			ui())
-		hand_box.add_child(b)
+	var placed_count := 0
+	if mode == "stage":
+		for d in map.get("doms", []):
+			if not d.get("fixed",false): placed_count += 1
+	dock.refresh(g, sel_key, mode == "stage", par(), placed_count, stars.get(level,0), fails.get(level,false))
 	view_btn.text = ""
 	view_btn.icon = icon_big("v_top" if view == 1 else "v_tilt")
 	view_btn.tooltip_text = "위에서 보기" if view == 1 else "비스듬히 보기"

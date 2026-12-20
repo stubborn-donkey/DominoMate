@@ -23,7 +23,9 @@ func check() -> void:
 		var base: MeshInstance3D = model.get_child(0)
 		assert(enemy.imm == order[enemy.y])
 		assert(base.mesh == board.en_nodes[enemy.x].get_child(0).mesh)
-		assert(base.material_override.get_shader_parameter("col") == Rules.EL[enemy.imm].c)
+		# 보스는 약점 색, 일반 기물은 면역 속성 색을 쓴다.
+		var display_element: String = enemy.weak if enemy.type == "boss" else enemy.imm
+		assert(base.material_override.get_shader_parameter("col") == Rules.EL[display_element].c)
 		if enemy.imm != "":
 			assert(Rules.dmg_of(enemy, enemy.imm, {}) == 0)
 			assert(Rules.dmg_of(enemy, enemy.weak, {}) == 2)

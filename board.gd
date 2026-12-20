@@ -6,6 +6,7 @@ class_name Board
 extends Node3D
 
 const DominoSkin = preload("res://domino_skin.gd")
+const ChainFX = preload("res://domino_chain.gd")
 const DominoFX = preload("res://domino_fx.gd")
 const FLOOR := {
 	normal = [Color("#3e3541"), Color("#5c5560")], pond = [Color("#5c5560"), Color("#5c5560")],
@@ -27,6 +28,7 @@ var dom_nodes := []      # m.doms와 같은 순서의 도미노 노드
 var spin := false       # 시험용: 적 말을 빙글빙글 돌려 입체 확인
 var en_nodes := []       # m.enemies와 같은 순서의 적 그림
 var ball_nodes := []
+var terrain_pulses := {}
 var trail_nodes := []    # 속성 효과 (칸마다): 바닥 자국 + 움직이는 조각들
 var wood_nodes := {}     # 장작더미: 칸 → {parts, embers}
 var wood_burn := {}      # 장작더미: 칸 → 불붙은 때
@@ -972,6 +974,17 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 	var col: Color = FIXED_COL if fixed else Rules.EL[p.el].c
 	col.a = ghost_alpha
 	tilt.position = Vector3(T / 2, 0, 0)
+	var skn: int = int(p.get("skin", skin_eq.get("none" if p.el == "" else p.el, 0))) if not fixed else 0
+	if not fixed and ghost_alpha >= 1.0 and p.k in ["big", "split"]:
+		var body := preload("res://special_skin.gd").build(tilt, p, skn)
+		var special := preload("res://special_chain.gd").new()
+		pivot.add_child(special)
+		special.setup(body, p.k == "big", skn)
+		pivot.set_meta("chain_fx", special)
+		if skn == 2:
+			pivot.set_meta("skin_fx", special)
+		parent.add_child(pivot)
+		return pivot
 	if p.k == "split":
 		# 갈래 도미노: 진짜 Y자. 아래 기둥 + 위에서 양옆으로 벌어지는 두 팔
 		# 앞으로 넘어지면 두 팔이 앞쪽 대각선 두 칸으로 떨어져요
@@ -995,7 +1008,6 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 				pt.material_override = block_mat(col)
 		parent.add_child(pivot)
 		return pivot
-	var skn: int = int(p.get("skin", skin_eq.get("none" if p.el == "" else p.el, 0))) if not fixed else 0
 	if p.k == "n" and ghost_alpha >= 1.0:
 		DominoSkin.build(tilt, p.el, skn, col, T, Wd)
 	else:
@@ -1020,7 +1032,14 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 				box(tilt, Vector3(0.01, q, q), Vector3(-T / 2 + side * (T / 2 + 0.003), h * dpt.y, dpt.x * Wd / 0.6), dc)
 		if skn > 0 and ghost_alpha >= 1.0:
 			add_skin3(tilt, skn, p.el, T, h, Wd)
-	if skn >= 2 and ghost_alpha >= 1.0:
+	if p.k == "n" and ghost_alpha >= 1.0:
+		var chain := ChainFX.new()
+		chain.tier = skn
+		pivot.add_child(chain)
+		pivot.set_meta("chain_fx", chain)
+		if skn == 2:
+			pivot.set_meta("skin_fx", chain)
+	elif skn >= 2 and ghost_alpha >= 1.0:
 		var fx := DominoFX.new()
 		pivot.add_child(fx)
 		pivot.set_meta("skin_fx", fx)
@@ -1465,7 +1484,18 @@ func build_dynamic() -> void:
 				shard.n.mesh.size = Vector3(.08,.20,.075) if mid else Vector3(.12,.12,.12)
 				shard.p = Vector3(0,.52+(j%4)*.12,.26)
 				shard.v = Vector3(cos(j*2.4),0,sin(j*2.4))*(1.6+.32*(j%4))+Vector3.UP*(1.6+.6*(j%5))
-			if not mid:
+			if m.get("stage_boss", false):
+				# 착용 중인 메시를 몸체와 별도로 움직일 수 있게 묶는다.
+				var worn := Node3D.new()
+				dyn.add_child(worn)
+				var base_y: float = s.get_meta("crown_y")
+				for mesh in s.get_children().slice(s.get_meta("crown_start")):
+					if mesh.has_meta("base_material"):
+						mesh.reparent(worn, false)
+						mesh.position.y -= base_y
+				s.set_meta("worn", worn)
+				s.set_meta("crown_shadow", disc(dyn, 0.36, 0.008, Vector3.ZERO, Color(0, 0, 0, 0.32)))
+			elif not mid:
 				var crown := Node3D.new()
 				dyn.add_child(crown)
 				s.set_meta("crown",crown)
@@ -1528,13 +1558,41 @@ func show_solution(on: bool) -> void:
 			sol_nodes.append(n)
 
 # 연쇄가 지나간 칸에 속성 색을 깔기
-func build_trail(tr: Array) -> void:
+func build_trail(tr: Array, reactions: Array = [], impacts: Dictionary = {}) -> void:
 	clear(fxn)
 	trail_nodes.clear()
 	wood_burn.clear()
+	terrain_pulses.clear()
+	for cell in impacts:
+		var impact: Dictionary = impacts[cell]
+		var pulse := preload("res://terrain_pulse.gd").new()
+		pulse.setup(self, cell, impact)
+		terrain_pulses[cell] = pulse
+		if impact.kind == "wood":
+			wood_burn[cell] = impact.t
+		elif impact.kind == "wire":
+			for offset in [Vector2i.RIGHT, Vector2i.DOWN]:
+				var other = impacts.get(cell + offset)
+				if other != null and other.kind == "wire":
+					pulse.links.append(offset)
+	if tr.is_empty() and reactions.is_empty():
+		return
+	var active := {}
+	for i in mini(dom_nodes.size(),m.doms.size()):
+		var d: Dictionary = m.doms[i]
+		if dom_nodes[i].has_meta("chain_fx") and d.get("fell", false):
+			active[Vector2i(d.x, d.y)] = dom_nodes[i].get_meta("chain_fx")
+	for event in reactions:
+		var cell := Vector2i(event.x, event.y)
+		if active.has(cell) and event.txt in ["증기!", "감전!"]:
+			active[cell].reaction = event.txt
 	var seen := {}
 	for t in tr:
 		var k := Vector2i(t.x, t.y)
+		if terrain_pulses.has(k) and terrain_pulses[k].element == t.el:
+			continue
+		if active.has(k) and not wood_nodes.has(k):
+			continue
 		var key := "%d,%d,%s" % [t.x, t.y, t.el]
 		# 같은 칸·같은 속성이 여러 번이면 가장 이른 때 하나만
 		if seen.has(key) and seen[key][1] <= t.t:
@@ -1582,6 +1640,8 @@ func _fx_mat(c: Color) -> StandardMaterial3D:
 const FIRE_COLS := [Color("#fff0a0"), Color("#f5c542"), Color("#ff6b3d"), Color("#de442c"), Color("#422a13")]
 
 func _update_el_fx(at: float, animating: bool, now: float) -> void:
+	for cell in terrain_pulses:
+		terrain_pulses[cell].draw_at(at if animating else -INF)
 	for tn in trail_nodes:
 		var r: float = at - tn.t
 		var done: bool = not animating
@@ -1776,7 +1836,14 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 				var q: float = at - wt
 				if q >= 0 and q < 0.8:
 					tl.rotation.x = 0.2 * sin(q * 28.0) * (1.0 - q / 0.8)
-		if node.has_meta("skin_fx"):
+		if node.has_meta("chain_fx"):
+			var chain = node.get_meta("chain_fx")
+			if node.has_meta("just_placed"):
+				node.remove_meta("just_placed")
+				chain.placed_at = now
+			var age: float = at - d.fallT if animating and d.get("fell",false) else -1.0
+			chain.update(d, node.get_node("tilt"), age, now)
+		elif node.has_meta("skin_fx"):
 			var fx: DominoFX = node.get_meta("skin_fx")
 			if node.has_meta("just_placed"):
 				node.remove_meta("just_placed")
@@ -1821,6 +1888,10 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		# 조각: 부서진 순간부터 튀어 올랐다 떨어져 바닥에서 통통, 1.4박자 뒤 사라짐
 		var ep_base := enemy_pos(e, e.deadT if e.get("dead", false) else at, animating)
 		var ep0 := ep_base + slide_off(e, e.get("brk", 0.0))
+		if s.has_meta("worn"):
+			tip = 0.0
+			if shatter >= 0.0 or (not animating and e.get("dead", false)):
+				drop_crown(s, e, shatter if animating else 3.0)
 		if s.has_meta("crown"):
 			var crown:Node3D=s.get_meta("crown")
 			crown.visible=shatter>=0 and shatter<2.08
@@ -1837,7 +1908,7 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 				ep0 = ep_base + half_end[bi % 2]
 			bi += 1
 			var bn: MeshInstance3D = bt.n
-			bn.visible = shatter >= 0 and shatter < 1.6
+			bn.visible = shatter >= 0 and shatter < 1.6 and not s.has_meta("worn")
 			if not bn.visible:
 				continue
 			var q := shatter * (0.79 if e.type=="boss" else 1.6)
@@ -1895,6 +1966,14 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		var sz: float = s.get_meta("sz")
 		var hop := enemy_hop(e, at) if animating else 0.0
 		s.position = Vector3(ep.x + 0.5 + kx, sz + hop, ep.y + 0.55)
+		if s.has_meta("worn"):
+			var worn: Node3D = s.get_meta("worn")
+			worn.transform = s.transform.translated_local(Vector3.UP * float(s.get_meta("crown_y")))
+			s.get_meta("crown_shadow").hide()
+			if animating and e.get("dead", false):
+				# 몸체만 낮아지고 왕관은 원래 높이에서 떨어진다.
+				var until_break: float = e.deadT + BREAK_T - at
+				s.scale *= maxf(0.01, smoothstep(0.0, 0.32, until_break))
 		(s.get_meta("shadow") as Node3D).position = Vector3(ep.x + 0.5, 0.006, ep.y + 0.55)
 		var ring: MeshInstance3D = s.get_meta("ring")
 		ring.position = Vector3(ep.x + 0.5, 0.012, ep.y + 0.55)
@@ -2214,3 +2293,37 @@ func boss_size(e:Dictionary) -> Vector3:
 
 func actor_height(e:Dictionary) -> float:
 	return (1.57 if e.get("kind","")=="mid" else Pieces.height(e.type))*boss_size(e).y
+
+# 같은 왕관을 유지한 채 낙하와 두 번의 반동을 연쇄 시간에 맞춘다.
+func drop_crown(body: Node3D, enemy: Dictionary, beat: float) -> void:
+	var crown: Node3D = body.get_meta("worn")
+	var shadow: Node3D = body.get_meta("crown_shadow")
+	var scale3 := boss_size(enemy)
+	var height := float(body.get_meta("crown_y")) * scale3.y
+	var floor_y := crown_floor(enemy, beat)
+	height -= floor_y
+	var fall := clampf(beat / 0.83, 0.0, 1.0)
+	var y := height * (1.0 - fall * fall)
+	for arc in [[0.83, 0.42, 0.23], [1.25, 0.23, 0.065]]:
+		var u := clampf((beat - arc[0]) / arc[1], 0.0, 1.0)
+		y += arc[2] * 4.0 * u * (1.0 - u)
+	var drift := smoothstep(0.0, 1.48, beat)
+	var tilt := sin(beat * 10.0) * 0.23 * clampf(1.0 - beat / 1.48, 0.0, 1.0)
+	crown.position = Vector3(enemy.x + 0.5 + drift * 0.09, floor_y + y + 0.04 * fall + absf(tilt) * 0.37, enemy.y + 0.55 + drift * 0.09)
+	crown.basis = Basis.from_euler(Vector3(0.0, -0.42 * drift, tilt)) * Basis.from_scale(scale3)
+	shadow.visible = true
+	shadow.position = Vector3(crown.position.x, floor_y + 0.008, crown.position.z)
+	shadow.scale = Vector3.ONE * (1.0 - 0.38 * y)
+
+# 최종 타격이 직접 넘어온 도미노라면 그 위가 착지면이다.
+func crown_floor(enemy: Dictionary, beat: float) -> float:
+	for d in m.doms:
+		if not d.get("fell", false):
+			continue
+		var dir := Vector2(Rules.D8[d.dir]).normalized()
+		var delta := Vector2(enemy.x - d.x, enemy.y - d.y)
+		var along := delta.dot(dir) - DOM_T * 0.5
+		if along > 0 and along <= Rules.KIND[d.p.k].h and absf(delta.cross(dir)) < 0.45:
+			var elapsed: float = enemy.deadT + BREAK_T + beat - d.fallT
+			return DOM_T * smoothstep(1.0, 1.25, elapsed)
+	return 0.0
