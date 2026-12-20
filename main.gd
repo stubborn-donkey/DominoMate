@@ -876,13 +876,14 @@ func end_stage() -> void:
 	var result := RelicRules.outcome(relics,run,lap(),hp,max_hp,map)
 	var rows := [["처치 %d" % kills, "+%d" % kills]]
 	var buttons := []
-	var title_text := "클리어!"
+	var title_text := "체크메이트!"
 	var effects := []
 	if alive.is_empty():
 		rows.append(["전멸 보너스", "+2"])
 		buttons.append(["캡슐 받고 다음", func(): settle(result)])
 	else:
-		title_text = "적 %d 남음" % alive.size()
+		title_text = ""
+		rows[0][0] = "처치 %d / %d" % [kills, map.enemies.size()]
 		rows.append(["방패 적용" if result.shield else "남은 적", "체력 -%d" % result.loss, Color("#ff887d")])
 		buttons.append(["결과 받기", func(): settle(result)])
 		if can_retry():
@@ -894,7 +895,7 @@ func end_stage() -> void:
 		var extra: int = result.gain - kills - (2 if alive.is_empty() else 0)
 		rows.append(["유물 보너스", "+%d" % extra])
 	buttons.append(["다시보기", replay])
-	result_card({title=title_text, sub=stage_name(), progress=slot(), rows=rows,
+	result_card({title=title_text, failed=not alive.is_empty(), sub=stage_name(), progress=slot(), rows=rows,
 		coin=coins+result.gain, coin_from=coins, note=" · ".join(effects)}, buttons)
 	rail.show_result(result)
 
@@ -5623,7 +5624,8 @@ func res_label(t: String, col: Color, size := 12) -> Label:
 # 결과 패널 만들기. d: title, sub, stars(얻은 별 비트), new_bits, conds [[글, 비트]], rows [[이름, 값]], coin(합계), note
 # 별은 하나씩 크게 박히고, 줄은 하나씩 나타나고, 코인은 0부터 올라감. 버튼은 마지막에 나타남
 func result_card(d: Dictionary, btns: Array) -> void:
-	if str(d.get("title", "")).begins_with("적 "):   # 적이 남은 실패
+	var fail: bool = d.failed
+	if fail:
 		sfx.play("fail", -4.0)
 	for c in res_panel.get_children():
 		c.queue_free()
@@ -5634,7 +5636,6 @@ func result_card(d: Dictionary, btns: Array) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	res_panel.add_child(v)
-	var fail := str(d.title).begins_with("적 ")
 	# 숨기기: 내가 어떻게 뒀는지 판을 다시 보기 (오른쪽 끝 탭으로 다시 펼침)
 	var top := HBoxContainer.new()
 	v.add_child(top)
@@ -5644,16 +5645,16 @@ func result_card(d: Dictionary, btns: Array) -> void:
 	top.add_child(sub_l)
 	var hb := mk_btn("숨기기 ▶", func(): res_hidden = true, top)
 	hb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# 제목 판: 성공은 금빛 글씨, 실패는 붉은 글씨. 판 가운데 크게
-	var tp := PanelContainer.new()
-	tp.add_theme_stylebox_override("panel", pix_box(TRAY, Vector2(6, 1)))
-	v.add_child(tp)
-	var tl := res_label(d.title, Color("#ff6b3d") if fail else Color("#facb42"), 24)
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tl.add_theme_color_override("font_shadow_color", Color("#170d0e"))
-	tl.add_theme_constant_override("shadow_offset_x", 2)
-	tl.add_theme_constant_override("shadow_offset_y", 2)
-	tp.add_child(tl)
+	if not fail:
+		var tp := PanelContainer.new()
+		tp.add_theme_stylebox_override("panel", pix_box(TRAY, Vector2(6, 1)))
+		v.add_child(tp)
+		var tl := res_label(d.title, Color("#facb42"), 24)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.add_theme_color_override("font_shadow_color", Color("#170d0e"))
+		tl.add_theme_constant_override("shadow_offset_x", 2)
+		tl.add_theme_constant_override("shadow_offset_y", 2)
+		tp.add_child(tl)
 	# 도전 모드: 9칸 진행 막대 (지난 판 금색, 이번 판 밝게)
 	if d.has("progress"):
 		var pb := HBoxContainer.new()

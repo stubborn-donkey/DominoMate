@@ -975,8 +975,10 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 	col.a = ghost_alpha
 	tilt.position = Vector3(T / 2, 0, 0)
 	var skn: int = int(p.get("skin", skin_eq.get("none" if p.el == "" else p.el, 0))) if not fixed else 0
-	if not fixed and ghost_alpha >= 1.0 and p.k in ["big", "split"]:
-		var body := preload("res://special_skin.gd").build(tilt, p, skn)
+	if ghost_alpha >= 1.0 and p.k in ["big", "split"]:
+		var body := preload("res://special_skin.gd").build(tilt, "" if fixed else p.el, p.k == "big", skn, col)
+		body.position.x = -T / 2
+		body.scale = Vector3(Wd / 0.9, 1.0, T / DOM_T)
 		var special := preload("res://special_chain.gd").new()
 		pivot.add_child(special)
 		special.setup(body, p.k == "big", skn)
@@ -1000,12 +1002,8 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 			var tip := Vector3(-T / 2, sh + arm * 0.8 * cos(ang) - 0.04, sg * arm * 0.8 * sin(ang))
 			for side in [-1, 1]:
 				box(tilt, Vector3(0.01, 0.08, 0.08), tip + Vector3(side * (T / 2 + 0.003), 0, 0), Color(0.106, 0.114, 0.149, ghost_alpha))
-		if ghost_alpha < 1.0:
-			for pt in parts:
-				pt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		else:
-			for pt in parts:
-				pt.material_override = block_mat(col)
+		for pt in parts:
+			pt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(pivot)
 		return pivot
 	if p.k == "n" and ghost_alpha >= 1.0:
@@ -1967,8 +1965,7 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		var hop := enemy_hop(e, at) if animating else 0.0
 		s.position = Vector3(ep.x + 0.5 + kx, sz + hop, ep.y + 0.55)
 		if s.has_meta("worn"):
-			var worn: Node3D = s.get_meta("worn")
-			worn.transform = s.transform.translated_local(Vector3.UP * float(s.get_meta("crown_y")))
+			sync_worn_crown(s)
 			s.get_meta("crown_shadow").hide()
 			if animating and e.get("dead", false):
 				# 몸체만 낮아지고 왕관은 원래 높이에서 떨어진다.
@@ -2293,6 +2290,10 @@ func boss_size(e:Dictionary) -> Vector3:
 
 func actor_height(e:Dictionary) -> float:
 	return (1.57 if e.get("kind","")=="mid" else Pieces.height(e.type))*boss_size(e).y
+
+func sync_worn_crown(body: Node3D) -> void:
+	var worn: Node3D = body.get_meta("worn")
+	worn.transform = body.transform.translated_local(Vector3.UP * float(body.get_meta("crown_y")))
 
 # 같은 왕관을 유지한 채 낙하와 두 번의 반동을 연쇄 시간에 맞춘다.
 func drop_crown(body: Node3D, enemy: Dictionary, beat: float) -> void:

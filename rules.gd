@@ -880,6 +880,7 @@ static func simulate(m: Dictionary, starts: Array, apply: bool, relics: Dictiona
 # 맵 만들기: 가방(손패) → 정답 배치 → 그 길목에 적
 # ===================================================================
 const FIXP := {k = "n", el = "", fixed = true}
+const FIXB := {k = "big", el = "", fixed = true}
 const FIXS := {k = "split", el = "", fixed = true}
 
 class Gen:
@@ -1165,8 +1166,12 @@ class Gen:
 					if randf() < 0.45:
 						d = (hf + (1 if randf() < 0.5 else 7)) % 8
 				var pi := -1
-				var p: Dictionary = FIXS if randf() < 0.35 and cfg.th != "normal" else FIXP
-				if not fx:
+				var p: Dictionary
+				if fx:
+					# 모든 테마에서 기본형 위주로 뽑고, 실제 경로와 정답은 아래에서 검증한다.
+					var roll := randf()
+					p = FIXP if roll < 0.6 else (FIXB if roll < 0.8 else FIXS)
+				else:
 					if avail.is_empty():
 						return null
 					pi = avail.pop_back()

@@ -3,20 +3,18 @@ const Art=preload("res://domino_skin.gd")
 const D=Color("24172d")
 static var icons := {}
 
-static func build(tilt: Node3D, p: Dictionary, tier: int) -> Node3D:
+static func build(tilt: Node3D, element: String, big: bool, tier: int, color: Color) -> Node3D:
 	var r=Node3D.new()
 	tilt.add_child(r)
-	r.position.x=-.16
 	r.rotation.y=PI/2
-	var big=p.k=="big"
 	var shape=[[-.37,0],[.37,0],[.45,.08],[.45,2.52],[.37,2.6],[-.37,2.6],[-.45,2.52],[-.45,.08]]
 	if not big:
 		shape=[[-.285,0],[.285,0],[.35,.065],[.35,.43],[.40,.56],[.92,1.045],[.91,1.33],[.84,1.4],[.56,1.4],[.10,.955],[-.10,.955],[-.56,1.4],[-.84,1.4],[-.91,1.33],[-.92,1.045],[-.40,.56],[-.35,.43],[-.35,.065]]
-	var e=Art.ELEMENTS.find(p.el)
+	var e=Art.ELEMENTS.find(element)
 	if tier==2 and e>0:
 		relic_body(r,shape,big,e)
 	else:
-		basic_body(r,shape,big,e,tier,p.el)
+		basic_body(r,shape,big,e,tier,color)
 	return r
 
 # 한 칸과 같은 문양을 잘라 재사용한다.
@@ -29,8 +27,8 @@ static func emblem(e: int, final: bool):
 		icons[key]=mat
 	return icons[key]
 
-static func basic_body(r,shape,big,e,tier,el):
-	Pieces._part(r,Pieces.extrude(shape,.16),Rules.EL[el].c)
+static func basic_body(r,shape,big,e,tier,color):
+	Pieces._part(r,Pieces.extrude(shape,.16),color)
 	if tier>0:
 		for side in [-1,1]:
 			for y in [.13,2.47 if big else 1.21]:

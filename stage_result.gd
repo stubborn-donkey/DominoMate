@@ -1,8 +1,6 @@
 # 스테이지 전용 결과. 판과 카메라를 그대로 이어 쓰고 점수 계산은 main에 둔다.
 extends Control
 
-const DARK := [Color("#343649"), Color("#100f1d"), Color("#8f95ad"), Color("#171725")]
-const GOLD := [Color("#ffcb45"), Color("#100f1d"), Color("#fff4a2"), Color("#ae5a1f")]
 const READY := 1.81
 const BITS := [1, 4, 2]
 var game
@@ -16,14 +14,22 @@ var t := 0.0
 var earned: int
 var record: int
 var failed: bool
+var survivors := []
+var striker := -1
+const STRIKE := 0.66
+const FAIL_PITCH := 41.0
+const FAIL_YAW := -0.13
 var boss: bool
 var heading: String
 var caption: String
 var detail: String
 var inspecting := false
-var actions := HBoxContainer.new()
+const PanelArt = preload("res://result_art.gd")
+var panel := PanelArt.new()
+var actions := Control.new()
 var inspect_btn: Button
 var replay_btn: Button
+var has_list := false
 
 func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	game = owner_game
@@ -38,9 +44,12 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	var kind: String = level.get("kind", "")
 	boss = not failed and kind in ["mid", "boss"]
 	start_camera = {focus = board.center_now, pitch = board.pitch, yaw = board.yaw, size = board.size}
-	detail = "도미노 %d개  /  목표 %d개" % [used, game.par()]
+	detail = "배치 %d개  /  목표 %d개" % [used, game.par()]
 	if failed:
-		heading = "적 %d 남음" % alive.size()
+		heading = ""
+		survivors = alive
+		detail = "처치 %d / %d" % [game.map.enemies.size() - alive.size(), game.map.enemies.size()]
+		choose_striker()
 		game.sfx.play("fail", -4.0)
 	else:
 		for enemy in game.map.enemies:
@@ -50,25 +59,24 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 			if target.is_empty() or end >= impact:
 				target = enemy
 				impact = end
-		heading = {"mid":"퀸 격파!", "boss":"테마 정복!"}.get(kind, "퍼펙트!" if earned == 7 else "클리어!")
-		if earned & 2:
-			detail += "  /  첫 도전 성공"
-		elif record != earned:
-			detail += "  /  누적 별 %d개" % game.star_n(record)
-	add_child(actions)
-	actions.add_theme_constant_override("separation", 7)
+		heading = "체크메이트!"
+	add_child(panel)
+	panel.setup(self)
+	panel.add_child(actions)
+	actions.mouse_filter = MOUSE_FILTER_IGNORE
 	var next: int = game.level + 1
 	var more := next < Rules.LEVELS.size() and Rules.group_of(next) == Rules.group_of(game.level)
-	if failed or more:
-		action("목록", show_list, 88)
+	has_list = failed or more
+	if has_list:
+		action("목록", show_list)
 	if failed:
-		action("리플레이", game.replay, 100)
-		action("재도전", game.retry, 180, true)
+		action("리플레이", game.replay)
+		action("재도전", game.retry, true)
 	else:
-		action("재도전", game.retry, 100)
+		action("재도전", game.retry)
 		action("다음 스테이지" if more else "스테이지 목록", func():
 			if more: game.enter_stage(next)
-			else: game.show_title(true), 180, true)
+			else: game.show_title(true), true)
 	inspect_btn = plain("판 보기", toggle_board)
 	replay_btn = plain("리플레이", func(): leave(game.replay))
 	advance(0.0)
@@ -82,18 +90,12 @@ func plain(text: String, cb: Callable) -> Button:
 	btn.add_theme_constant_override("shadow_offset_y", 1)
 	return btn
 
-func action(text: String, cb: Callable, width: int, primary := false) -> void:
-	var btn: Button = game.mk_btn(text, func(): leave(cb), actions)
-	btn.custom_minimum_size = Vector2(width, 39)
-	var palette := GOLD if primary else DARK
-	for state in ["normal", "hover", "pressed"]:
-		var colors := palette.duplicate()
-		if state == "pressed":
-			colors[0] = colors[0].darkened(0.17)
-		elif state == "hover":
-			colors[0] = colors[0].lightened(0.1)
-		btn.add_theme_stylebox_override(state, game.pix_box(colors))
-		btn.add_theme_color_override("font_color" if state == "normal" else "font_" + state + "_color", Color("#381e19") if primary else Color("#fff0d3"))
+func action(text: String, cb: Callable, primary := false) -> void:
+	var index := actions.get_child_count()
+	var btn: Button = game.menu_btn(text, not primary, func(): leave(cb), actions)
+	var full := primary or (not failed and index == 0 and not has_list)
+	btn.position = Vector2(17 if full else 17+index*92, 173 if primary else 217)
+	btn.size = Vector2(178 if full else 86, 39 if primary else 34)
 
 func leave(cb: Callable) -> void:
 	game.close_stage_result()
@@ -104,24 +106,32 @@ func show_list() -> void:
 
 func toggle_board() -> void:
 	inspecting = not inspecting
+	if failed: t = 4.0
 	inspect_btn.text = "결과 보기" if inspecting else "판 보기"
 	advance(0.0)
 
 func back() -> void:
 	if inspecting: toggle_board()
-	elif t < READY: advance(3.0)
+	elif not failed and t < READY: advance(3.0)
 	else: leave(show_list)
 
 func handle_event(event: InputEvent) -> bool:
 	if event.is_action_pressed("ui_cancel"):
 		back()
 		return true
-	if t >= READY:
+	if failed or t >= READY:
 		return false
 	if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or event.is_action_pressed("ui_accept"):
+		if t >= 1.05 and (event is InputEventScreenTouch or event is InputEventMouseButton):
+			for btn in actions.get_children():
+				if btn.get_global_rect().has_point(event.position):
+					return false
 		advance(3.0)
 		return true
 	return false
+
+static func star_time(i: int) -> float:
+	return 1.15 + i * 0.17
 
 func advance(delta: float) -> void:
 	if delta > 0.0 and t >= 4.0 and size == last_size:
@@ -129,14 +139,16 @@ func advance(delta: float) -> void:
 	last_size = size
 	var prev := t
 	t = minf(4.0, t + delta)
-	if failed: t = maxf(t, READY)
-	var mid := roundf(size.x * 0.5)
-	actions.visible = not inspecting and t >= 1.56
-	actions.position = Vector2(mid - roundf(actions.get_combined_minimum_size().x * 0.5), size.y - 49 + roundf(54 * (1 - smoothstep(1.56, READY, t))))
-	inspect_btn.visible = t >= READY
-	inspect_btn.position = Vector2(3, 3)
+
+	var slide := 1.0 if failed else smoothstep(.68,1.05,t)
+	panel.visible = not inspecting and slide > 0
+	panel.position = Vector2(size.x - roundf(220 * slide), roundf((size.y-panel.size.y)*.5) + panel.recoil(t))
+	panel.queue_redraw()
+	actions.visible = not inspecting
+	inspect_btn.visible = failed or t >= READY
+	inspect_btn.position = Vector2(3,3)
 	replay_btn.visible = not failed and not inspecting and t >= READY
-	replay_btn.position = Vector2(size.x - 79, 3)
+	replay_btn.position = Vector2(size.x - 298, 3)
 	var beat := start_at + t * 1.92
 	if not failed and delta < 1.0:
 		if start_at + prev * 1.92 < impact and beat >= impact:
@@ -147,19 +159,26 @@ func advance(delta: float) -> void:
 					game.sfx.play("box_thud" if hit == 0.83 else "knock", -4.0 if hit == 0.83 else -10.0, hit)
 					if hit == 0.83: game.buzz(55, 0.65)
 		for j in 3:
-			var moment := 1.15 + j * 0.17
+			var moment := star_time(j)
 			if prev < moment and t >= moment and (earned & BITS[j]):
 				game.sfx.play("ting", -4.0, 1.0 + j * 0.14)
+				game.sfx.play("knock", -10., 1.3)
+		if earned == 7 and prev < PanelArt.LAND and t >= PanelArt.LAND:
+			game.sfx.play("box_thud", -4.)
+			game.sfx.play("ting", -4., 1.55)
+			game.buzz(45, .55)
 	board.shake = 0.0
 	board.off = Vector2.ZERO
-	if inspecting or failed:
-		var area := Rect2(6, 30 if inspecting else 57, size.x - 12, size.y - (36 if inspecting else 143))
+	if inspecting:
+		var area := Rect2(6, 30, size.x - 12, size.y - 36)
 		board.pitch = game.stage_pitch()
 		board.yaw = 0
 		var fit := board.fit_params(area, size, board.pitch)
 		board.size = fit.size
 		board.focus = fit.focus
 		board.off = fit.off
+	elif failed:
+		frame_survivors()
 	else:
 		var q := smoothstep(0.0, 1.15, t)
 		var cell := board.enemy_pos(target, target.deadT, true) + board.slide_off(target, impact)
@@ -173,48 +192,102 @@ func advance(delta: float) -> void:
 		board.size = lerpf(start_camera.size, 3.28 if boss else 6.25, q)
 		board.pitch = lerpf(start_camera.pitch, 28 if boss else 45, q)
 		board.yaw = lerp_angle(start_camera.yaw, -0.49 if boss else -0.22, q)
+	if not inspecting:
+		var move := smoothstep(0.,.64,t) if failed else slide
+		board.off.x = 110.0 * board.size / size.y * move
 	board.apply_camera(size)
 	board.update_frame(beat, t < 3.5, game.clock / 1000.0)
+	if failed and not inspecting:
+		counterattack(prev)
 	queue_redraw()
 
-func word(text: String, y: int, px: int, color: Color) -> void:
-	var font: Font = game.font
-	var p := Vector2(roundf((size.x - font.get_string_size(text, 0, -1, px).x) * 0.5), y)
-	for shift in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN * 2, Vector2.DOWN]:
-		draw_string(font, p + shift, text, 0, -1, px, Color("#170f1e"))
-	draw_string(font, p, text, 0, -1, px, color)
+# 보스 우선, 그 외에는 마지막으로 넘어진 패에 가장 가까운 말을 고른다.
+func choose_striker() -> void:
+	var origin := Vector2(game.map.W, game.map.H) * 0.5
+	var last := -INF
+	for d in game.map.doms:
+		if d.get("fell", false) and d.fallT > last:
+			last = d.fallT
+			origin = Vector2(d.x, d.y)
+	var nearest := INF
+	for i in game.map.enemies.size():
+		var e: Dictionary = game.map.enemies[i]
+		if e.get("dead", false): continue
+		var distance := origin.distance_squared_to(Vector2(e.x, e.y))
+		if e.type == "boss" or distance < nearest:
+			striker = i
+			nearest = distance
+		if e.type == "boss": break
+
+# 남은 말의 발끝부터 왕관까지 카메라 평면에 투영해 제목과 버튼 사이에 맞춘다.
+func frame_survivors() -> void:
+	var right := Vector3.RIGHT.rotated(Vector3.UP, FAIL_YAW)
+	var up := Vector3.UP.rotated(Vector3.RIGHT, -deg_to_rad(FAIL_PITCH)).rotated(Vector3.UP, FAIL_YAW)
+	var bounds := Rect2()
+	var center := Vector3.ZERO
+	for e in survivors:
+		var foot := Vector3(e.x + 0.5, 0, e.y + 0.55)
+		center += foot
+		var p := Vector2(right.dot(foot), up.dot(foot))
+		var box := Rect2(p - Vector2(0.53, 0.39), Vector2(1.06, board.actor_height(e) * up.y + 0.72))
+		bounds = bounds.merge(box) if bounds.has_area() else box
+	center /= survivors.size()
+	var offset := bounds.get_center() - Vector2(right.dot(center), up.dot(center))
+	var zoom := maxf(5.3, maxf(bounds.size.x / (size.x - 258), bounds.size.y / (size.y - 72)) * size.y)
+	var q := smoothstep(0.0, 0.64, t)
+	board.focus = start_camera.focus.lerp(center + right * offset.x + up * (offset.y - 6.0 * zoom / size.y), q)
+	board.size = lerpf(start_camera.size, zoom, q)
+	board.pitch = lerpf(start_camera.pitch, FAIL_PITCH, q)
+	board.yaw = lerp_angle(start_camera.yaw, FAIL_YAW, q)
+
+# update_frame이 복원한 모델에만 한 박자 움직임을 더한다. 판과 정답은 건드리지 않는다.
+func counterattack(prev: float) -> void:
+	if prev < .38 and t >= .38: game.sfx.play("box_thud", -6.)
+	if prev < STRIKE and t >= STRIKE:
+		game.sfx.play("knock", -8.0)
+		game.buzz(20, 0.28)
+	if t < 0.29 or t >= 0.94: return
+	var actor: Node3D = board.en_nodes[striker]
+	# 바닥을 축으로 화면 좌우로 한 번 까딱한다.
+	var left := smoothstep(0.29, 0.46, t) - smoothstep(0.46, STRIKE, t)
+	var right := smoothstep(0.46, STRIKE, t) - smoothstep(STRIKE, 0.94, t)
+	var axis := Vector3.BACK.rotated(Vector3.UP, board.yaw)
+	actor.basis = Basis(axis, deg_to_rad(6.0 * left - 7.0 * right)) * actor.basis
+	if actor.has_meta("worn"):
+		board.sync_worn_crown(actor)
+
+func draw_counter() -> void:
+	if t < 0.29: return
+	var e: Dictionary = game.map.enemies[striker]
+	var base := board.to_screen(Vector3(e.x + 0.5, 0, e.y + 0.55)).round()
+	var radius := clampf(size.y / board.size * 0.48, 9, 27)
+	var pulse := clampf((t - STRIKE) / 0.32, 0, 1)
+	for side in [-1, 1]:
+		var p := base + Vector2(side * roundf(radius), 1)
+		var mark := PackedVector2Array([p + Vector2(0,-5), p, p + Vector2(-side*5,2)])
+		draw_polyline(mark, Color("#36172a"), 4)
+		draw_polyline(mark, Color("#ffab62"), 2)
+		if pulse > 0 and pulse < 1:
+			for j in 3:
+				var ray := Vector2(side, (j-1)*0.48)
+				var point := p + ray * (4 + pulse * 27)
+				draw_line(point.round(), (point + ray * (1-pulse)*13).round(), Color(1,0.68,0.32,1-pulse), 3)
 
 func _draw() -> void:
 	if inspecting: return
-	var mid := roundf(size.x * 0.5)
-	var gold := Color("#ffcb46")
-	var ivory := Color("#fff0c4")
-	var fade := smoothstep(0.3, 1.1, t)
-	for i in 90:
-		var v := absf(i - 45) / 45.0
-		draw_rect(Rect2(0, floorf(i * size.y / 90), size.x, ceilf(size.y / 90)), Color(0.027, 0.03, 0.095, (0.07 + 0.91 * v * v) * fade))
-	if t < 0.86: return
-	var y := roundi(-90 * (1 - smoothstep(0.86, 1.2, t)))
-	var span: float = game.font.get_string_size(caption, 0, -1, 12).x * 0.5 + 10
-	for side in [-1, 1]:
-		var x: float = mid + side * (span + 19)
-		draw_rect(Rect2(x - 17, y + 17, 34, 1), gold)
-		draw_rect(Rect2(x + side * 21 - 1, y + 16, 3, 3), gold)
-	word(caption, y + 22, 12, gold)
-	word(heading, y + 51, 24, Color("#ff9876") if failed else ivory)
-	if not failed:
-		for j in 3:
-			var z := clampf((t - 1.15 - 0.17 * j) * 7, 0, 1)
-			if z <= 0: continue
-			var x := mid + (j - 1) * 42
-			var cy := 71 + absi(j - 1) * 5
-			var w := roundf((1 + 0.9 * (1 - z)) * (39 if j == 1 else 26))
-			var tex = game.icon_x("star" if record & BITS[j] else "star_e", 3 if j == 1 else 2)
-			draw_texture_rect(tex, Rect2(x - floorf(w/2), cy - floorf(w/2), w, w), false)
-		for i in (40 if earned == 7 else 14):
-			var x := fmod(i * 137 + 39, size.x)
-			var py := roundf(192 - fmod(i * 157 + 30 * t, 134))
-			if absf(x - mid) < 94: continue
-			draw_rect(Rect2(x, py, 2, 2), gold if i%2 else ivory)
-	if actions.visible:
-		word(detail, int(actions.position.y) - 11, 12, ivory)
+	for i in 36:
+		var shade := .72*pow(1.-i/36.,2)
+		for y in [i*2,size.y-2-i*2]:
+			draw_rect(Rect2(0,y,size.x,2),Color(.045,.025,.09,shade))
+	if failed:
+		draw_counter()
+		var pulse := sin(PI * clampf((t - .56) / .36,0,1))
+		for i in 18:
+			draw_rect(Rect2(i*2,0,2,size.y),Color(.86,.18,.06,.38*pulse*(1-i/18.)))
+
+	else:
+		for i in (46 if earned==7 else 19):
+			var a := t - star_time(i%3)
+			if a < 0 or a > 1.7: continue
+			var p := Vector2(size.x-220,90) + Vector2(-120-i*57%300,-75-i*41%222)*a + Vector2.DOWN*300*a*a
+			draw_rect(Rect2(p.round(), Vector2(3,5)), Color("ffca49") if i%2 else Color("fff2aa"))

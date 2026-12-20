@@ -37,10 +37,14 @@ func check():
 				assert(not board.dom_nodes[i].get_meta("chain_fx").visible)
 	for shape in ["big","split"]:
 		var p := {k=shape,el="water",skin=2}
-		assert(not board.make_domino(board.dyn,p,true).has_meta("skin_fx"))
+		var fixed := board.make_domino(board.dyn,p,true)
+		assert(not fixed.has_meta("skin_fx"))
+		assert(fixed.get_meta("chain_fx").tier==0)
+		var hull = fixed.get_node("tilt").get_child(0).get_child(0)
+		assert(hull.material_override.get_shader_parameter("col").is_equal_approx(Board.FIXED_COL))
 		assert(not board.make_domino(board.dyn,p,false,.4).has_meta("chain_fx"))
 		var data := Rules.parse_level({th="normal", map=["......","......","......"]},[])
-		data.doms=[{x=1,y=1,dir=0,p={k="n",el="fire"}},{x=2,y=1,dir=0,p={k=shape,el=""}}]
+		data.doms=[{x=1,y=1,dir=0,p={k="n",el="fire"}},{x=2,y=1,dir=0,p={k=shape,el=""},fixed=true}]
 		board.build_terrain(data)
 		Rules.simulate(data,[0],true,{})
 		board.build_dynamic()
