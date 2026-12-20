@@ -382,6 +382,10 @@ func new_run() -> void:
 	stage = 1
 	hand = []
 	relics = {}
+	if dev_on:   # 개발자 모드에서 고른 유물은 새 도전에도 처음부터 가짐
+		for k in dev_relics:
+			relics[k] = 1
+			RelicRules.acquired(run, k)
 	uid = 0
 	for p in [["n", ""], ["n", ""], ["n", ""], ["n", ""], ["n", "fire"], ["n", "water"], ["n", "elec"], ["big", ""], ["split", ""]]:
 		add_piece(p[0], p[1])
@@ -1349,6 +1353,7 @@ func load_save() -> void:
 		skin_kills[k] = int(cf.get_value("skin_kills", k, 0))
 		skin_eq[k] = int(cf.get_value("skin_eq", k, 0))
 		skin_seen[k] = int(cf.get_value("skin_seen", k, 0))
+	skin_dev_all = bool(cf.get_value("dev", "skins_all", false))
 	apply_volume()
 
 func write_save() -> void:
@@ -1369,6 +1374,8 @@ func write_save() -> void:
 		cf.set_value("skin_kills", k, skin_kills[k])
 		cf.set_value("skin_eq", k, skin_eq[k])
 		cf.set_value("skin_seen", k, skin_seen[k])
+	if skin_dev_all:
+		cf.set_value("dev", "skins_all", true)
 	cf.save(SAVE_PATH)
 
 func preview_on() -> bool:
@@ -1522,7 +1529,7 @@ func unlock_dev() -> void:
 
 func open_dev() -> void:
 	clear_modal("개발자")
-	add_text("시험용 도구", true)
+	add_text("도전 모드", true)
 	var row := HBoxContainer.new()
 	modal_box.add_child(row)
 	var opt := OptionButton.new()
@@ -1536,18 +1543,97 @@ func open_dev() -> void:
 		stage = opt.get_selected_id()
 		dev_fill()
 		start_stage(), row)
+	mk_btn("유물 고르기 (%d)" % dev_relics.size(), func(): open_dev_relics(open_dev), row)
+	add_text("스테이지 모드", true)
 	var r2 := HBoxContainer.new()
 	modal_box.add_child(r2)
 	mk_btn("스테이지 전부 열기", func():
 		for i in Rules.LEVELS.size():
 			stars[i] = int(stars.get(i, 0)) | 1
 		write_save()
+		dev_refresh_screen()
 		say("스테이지 모두 열림"), r2)
-	mk_btn("별 기록 지우기", func():
+	mk_btn("스테이지 초기화", func():
 		stars.clear()
-		write_save(), r2)
+		fails.clear()
+		write_save()
+		dev_refresh_screen()
+		say("스테이지 기록 초기화, 튜토리얼 1부터"), r2)
+	add_text("도미노 꾸미기", true)
+	var r3 := HBoxContainer.new()
+	modal_box.add_child(r3)
+	mk_btn("꾸밈 전부 열기", func():
+		skin_dev_all = true
+		for k in SKIN_KEYS:
+			skin_seen[k] = 2   # 알림 8개가 한꺼번에 뜨지 않게
+		write_save()
+		say("꾸밈 전부 열림"), r3)
+	mk_btn("꾸밈 처음 상태로", func():
+		skin_dev_all = false
+		for k in SKIN_KEYS:
+			skin_kills[k] = 0
+			skin_eq[k] = 0
+			skin_seen[k] = 0
+		board.skin_eq = skin_eq
+		write_save()
+		say("꾸밈 잠김, 처치 수 0"), r3)
 	mk_btn("닫기", close_modal, modal_box)
 	modal.visible = true
+
+# 개발자: 테마·스테이지 고르기 화면이 떠 있으면 바뀐 기록으로 다시 그림
+func dev_refresh_screen() -> void:
+	if screen == "levels":
+		refresh_levels()
+	elif screen == "themes":
+		refresh_themes()
+
+# 개발자: 유물 고르기. 고른 유물은 새 도전을 시작할 때마다 처음부터 가짐
+#  도전 판 안에서 열면 지금 가진 유물도 바로 바뀜
+var dev_relics := {}
+func open_dev_relics(back: Callable) -> void:
+	clear_modal("유물 고르기  %d/%d" % [dev_relics.size(), RelicRules.LIMIT])
+	add_text("새 도전 시작 시 적용" + (", 지금 판에도 바로 적용" if in_challenge() else ""), true)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	modal_box.add_child(grid)
+	for k in Rules.RELICS:
+		var on := dev_relics.has(k)
+		var b := mk_btn(("■ " if on else "□ ") + Rules.RELICS[k].n, func():
+			if dev_relics.has(k):
+				dev_relics.erase(k)
+			elif dev_relics.size() < RelicRules.LIMIT:
+				dev_relics[k] = true
+			else:
+				say("유물은 %d개까지" % RelicRules.LIMIT)
+				return
+			dev_apply_relics()
+			open_dev_relics(back), grid)
+		b.custom_minimum_size = Vector2(136, 0)
+		if on:
+			b.add_theme_color_override("font_color", Color("#facb42"))
+	var row := HBoxContainer.new()
+	modal_box.add_child(row)
+	mk_btn("모두 빼기", func():
+		dev_relics.clear()
+		dev_apply_relics()
+		open_dev_relics(back), row)
+	mk_btn("돌아가기", back, row)
+	modal.visible = true
+
+func in_challenge() -> bool:
+	return mode == "challenge" and screen == "" and not snap.is_empty()
+
+func dev_apply_relics() -> void:
+	if not in_challenge():
+		return
+	for k in relics.keys():
+		if not dev_relics.has(k):
+			relics.erase(k)
+	for k in dev_relics:
+		if not relics.has(k):
+			relics[k] = 1
+			RelicRules.acquired(run, k)
+	ui()
 
 func refresh_levels() -> void:
 	for c in lv_board.get_children():
@@ -2666,7 +2752,10 @@ func theme_star_count(th: String) -> Vector2i:
 		got += (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1)
 	return Vector2i(got, ls.size() * 3)
 
+var skin_dev_all := false   # 개발자: 꾸밈 전부 열기 (저장됨)
 func skin_open(k: String, tier: int) -> bool:
+	if skin_dev_all:
+		return true
 	match tier:
 		0:
 			return true
@@ -5392,6 +5481,10 @@ func build_side() -> void:
 		dev_fill()
 		coins += 20
 		ui(), dev)
+	wide_btn("유물 고르기", func():
+		side_open = false
+		dev_relics = relics.duplicate()   # 지금 가진 유물에서 시작
+		open_dev_relics(close_modal), dev)
 
 func dim_layer() -> Control:
 	var c := Control.new()
