@@ -347,7 +347,7 @@ func open_challenge() -> void:
 		return
 	var data := read_run_save()
 	if data.is_empty():
-		show_modal("도전 기록", "저장 기록을 읽을 수 없어요.\n삭제하고 새 도전을 시작할까요?", [
+		show_modal("도전 기록", "저장 기록 불러오기 실패\n기존 기록 삭제 후 새 도전 시작", [
 			["취소",close_modal], ["삭제 후 시작",func():
 				close_modal()
 				go(new_run,"piece")]])
@@ -1314,7 +1314,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		play_away = false
 
-var quit_open := false
+const NoticePanel = preload("res://popup_panel.gd")
+var popup: NoticePanel
 
 func back_pressed() -> void:
 	if resume_panel:
@@ -1332,12 +1333,8 @@ func back_pressed() -> void:
 		return
 	if logo_layer and logo_layer.visible:
 		return
-	if end_prompt:
-		close_modal()
-		return
-	if quit_open:
-		quit_open = false
-		close_modal()
+	if popup:
+		if title.visible or end_prompt: close_modal()
 		return
 	if guide and guide.visible:
 		guide.visible = false
@@ -1359,10 +1356,7 @@ func back_pressed() -> void:
 			"modes":
 				show_screen("menu")
 			"menu":
-				quit_open = true
-				show_modal("게임 종료", "게임 끄기", [["끄기", func(): get_tree().quit()], ["취소", func():
-					quit_open = false
-					close_modal()]])
+				show_modal("게임 종료", "", [["취소",close_modal],["종료",func(): get_tree().quit()]])
 		return
 	if modal.visible:
 		return   # 캡슐 고르기 같은 창은 버튼으로만
@@ -2223,7 +2217,7 @@ func select_theme(th: String) -> void:
 		return
 	var prev_theme: String = Rules.THEME_ORDER[Rules.THEME_ORDER.find(th) - 1]
 	var count := Rules.theme_levels(prev_theme).size()
-	show_modal(Rules.TNAME[th] + " 잠김", "%s %d단계를 클리어하면 열려요." % [Rules.TNAME[prev_theme], count], [["확인",close_modal]])
+	show_modal(Rules.TNAME[th] + " 잠김", "%s %d단계 클리어 시 해금" % [Rules.TNAME[prev_theme], count], [["확인",close_modal]], ["lock"])
 
 func refresh_themes() -> void:
 	theme_art.clear()
@@ -3437,15 +3431,15 @@ func build_title() -> void:
 	hb.add_theme_constant_override("separation", 12)
 	mcc.add_child(hb)
 	mode_card(hb, "스테이지", "테마별 퍼즐과 별 모으기", [
-		"테마별 정해진 퍼즐",
-		"튜토리얼 뒤 테마마다 판 10개",
-		"별 3개: 전멸, 목표 개수 이하, 처음 도전에 바로",
-		"다시 하기는 공짜",
+		"적을 모두 쓰러뜨리면 별 1개",
+		"첫 시도에 성공하면 별 1개 추가",
+		"목표 개수 이내로 깨면 별 1개 추가",
+		"다시 하기 무료",
 	], func(): go(func(): show_screen("themes")), "stage")
 	mode_card(hb, "도전", "끝없이 이어지는 도전", [
-		"무작위 8판마다 보스전",
-		"보스를 쓰러뜨리면 다음 단계로",
-		"남은 적만큼 체력 감소",
+		"무작위 8판 후 보스 등장",
+		"보스 처치 시 다음 단계 진입",
+		"남은 적마다 체력 1 감소 (보스는 3)",
 		"코인으로 캡슐 뽑기",
 	], open_challenge, "challenge")
 	selection_header(modes_box,"모드 선택","처음 화면","menu")
@@ -3630,7 +3624,8 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.text = "?"
 	q.focus_mode = Control.FOCUS_NONE
 	q.custom_minimum_size = Vector2(20, 20)
-	q.pressed.connect(func(): show_modal(name_, "\n".join(lines), [["닫기", close_modal]]))
+	var symbols := ["slime","star","v_top","reset"] if stage_mode else ["king","flag","heart","coin2"]
+	q.pressed.connect(func(): show_modal(name_+" 모드", "\n".join(lines), [["확인", close_modal]], symbols))
 	var qa := Control.new()   # 칸 안쪽 오른쪽 위에 겹쳐 놓기
 	qa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qa.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -5235,11 +5230,20 @@ func confirm_end_turn() -> void:
 	if phase != "place":
 		return
 	end_prompt = true
-	var info := "남은 적만큼 체력을 잃습니다." if mode == "challenge" else "이번 시도는 실패로 기록됩니다."
-	show_modal("밀지 않고 끝낼까요?", info, [["취소", close_modal], ["끝내기", func():
+	var info := "이번 시도는 실패로 기록" if mode == "challenge" or not cleared(level) else "이미 획득한 별은 유지"
+	var icons := ["star_e"]
+	if mode == "challenge":
+		var projected := RelicRules.outcome(relics,run,lap(),hp,max_hp,map)
+		info = "예상 체력   %d / %d" % [maxi(0,projected.hp),max_hp]
+		icons = ["heart"]
+		if projected.revive:
+			info += "  (깃털 사용)"
+		elif projected.hp <= 0:
+			info += "  (도전 종료)"
+	show_modal("밀지 않고 끝내기", info, [["취소", close_modal], ["끝내기", func():
 		close_modal()
 		side_open = false
-		end_stage()]])
+		end_stage()]], icons)
 
 func build_side() -> void:
 	side_shade = ColorRect.new()
@@ -5632,6 +5636,7 @@ func chip(t: String, icon := "", extra: Control = null) -> PanelContainer:
 	return p
 
 func clear_modal(title: String) -> void:
+	remove_popup()
 	modal_panel.custom_minimum_size = Vector2(420, 0)
 	# 같은 프레임에 보상창을 다시 열어도 이전 카드가 최소 높이에 더해지지 않게 한다.
 	for c in modal_box.get_children():
@@ -5652,32 +5657,23 @@ func add_text(t: String, dim := false) -> void:
 		l.add_theme_color_override("font_color", Color("#a3827c"))
 	modal_box.add_child(l)
 
-func show_modal(title: String, body: String, btns: Array) -> void:
-	# 같은 프레임에 보상창을 다시 열어도 이전 카드가 최소 높이에 더해지지 않게 한다.
-	for c in modal_box.get_children():
-		c.hide()
-		c.queue_free()
-	var t := shadow_label(title, Color("#facb42"))
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	modal_box.add_child(t)
-	var l := Label.new()
-	l.text = body
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(240, 0)
-	l.add_theme_color_override("font_color", Color("#e5cfa1"))
-	modal_box.add_child(l)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	modal_box.add_child(row)
-	for i in btns.size():
-		var b := menu_btn(btns[i][0], i > 0, btns[i][1], row)
-		b.custom_minimum_size = Vector2(88, 30)
-	modal_panel.custom_minimum_size = Vector2(280, 0)
-	modal.visible = true
+func remove_popup() -> void:
+	if not popup: return
+	popup.hide()
+	popup.queue_free()
+	popup = null
+	modal_panel.show()
+
+func show_modal(title: String, body: String, btns: Array, symbols: Array = []) -> void:
+	remove_popup()
+	modal_panel.hide()
+	popup = NoticePanel.new()
+	modal.get_child(1).add_child(popup)
+	popup.setup(self,title,body,btns,symbols)
+	modal.show()
 
 func close_modal() -> void:
+	remove_popup()
 	if resume_panel:
 		resume_panel.hide()
 		resume_panel.queue_free()
