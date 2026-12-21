@@ -1209,7 +1209,11 @@ func load_save() -> void:
 	for k in SKIN_KEYS:
 		skin_kills[k] = int(cf.get_value("skin_kills", k, 0))
 		skin_eq[k] = int(cf.get_value("skin_eq", k, 0))
-		skin_seen[k] = int(cf.get_value("skin_seen", k, 0))
+		# 구버전은 최고 단계만 저장했다. 2단계를 먼저 얻은 경우 처치 기록으로 1단계를 복원한다.
+		var old := int(cf.get_value("skin_seen", k, 0))
+		var mask := int(old == 1 or (old == 2 and skin_kills[k] >= SKIN_KILLS)) | (2 if old == 2 else 0)
+		skin_seen[k] = int(cf.get_value("skin_seen_bits", k, mask))
+	skin_reveals = cf.get_value("skins", "pending", {})
 	skin_dev_all = bool(cf.get_value("dev", "skins_all", false))
 	apply_volume()
 
@@ -1230,7 +1234,8 @@ func write_save() -> void:
 	for k in SKIN_KEYS:
 		cf.set_value("skin_kills", k, skin_kills[k])
 		cf.set_value("skin_eq", k, skin_eq[k])
-		cf.set_value("skin_seen", k, skin_seen[k])
+		cf.set_value("skin_seen_bits", k, skin_seen[k])
+	cf.set_value("skins", "pending", skin_reveals)
 	if skin_dev_all:
 		cf.set_value("dev", "skins_all", true)
 	cf.save(SAVE_PATH)
@@ -1422,12 +1427,14 @@ func open_dev() -> void:
 	modal_box.add_child(r3)
 	mk_btn("꾸밈 전부 열기", func():
 		skin_dev_all = true
+		skin_reveals.clear()
 		for k in SKIN_KEYS:
-			skin_seen[k] = 2   # 알림 8개가 한꺼번에 뜨지 않게
+			skin_seen[k] = 3   # 알림 8개가 한꺼번에 뜨지 않게
 		write_save()
 		say("꾸밈 전부 열림"), r3)
 	mk_btn("꾸밈 처음 상태로", func():
 		skin_dev_all = false
+		skin_reveals.clear()
 		for k in SKIN_KEYS:
 			skin_kills[k] = 0
 			skin_eq[k] = 0
@@ -2595,9 +2602,11 @@ const SKIN_STAGE := 18
 const SKIN_NAMES := {none = ["석판", "금장", "왕관"], fire = ["불씨", "화염", "업화"], water = ["물방울", "물결", "심해"], elec = ["섬광", "번개", "뇌전"]}
 var skin_kills := {none = 0, fire = 0, water = 0, elec = 0}
 var skin_eq := {none = 0, fire = 0, water = 0, elec = 0}     # 끼운 단계
-var skin_seen := {none = 0, fire = 0, water = 0, elec = 0}   # 알림을 이미 띄운 가장 높은 단계
+var skin_seen := {none = 0, fire = 0, water = 0, elec = 0}   # 단계별 알림 비트
 var skins_box: Control
 var skins_tab := "none"
+var skin_reveals := {}
+const SkinStand = preload("res://skin_stand.gd")
 
 func skey(el: String) -> String:
 	return "none" if el == "" else el
@@ -2628,8 +2637,9 @@ func skin_open(k: String, tier: int) -> bool:
 func check_skin_unlocks() -> void:
 	for k in SKIN_KEYS:
 		for tier in [1, 2]:
-			if skin_open(k, tier) and skin_seen[k] < tier:
-				skin_seen[k] = tier
+			if skin_open(k, tier) and (skin_seen[k] & tier) == 0:
+				skin_seen[k] |= tier
+				skin_reveals[k+str(tier)] = true
 				say("새 꾸밈: %s 도미노 '%s', 도미노 꾸미기에서 끼우기" % [Rules.EL["" if k == "none" else k].n, SKIN_NAMES[k][tier]])
 
 func open_skins() -> void:
@@ -2638,13 +2648,14 @@ func open_skins() -> void:
 	refresh_skins()
 	skins_box.visible = true
 
-func refresh_skins() -> void:
+func refresh_skins(animate_tab := false) -> void:
 	var cc: Node = skins_box.get_child(1)
 	for n in cc.get_children():
+		n.hide()
 		n.queue_free()
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(10, 7)))
-	pc.custom_minimum_size = Vector2(420, 0)
+	pc.custom_minimum_size = Vector2(440, 0)
 	cc.add_child(pc)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
@@ -2654,6 +2665,11 @@ func refresh_skins() -> void:
 	var t := shadow_label("도미노 꾸미기", Color("#facb42"))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
+	var owned := 0
+	for element in SKIN_KEYS:
+		for tier in 3:
+			owned += int(skin_open(element, tier))
+	head.add_child(res_label("수집  %d / 12  " % owned, Color("#f8e5bd")))
 	icon_btn("close", func(): skins_box.visible = false, head)
 	# 속성 탭
 	var tabs := HBoxContainer.new()
@@ -2661,102 +2677,65 @@ func refresh_skins() -> void:
 	v.add_child(tabs)
 	for k in SKIN_KEYS:
 		var on: bool = k == skins_tab
-		var b := mk_btn(Rules.EL["" if k == "none" else k].n, func():
+		var tab_name: String = Rules.EL["" if k == "none" else k].n
+		var unread := not on and (skin_reveals.has(k+"1") or skin_reveals.has(k+"2"))
+		var b := mk_btn("", func():
+			if skins_tab == k:
+				return
 			skins_tab = k
 			sfx.play("click", -6.0)
-			refresh_skins(), tabs)
-		b.custom_minimum_size = Vector2(0, 24)
+			refresh_skins(true), tabs)
+		b.accessibility_name = tab_name
+		b.flat = true
+		b.custom_minimum_size = Vector2(0, 30)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, pix_box(GOLD if on else WOOD))
-		for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
-			b.add_theme_color_override(fc, Color("#301a0b") if on else Color("#faf0ce"))
-	# 단계 카드 3장
+		var gem := preload("res://skin_tab.gd").new()
+		b.add_child(gem)
+		gem.font = font
+		gem.setup(SKIN_KEYS.find(k), tab_name, on, unread, animate_tab)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
 	var k: String = skins_tab
+	var theme_key: String = SKIN_THEME[k]
+	var revealed := false
 	for tier in 3:
-		var open := skin_open(k, tier)
-		var eq: bool = skin_eq[k] == tier
+		var unlocked := skin_open(k, tier)
+		var goals := []
+		if not unlocked:
+			if tier == 1:
+				var element: String = Rules.EL["" if k == "none" else k].n
+				goals.append([element + ("으로 처치" if k == "none" else "로 처치"), skin_kills[k], SKIN_KILLS])
+			else:
+				var sc := theme_star_count(theme_key)
+				goals.append([Rules.TNAME[theme_key] + " 별", sc.x, sc.y])
+				goals.append(["도전 단계", best.stage, SKIN_STAGE])
 		var card := Button.new()
+		card.flat = true
+		card.disabled = not unlocked
 		card.focus_mode = Control.FOCUS_NONE
-		card.custom_minimum_size = Vector2(130, 150)
-		# 고른 단계는 금색 테두리로만 표시 (바탕은 모두 같은 돌판)
-		var st_sel := StyleBoxFlat.new()
-		st_sel.bg_color = Color("#2b252f")
-		st_sel.border_color = Color("#facb42")
-		st_sel.set_border_width_all(2)
-		for stn in ["normal", "hover", "pressed"]:
-			card.add_theme_stylebox_override(stn, st_sel if eq else pix_box(PAPER2, Vector2(4, 4)))
+		card.custom_minimum_size = Vector2(136, 174)
 		row.add_child(card)
-		var cv := VBoxContainer.new()
-		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cv.offset_left = 4
-		cv.offset_right = -4
-		cv.offset_top = 4
-		cv.offset_bottom = -4
-		cv.add_theme_constant_override("separation", 0)
-		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(cv)
-		# 잠긴 단계는 이름도 가림 (신비감)
-		var nm := res_label(SKIN_NAMES[k][tier] if open else "? ? ?", Color("#facb42") if open else Color("#817783"))
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cv.add_child(nm)
-		# 미리보기: 게임 속 도미노를 그대로 만들어 작은 3D 화면에서 천천히 돌려 보여 줌 (점 크기도 게임과 같음)
-		var svc := SubViewportContainer.new()
-		svc.stretch = true
-		svc.custom_minimum_size = Vector2(122, 104)
-		svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cv.add_child(svc)
-		var svp := SubViewport.new()
-		svp.own_world_3d = true
-		svp.transparent_bg = true
-		svp.msaa_3d = Viewport.MSAA_DISABLED
-		svc.add_child(svp)
-		var cam3 := Camera3D.new()
-		cam3.projection = Camera3D.PROJECTION_ORTHOGONAL
-		cam3.size = 2.25
-		svp.add_child(cam3)
-		cam3.look_at_from_position(Vector3(0, 1.45, 2.6), Vector3(0, 0.62, 0))
-		var turn := Node3D.new()
-		svp.add_child(turn)
-		var dm := board.make_domino(turn, {k = "n", el = "" if k == "none" else k, id = -1, skin = tier}, false)
-		dm.rotation.y = PI / 2   # 앞면이 화면 쪽
-		dm.position = Vector3(0, 0, 0)
-		var tw := turn.create_tween().set_loops()
-		tw.tween_property(turn, "rotation:y", 0.55, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(turn, "rotation:y", -0.55, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		if not open:
-			# 잠긴 단계: 새까만 그림자만 천천히 돌고, 가운데 큰 물음표
-			svc.self_modulate = Color(0.0, 0.0, 0.0, 0.92)   # 자식(물음표)은 그대로 보이게 self_modulate
-			var q := Label.new()
-			q.text = "?"
-			q.add_theme_font_size_override("font_size", 24)
-			q.add_theme_color_override("font_color", Color("#facb42"))
-			q.add_theme_color_override("font_outline_color", Color("#18101d"))
-			q.add_theme_constant_override("outline_size", 6)
-			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			q.set_anchors_preset(Control.PRESET_FULL_RECT)
-			q.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			svc.add_child(q)
-			var qt := q.create_tween().set_loops()
-			qt.tween_property(q, "modulate:a", 0.55, 1.1).set_trans(Tween.TRANS_SINE)
-			qt.tween_property(q, "modulate:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
-		var st := res_label("장착 중" if eq else ("잠김" if not open else "누르면 장착"), Color("#facb42") if eq else (Color("#ff6b3d") if not open else INK))
-		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cv.add_child(st)
+		var stand := SkinStand.new()
+		stand.font = font
+		card.add_child(stand)
+		var fresh := unlocked and skin_reveals.erase(k+str(tier))
+		revealed = revealed or fresh
+		stand.setup(board, k, tier, SKIN_NAMES[k][tier], goals, skin_eq[k] == tier, fresh)
 		card.pressed.connect(func():
-			if not open:
-				sfx.play("fail", -10.0, 1.4)
+			if not skin_open(k, tier):
+				return
+			if skin_eq[k] == tier:
+				stand.replay()
 				return
 			skin_eq[k] = tier
 			board.skin_eq = skin_eq
 			write_save()
 			sfx.play("get_item", -6.0)
 			refresh_skins())
+	if revealed:
+		write_save()
 
 func open_guide() -> void:
 	if guide == null:
