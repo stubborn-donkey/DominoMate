@@ -12,7 +12,7 @@ func _init(kind: Symbol, label: String, callback: Callable) -> void:
 	tooltip_text = label
 	accessibility_name = label
 	focus_mode = FOCUS_NONE
-	custom_minimum_size = Vector2(38, 34)
+	custom_minimum_size = Vector2(38, 36)
 	size_flags_horizontal = SIZE_SHRINK_BEGIN
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())

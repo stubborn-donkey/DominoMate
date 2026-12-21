@@ -82,7 +82,7 @@ func _process(delta):
 	if keys != new_keys:
 		dismiss()
 		keys = new_keys
-	top = 37 if not game.tool_btns.quick_sol.visible else 65
+	top = 39 if not game.tool_btns.quick_sol.visible else 67
 	bottom = int(vp.y) - game.DOCK_H
 	spacing = mini(30, floori(float(bottom-top)/Passive.LIMIT))
 	var placing = game.phase == "place" and game.dock_t > 0.9 and game.cam_man == null

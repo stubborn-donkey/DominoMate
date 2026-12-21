@@ -140,7 +140,7 @@ func layout(reveal := true) -> void:
 	goal.position = Vector2(w-178,0)
 	goal.size = Vector2(80,38)
 	details.size = get_viewport_rect().size
-	details.position = Vector2(0,38-details.size.y)
+	details.position = Vector2(-position.x,38-details.size.y)
 	push.position = Vector2(w-96,0)
 	push.size = Vector2(90,38)
 	chips.size = chips.get_combined_minimum_size()
@@ -314,7 +314,7 @@ func draw_stage():
 	box(x+68,y+10,1,1,"d19c68")
 
 func draw_details() -> void:
-	var pos := details.size - Vector2(278,142)
+	var pos := Vector2(position.x + size.x - 278, details.size.y - 142)
 	details.draw_rect(Rect2(Vector2.ZERO,details.size),Color("12101f80"))
 	details.draw_set_transform(pos)
 	details.draw_rect(Rect2(0,0,179,101),Color(D))

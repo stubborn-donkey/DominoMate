@@ -1286,8 +1286,17 @@ func _btn_up(b: Control) -> void:
 	tw.tween_property(b, "scale", Vector2(1.08, 1.08), 0.06)
 	tw.tween_property(b, "scale", Vector2.ONE, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+# 우측 상단에서 판 쪽으로 터치 영역을 더 확보한다.
+class PauseButton extends Button:
+	func _has_point(point: Vector2) -> bool:
+		return Rect2(-8, -4, 36, 36).has_point(point)
+
 func build_pause() -> void:
-	pause_btn = mk_btn("", func(): set_paused(true), ui_root)
+	pause_btn = PauseButton.new()
+	pause_btn.accessibility_name = "일시정지"
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	pause_btn.pressed.connect(func(): set_paused(true))
+	ui_root.add_child(pause_btn)
 	pause_btn.custom_minimum_size = Vector2(24, 20)
 	# 일시정지 모양: 세로 막대 두 개를 도트로 직접 그림 (글꼴에 기호가 없어서)
 	var ic := Control.new()
@@ -3594,7 +3603,7 @@ func show_capsules(mode: String, opts: Array) -> void:
 					save_run("stage" if phase == "place" else "pushed")
 					ui()
 				if o.has("relic"):
-					rail.acquire(o.relic,source)))
+					rail.acquire(o.relic,source - rail.global_position)))
 		row.add_child(b)
 	modal.visible = true
 	sfx.play("click", -4.0)
@@ -3818,21 +3827,52 @@ func chain_focus(at: float):
 		return null
 	return sum / n
 
+# 화면 좌표의 안전 영역을 게임 단위로 환산한다. 배경과 판의 해상도는 유지한다.
+var edge_insets := Vector2.ZERO
+var edge_check_at := 0.0
+
+static func lateral_insets(screen_safe: Rect2, screen_transform: Transform2D, width: float) -> Vector2:
+	if not screen_safe.has_area():
+		return Vector2.ZERO
+	var safe := screen_transform.affine_inverse() * screen_safe
+	var left := maxf(0, ceilf(safe.position.x))
+	var right := maxf(0, ceilf(width - safe.end.x - 0.001))
+	if left + right >= width:
+		return Vector2.ZERO
+	return Vector2(left, right)
+
 func update_layout(delta: float, at: float, animating: bool) -> void:
 	var vp := get_viewport().get_visible_rect().size
+	# 가로 방향을 반대로 돌리면 창 크기는 그대로여도 안전 영역이 바뀔 수 있다.
+	if (OS.has_feature("android") or OS.has_feature("ios")) and clock >= edge_check_at:
+		edge_check_at = clock + 500.0
+		edge_insets = lateral_insets(DisplayServer.get_display_safe_area(), get_viewport().get_screen_transform(), vp.x)
+	var left := edge_insets.x
+	var right := edge_insets.y
+	rail.position.x = left
+	pause_btn.position.x = vp.x - right - 28
 	var k := 1.0 - exp(-delta * 5.0)
 	# 연출 중에는 도구 줄을 내려 숨기고 화면 전체로 보여줌
 	dock_t = lerpf(dock_t, 0.0 if (animating or res_panel.visible) else 1.0, 1.0 - exp(-delta * 10.0))   # 결과 중에도 숨김
 	side_t = lerpf(side_t, 1.0 if side_open and not animating else 0.0, 1.0 - exp(-delta * 12.0))
 	# 아래 줄과 위 메뉴 버튼: 연출 중에는 화면 밖으로 밀려 숨고, 판이 화면 전체를 씀
 	var dh := DOCK_H * dock_t
-	dock.position = Vector2(0, vp.y - dh)
-	dock.size = Vector2(vp.x, DOCK_H)
+	if dock.position.x != left:
+		# 좌우 반전 시 보관함 폭이 같아도 전체 화면 설명창의 원점은 바뀐다.
+		dock.details.position.x = -left
+		dock.details.queue_redraw()
+	dock.position = Vector2(left, vp.y - dh)
+	dock.size = Vector2(vp.x - left - right, DOCK_H)
+	if help.visible and book:
+		var center := help.get_child(1) as CenterContainer
+		var spare := maxf(0, vp.x - book.custom_minimum_size.x)
+		var shift := clampf(roundf((left - right) / 2.0), -floorf(spare / 2), floorf(spare / 2))
+		center.position.x = shift
 	hud_t = lerpf(hud_t, 0.0 if animating else 1.0, 1.0 - exp(-delta * 10.0))   # 메뉴 버튼은 결과 중에도 보임
-	hud.position = Vector2(0, 2 - 36 * (1.0 - hud_t))
+	hud.position = Vector2(left, 2 - 38 * (1.0 - hud_t))
 	hud.visible = not title.visible and hud_t > 0.01
 	# 메뉴는 왼쪽에서 나와 덮음 (판은 그대로 보임)
-	side.position = Vector2(-(SIDE_W + 4) * (1.0 - side_t), 0)
+	side.position = Vector2(left - (SIDE_W + left + 4) * (1.0 - side_t), 0)
 	side.size = Vector2(SIDE_W, vp.y)
 	side.visible = side_t > 0.01
 	side_shade.visible = side.visible
@@ -3846,28 +3886,28 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	msg.modulate.a = lerpf(msg.modulate.a, ma, k * (3 if ma > 0.5 else 8))
 	msg.visible = msg.modulate.a > 0.02 and not title.visible and inspect_e == null
 	if msg.visible:
-		var available := vp.x - SIDE_W*side_t
+		var available := vp.x - left - right - SIDE_W*side_t
 		var width := minf(msg_width, available - 110)
 		msg.size = Vector2(width, maxf(MSG_H,msg.get_combined_minimum_size().y+8))
-		msg.position = Vector2(round(vp.x-(available+width)/2),3)
+		msg.position = Vector2(round(vp.x-right-(available+width)/2),3)
 	# 결과 창: 오른쪽에 세로로 (아래 줄 위)
 	push_btn.disabled = phase != "place"
 	dock.update_push(push_ready())
 	var rv := res_panel.visible and not res_hidden
 	res_k = lerpf(res_k, 1.0 if rv else 0.0, 1.0 - exp(-delta * 12.0))
 	res_panel.size = Vector2(SIDE_W, vp.y)
-	res_panel.position = Vector2(vp.x - SIDE_W * res_k + (0.0 if res_panel.visible else SIDE_W), 0)
+	res_panel.position = Vector2(vp.x - (SIDE_W + right) * res_k + (0.0 if res_panel.visible else SIDE_W), 0)
 	res_tab.visible = res_panel.visible and res_hidden and res_k < 0.1
 	res_tab.size = Vector2.ZERO
-	res_tab.position = Vector2(vp.x - res_tab.get_combined_minimum_size().x - 2, vp.y / 2.0 - 14)
+	res_tab.position = Vector2(vp.x - right - res_tab.get_combined_minimum_size().x - 2, vp.y / 2.0 - 14)
 	cam_btn.visible = cam_man != null
 	cam_box.visible = dock.visible and not dock.details.visible and dock_t > 0.5 and not side_open and not res_panel.visible
 	cam_box.size = Vector2.ZERO
-	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(1, dh + 2)
+	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(1 + right, dh + 2)
 	# 카메라 목표: 기본은 판 전체가 화면에 꽉 차게
 	var top_pad := 11 if mode == "stage" else 4
 	var pad := 39 if mode == "challenge" and not relics.is_empty() and not animating and not res_panel.visible else 2
-	var area := Rect2(pad, top_pad, vp.x - 2 * pad - SIDE_W * res_k, vp.y - dh - top_pad - 2)   # 결과 패널이 나오면 왼쪽 남은 자리에 판을 맞춤
+	var area := Rect2(left + pad, top_pad, vp.x - left - right - 2 * pad - SIDE_W * res_k, vp.y - dh - top_pad - 2)   # 결과 패널이 나오면 왼쪽 남은 자리에 판을 맞춤
 	var pit := stage_pitch()
 	var tgt = board.fit_params(area, vp, pit)
 	var yaw := 0.0
@@ -3910,7 +3950,7 @@ func snap_camera() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var top_pad := 11 if mode == "stage" else 4
 	var pad := 39 if mode == "challenge" and not relics.is_empty() else 2
-	var tgt = board.fit_params(Rect2(pad, top_pad, vp.x - 2 * pad, vp.y - DOCK_H - top_pad - 2), vp, stage_pitch())
+	var tgt = board.fit_params(Rect2(edge_insets.x + pad, top_pad, vp.x - edge_insets.x - edge_insets.y - 2 * pad, vp.y - DOCK_H - top_pad - 2), vp, stage_pitch())
 	board.size = tgt.size
 	board.focus = tgt.focus
 	board.off = tgt.off
@@ -4154,6 +4194,7 @@ func _draw_overlay() -> void:
 			text_at(cpos(f.x, f.y, 1.0) - Vector2(0, r * 14), f.txt, c)
 		# 갈림길에서 동시에 넘어져도 한곳에 누적 개수만 표시한다.
 		if anim.combo >= 2 and anim.banner == 0 and not no_final:
+			overlay.draw_set_transform(Vector2(edge_insets.x, 0))
 			var ink := Color("241723")
 			var tone := Color("ff994e") if anim.combo >= 8 else Color("ffdb82")
 			var digits := str(anim.combo)
@@ -4166,6 +4207,7 @@ func _draw_overlay() -> void:
 			overlay.draw_rect(Rect2(8,6,w-4,23),Color("42232a"))
 			overlay.draw_string(font,Vector2(13,22),"연쇄",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0ce"))
 			overlay.draw_string(font,Vector2(42,27-lift),digits,HORIZONTAL_ALIGNMENT_LEFT,-1,NUMBER_SIZE,tone)
+			overlay.draw_set_transform(Vector2.ZERO)
 	var vp := get_viewport().get_visible_rect().size
 	# 전멸: 하얀 번쩍임과 큰 글자
 	if animating and anim.flash > 0:

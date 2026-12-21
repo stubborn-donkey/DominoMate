@@ -49,8 +49,8 @@ func setup(owner_game):
 	custom_minimum_size=Vector2(460,254)
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	for i in TABS.size():
-		tabs.append(hit(TABS[i],Rect2(12+i*63,3,62,34),select.bind(i)))
-	hit("닫기",Rect2(397,3,53,34),game.help.hide)
+		tabs.append(hit(TABS[i],Rect2(12+i*63,2,62,36),select.bind(i)))
+	hit("닫기",Rect2(397,2,53,36),game.help.hide)
 	for i in 7:
 		topics.append(hit("",Rect2(),select_page.bind(i)))
 	select(0)
@@ -70,14 +70,20 @@ func hit(label:String,rect:Rect2,action:Callable) -> Button:
 func select(index:int):
 	tab=index
 	var count:int=GROUPS[tab].size()
-	var h:=int(196/count)
+	var paired:=tab==2
+	var h:=int(196/(count-2 if paired else count))
 	for i in topics.size():
 		var b:=topics[i]
 		b.visible=i<count
 		if b.visible:
 			b.accessibility_name=GROUPS[tab][i]
-			b.position=Vector2(14,47+i*h)
-			b.size=Vector2(122,h)
+			# 기본 속성 네 개만 두 열에 배치해 모든 항목에 같은 높이를 확보한다.
+			if paired and i<4:
+				b.position=Vector2(14+(i%2)*61,47+int(i/2)*h)
+				b.size=Vector2(61,h)
+			else:
+				b.position=Vector2(14,47+(i-2 if paired else i)*h)
+				b.size=Vector2(122,h)
 	select_page(0)
 
 func select_page(index:int):
@@ -128,11 +134,15 @@ func _draw():
 		var b:=topics[i]
 		var y:=int(b.position.y)
 		var h:=int(b.size.y)
+		var x:=int(b.position.x)
+		var w:=int(b.size.x)
 		if page==i:
-			bevel(16,y,118,h-3,"753a29",2)
-			box(16,y+3,3,h-9,"ffca51")
-		elif i!=page+1 and i>0: box(25,y-2,100,1,"52303a")
-		txt(75,y+h/2+3,GROUPS[tab][i],"ffda76" if i==page else "e9cfae",12)
+			bevel(x+2,y,w-4,h-3,"753a29",2)
+			box(x+2,y+3,3,h-9,"ffca51")
+		elif y>47:
+			box(x+11,y-2,w-22,1,"52303a")
+		if w==61 and i%2==1: box(x,y+5,1,h-13,"52303a")
+		txt(x+w/2,y+h/2+3,GROUPS[tab][i],"ffda76" if i==page else "e9cfae",12)
 	bevel(144,44,303,199,"281c29",3)
 	if clip:
 		bevel(172,52,246,126,"945039",3)
