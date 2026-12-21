@@ -53,6 +53,7 @@ var msg_t := 0.0         # 안내 글이 나온 때 (몇 초 뒤 흐려짐)
 var cam_man = null
 var deny_c := Vector2i(-1, -1)   # 못 놓는 칸을 눌렀을 때: 그 칸에 빨간 X 잠깐
 var deny_t := -1e9
+var push_shake: Tween
 var push_hint_t := -1e9   # PUSH를 눌렀는데 밀기 칸이 비었을 때: 밀기 칸 반짝임 시작 시각
 var inspect_e = null      # 꾹 누르고 있는 적 (쓰러지는 모양 표를 보여 줌)
 var no_final := false     # 시험용: 전멸 연출 끄기 (가이드 장면 찍을 때)
@@ -312,23 +313,58 @@ func show_hint() -> void:
 func has_run_save() -> bool:
 	return FileAccess.file_exists(RUN_PATH)
 
-# 저장된 도전 한 줄 요약 (이어하기 묻는 창에 씀)
-func run_save_info() -> String:
+const ResumePanel = preload("res://resume_panel.gd")
+var resume_panel: ResumePanel
+
+func read_run_save() -> Dictionary:
 	var f := FileAccess.open(RUN_PATH, FileAccess.READ)
 	var d = f.get_var() if f else null
-	if not (d is Dictionary) or not d.has("stage"):
-		return "이전 도전이 남아 있음"
-	return "%s, 체력 %d/%d, 코인 %d" % [stage_name(d.stage), d.hp, d.max_hp, d.coins]
+	if not d is Dictionary or not d.has_all(["kind","stage","hp","max_hp","coins","relics","run","uid","hand","map"]):
+		return {}
+	if d.kind not in ["pushed","stage","between"] or not d.relics is Dictionary or not d.run is Dictionary:
+		return {}
+	if not d.map is Dictionary or not d.map.has_all(["sol","cells","doms","enemies"]) or not d.hand is Array:
+		return {}
+	return d
+
+# 미리보기와 실제 차감은 같은 저장 기록과 계산식을 쓴다.
+static func resume_price(d: Dictionary) -> Dictionary:
+	if d.kind != "pushed":
+		return {coins=0,free=false}
+	var price := RelicRules.price(d.relics,d.run,"hourglass",RETRY_COST)
+	return {coins=mini(d.coins,price),free=price==0}
+
+func open_challenge() -> void:
+	if modal.visible or tr_t0 >= 0: return
+	if not has_run_save():
+		go(new_run, "piece")
+		return
+	var data := read_run_save()
+	if data.is_empty():
+		show_modal("도전 기록", "저장 기록을 읽을 수 없어요.\n삭제하고 새 도전을 시작할까요?", [
+			["취소",close_modal], ["삭제 후 시작",func():
+				close_modal()
+				go(new_run,"piece")]])
+		return
+	resume_panel = ResumePanel.new()
+	modal_panel.hide()
+	modal.get_child(1).add_child(resume_panel)
+	resume_panel.setup(self,data,resume_price(data))
+	resume_panel.dismissed.connect(close_modal)
+	resume_panel.chosen.connect(func(restart: bool):
+		if not resume_panel or tr_t0 >= 0: return
+		close_modal()
+		go(new_run if restart else resume_run.bind(data), "piece"))
+	modal.show()
 
 func clear_run_save() -> void:
 	if has_run_save():
 		DirAccess.remove_absolute(RUN_PATH)
 
-func resume_run() -> void:
-	var f := FileAccess.open(RUN_PATH, FileAccess.READ)
-	var d = f.get_var() if f else null
-	if not (d is Dictionary) or not d.has("map"):
-		return new_run()
+func resume_run(d: Dictionary = {}) -> void:
+	if d.is_empty(): d = read_run_save()
+	if d.is_empty(): return
+	var cost := resume_price(d)
 	mode = "challenge"
 	title.visible = false
 	screen = ""
@@ -358,11 +394,11 @@ func resume_run() -> void:
 	var note := stage_name() + " 이어하기"
 	if d.kind == "pushed":
 		# 민 뒤에 껐다 켜면 다시 하기와 같음: 다시 하기 값을 냄 (모자라면 있는 만큼)
-		var c := mini(coins, retry_price())
-		if retry_price() == 0: RelicRules.consume(run,"hourglass")
+		var c: int = cost.coins
+		if cost.free: RelicRules.consume(run,"hourglass")
 		coins -= c
 		run.retries += 1
-		note += ", 코인 -%d" % c
+		note += ", 코인 -%d" % c if c > 0 else ", 무료 재도전"
 	begin_map(note, d.get("hint", []))
 	if not hint_list.is_empty():
 		show_hint()
@@ -643,7 +679,10 @@ func click_cell(x: int, y: int, dir) -> void:
 			set_dir(ad)
 	map.doms.append({x = x, y = y, dir = last_dir, p = p})
 	hand.erase(p)
-	say(Rules.pname(p) + " 세움, 다시 누르면 회수")
+	if mode == "stage" and Rules.group_of(level) == "tutorial":
+		say(Rules.pname(p) + " 세움, 다시 누르면 회수")
+	else:
+		say("")
 	sfx.play("place", -3.0, randf_range(0.95, 1.08))
 	buzz(12, 0.4)
 	board.build_dynamic()
@@ -686,8 +725,11 @@ func try_push() -> void:
 	if ds.is_empty():
 		# 밀 도미노가 없음: 글만으로는 놓치기 쉬워서, PUSH 버튼을 흔들고 밀기 칸을 반짝임
 		# 돌리면 도트가 뭉개져서 좌우로 2점씩 흔듦
-		var px0 := push_btn.position.x
-		var tw := push_btn.create_tween()
+		if push_shake: push_shake.kill()
+		var px0 := dock.size.x - 96.0
+		push_btn.position.x = px0
+		push_shake = push_btn.create_tween()
+		var tw := push_shake
 		for k in 4:
 			tw.tween_property(push_btn, "position:x", px0 + (2.0 if k % 2 == 0 else -2.0), 0.04)
 		tw.tween_property(push_btn, "position:x", px0, 0.04)
@@ -1085,6 +1127,9 @@ func _notification(what: int) -> void:
 var quit_open := false
 
 func back_pressed() -> void:
+	if resume_panel:
+		resume_panel.back()
+		return
 	if rail and rail.dismiss(): return
 	if dock.details.visible:
 		dock.details.hide()
@@ -1326,8 +1371,9 @@ func refresh_modes() -> void:
 		mode_rec.challenge[0].texture = icon_tex("flag")
 		var has_rec: bool = best.stage > 0
 		mode_rec.challenge[1].text = "최고 %d단계" % best.stage if has_rec else "첫 도전"
-		if has_run_save():
-			mode_rec.challenge[1].text = "이어하기 가능"
+		var saved := read_run_save()
+		if not saved.is_empty():
+			mode_rec.challenge[1].text = "%d단계 진행 중" % saved.stage
 			has_rec = true
 		mode_rec.challenge[1].add_theme_color_override("font_color", Color("#facb42") if has_rec else Color("#e5cfa1"))
 
@@ -3197,23 +3243,12 @@ func build_title() -> void:
 		"별 3개: 전멸, 목표 개수 이하, 처음 도전에 바로",
 		"다시 하기는 공짜",
 	], func(): go(func(): show_screen("themes")), "stage")
-	mode_card(hb, "도전", "무작위 8판과 보스전", [
-		"무작위 맵 8판 + 보스",
-		"체력 5, 남은 적만큼 감소",
-		"코인으로 캡슐 뽑아 가방 키우기",
-		"매번 다른 판",
-	], func():
-		# 끝나지 않은 도전이 저장돼 있으면 이어하기 / 새로 시작 고르기
-		if has_run_save():
-			show_modal("진행 중인 도전", "%s\n새로 시작하면 이전 도전은 사라짐" % run_save_info(), [
-				["이어하기", func():
-					close_modal()
-					go(resume_run, "piece")],
-				["새로 시작", func():
-					close_modal()
-					go(new_run, "piece")]])
-		else:
-			go(new_run, "piece"), "challenge")
+	mode_card(hb, "도전", "끝없이 이어지는 도전", [
+		"무작위 8판마다 보스전",
+		"보스를 쓰러뜨리면 다음 단계로",
+		"남은 적만큼 체력 감소",
+		"코인으로 캡슐 뽑기",
+	], open_challenge, "challenge")
 	selection_header(modes_box,"모드 선택","처음 화면","menu")
 	themes_box = Control.new()
 	themes_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3996,12 +4031,14 @@ func _draw_overlay() -> void:
 	var W: int = map.W
 	# 밀기 칸 반짝임 (PUSH를 눌렀는데 밀 도미노가 없을 때 1.2초)
 	var ph := (now - push_hint_t) / 1200.0
-	if ph >= 0.0 and ph < 1.0:
+	if ph >= 0.0 and ph < 1.0 and phase == "place" and not dock.can_push:
 		for k in map.cells.size():
 			if map.cells[k].push:
-				var c0 := cpos(k % W, k / W)
+				var outline := PackedVector2Array()
+				for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN, Vector2.ZERO]:
+					outline.append(board.to_screen(Vector3(k % W + corner.x, .03, int(k / W) + corner.y)).round())
 				var a := (1.0 - ph) * (0.5 + 0.5 * sin(ph * 30.0))
-				overlay.draw_rect(Rect2(c0.round() - Vector2(12, 12), Vector2(24, 24)), Color(1, 0.85, 0.2, a), false, 2.0)
+				overlay.draw_polyline(outline, Color(1, .89, .27, a), 2.0)
 	# 힌트 칸: 금색 테두리가 천천히 숨쉬듯 (반투명 도미노만으론 잘 안 보여서)
 	if phase == "place" and show_sol and not board.sol_only.is_empty():
 		var ha := 0.55 + 0.35 * sin(now / 260.0)
@@ -4655,26 +4692,6 @@ func icon_big(name: String) -> ImageTexture:
 	_tex[key] = t
 	return t
 
-# 체력: 하트 옆에 최대 체력만큼 칸을 나눈 막대 (찬 칸 빨강, 빈 칸 어두운 갈색)
-func hp_bar(big := false) -> Control:
-	var c := Control.new()
-	# big: 아래 줄용 (PUSH 높이에 맞춘 큰 칸). 칸 크기 cw x ch
-	var cw := 12 if big else 9
-	var ch := 18 if big else 10
-	c.custom_minimum_size = Vector2(max_hp * cw + 1, ch)
-	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.draw.connect(func():
-		for i in max_hp:
-			var r := Rect2(i * cw, 0, cw + 1, ch)
-			c.draw_rect(r, Color("#301a0b"))
-			var on := i < hp
-			var iw := cw - 1
-			c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(iw, ch - 2)), Color("#e8323c") if on else Color("#6c473e"))
-			c.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(iw, 2 if not big else 3)), Color("#ea8c2c") if on else Color("#6c473e"))
-			c.draw_rect(Rect2(r.position + Vector2(1, ch - (3 if not big else 4)), Vector2(iw, 2 if not big else 3)), Color("#e8323c") if on else Color("#5d3723")))
-	return c
-
 func pixel_font(path: String) -> FontFile:
 	var f: FontFile = load(path)
 	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
@@ -4765,6 +4782,7 @@ func build_ui() -> void:
 	cam_box.add_child(view_btn)
 	push_btn = mk_btn("", try_push, dock)
 	push_btn.tooltip_text = "도미노 밀기"
+	push_btn.accessibility_name = "도미노 밀기"
 	dock.setup(font_bold, chip_grid, push_btn)
 	dock.selected.connect(func(key: String):
 		sel_key = key
@@ -5358,36 +5376,36 @@ func piece_tile(p: Dictionary, n: int, on: bool) -> Button:
 	b.add_child(bl)
 	return b
 
-# 아래 줄용 큰 칩: PUSH 버튼과 같은 높이(32), 아이콘 2배, 글씨 24
-func chip_big(icon: String, extra: Control = null, t := "") -> PanelContainer:
-	var p := PanelContainer.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.custom_minimum_size = Vector2(0, 32)
-	p.add_theme_stylebox_override("panel", pix_box(PAPER, Vector2(4, 0)))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 3)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(h)
-	var ic := TextureRect.new()
-	ic.texture = icon_big(icon)
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(ic)
-	if extra != null:
-		extra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(extra)
-	if t != "":
-		# 숫자 칸 폭은 두 자리(99)에 맞춰 고정 → 코인이 10개를 넘어도 줄이 밀리지 않음 (100 이상은 99+)
-		var l := Label.new()
-		l.text = t if t.length() < 3 else "99+"
-		l.custom_minimum_size = Vector2(32, 0)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 24 if t.length() < 3 else 12)
-		l.add_theme_color_override("font_color", INK)
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(l)
-	return p
+const HUD_HEART := [".oooo..oooo.","owwwroorrrro","owwrrrrrrrro","owrrrrrrrrro","orrrrrrrrrro",".orrrrrrrro.","..orrrrrro..","...orrrro...","....orro....",".....oo....."]
+
+# 도전 모드에서도 여섯 종류의 손패가 한 줄에 들어가도록 한다.
+func run_chip(health: bool) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.custom_minimum_size = Vector2(72 if health else 52,28)
+	c.draw.connect(func():
+		var w := int(c.size.x)
+		c.draw_rect(Rect2(1,0,w-2,28), Color("a06140"))
+		c.draw_rect(Rect2(0,1,w,26), Color("19131e"))
+		c.draw_rect(Rect2(2,2,w-4,23), Color("35202a"))
+		if health:
+			var gap := mini(13, floori(64.0/maxi(max_hp,1)))
+			var left := floori((w-gap*max_hp)*.5)
+			for i in max_hp:
+				var x := left+i*gap
+				var heart := HUD_HEART
+				for y in heart.size():
+					for j in heart[y].length():
+						var mark: String = heart[y][j]
+						if mark == ".": continue
+						var paint := Color(ICON_PAL[mark])
+						if i >= hp: paint = Color("956265" if mark=="o" else "23131f")
+						c.draw_rect(Rect2(x+j,8+y,1,1),paint)
+		else:
+			c.draw_texture(icon_tex("coin2"),Vector2(5,8))
+			var label := str(coins) if coins < 100 else "99+"
+			c.draw_string(font_bold, Vector2(19,20),label,HORIZONTAL_ALIGNMENT_CENTER,30,14,Color("ffdf82")))
+	return c
 
 func chip(t: String, icon := "", extra: Control = null) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -5459,6 +5477,11 @@ func show_modal(title: String, body: String, btns: Array) -> void:
 	modal.visible = true
 
 func close_modal() -> void:
+	if resume_panel:
+		resume_panel.hide()
+		resume_panel.queue_free()
+		resume_panel = null
+		modal_panel.show()
 	end_prompt = false
 	modal.visible = false
 
@@ -5653,7 +5676,7 @@ func ui() -> void:
 	if mode == "stage":
 		coin_chip = side_btn
 	else:
-		chips = [chip_big("heart", hp_bar(true)), chip_big("coin2", null, str(coins))]
+		chips = [run_chip(true), run_chip(false)]
 		chips[0].tooltip_text = "체력"
 		chips[1].tooltip_text = "코인"
 		coin_chip = chips[1]
@@ -5792,7 +5815,7 @@ const HELP := """[color=#f5c542]조작[/color]
 - 왼쪽 손패에서 도미노 고르기 → 빈 칸 누르기
 - 칸을 누른 채 끌기: 끈 쪽을 보고 세우기
 - 세운 도미노 누르기: 회수, 끌기: 방향 바꾸기
-- 금 테두리 [b]밀기 칸[/b]에 세우고 [b]PUSH[/b]: 판마다 한 번
+- 금 테두리 칸에 세우고 [b]밀기[/b] 버튼 누르기 (한 판에 한 번)
 - 회색 도미노: 처음부터 깔린 줄, 빈틈을 내 도미노로 잇기
 - 판 오른쪽 아래 버튼: 위에서 보기, 시점 초기화
 - 두 손가락: 옮기기, 확대, 돌리기
