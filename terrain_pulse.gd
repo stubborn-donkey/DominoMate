@@ -107,4 +107,4 @@ func draw_at(t: float) -> void:
 			var q=clampf((a-.027*j)/.74,0,1)
 			var pt=Vector3(.44*cos(j*2.4)*q,y+sin(q*PI)*(.25 if pool else .55)*(.8+.22*cos(j)),.44*sin(j*2.4)*q)
 			spark(pt,.068*sin(q*PI),ice if j%2 else Color("0a96ff"),false)
-	multimesh.visible_instance_count=used
+	finish_batch()

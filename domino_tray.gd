@@ -12,6 +12,32 @@ var items: Array = []
 var first := 0
 var count := 0
 var current := ""
+var hint_key := ""
+
+static func hint_corners(canvas: Control, points: PackedVector2Array) -> void:
+	for i in 4:
+		var a := points[i]
+		var b := points[(i+1)%4]
+		var step := (b-a).normalized() * minf(8.0,a.distance_to(b)*0.3)
+		for w in [4,2]:
+			var ink := Color("201725") if w==4 else Color("98e6d4")
+			canvas.draw_line(a,(a+step).round(),ink,w)
+			canvas.draw_line(b,(b-step).round(),ink,w)
+
+# 구매 시에만 필요한 칸까지 스크롤하고 선택은 유지한다.
+func reveal_hint(key: String) -> void:
+	if count == 0: return
+	for i in items.size():
+		if items[i].k == key:
+			first = clampi(first,i-count+1,i)
+			layout(false)
+			return
+
+func mark_hint(key: String) -> void:
+	if key == hint_key: return
+	hint_key = key
+	queue_redraw()
+
 var stage := true
 var goal_count := 0
 var stage_index := 0
@@ -202,6 +228,8 @@ func _draw():
 		bevel(bx-7-extra,19,15+extra,15,color if on else "996449")
 		bevel(bx-6-extra,20,13+extra,13,"281925",1)
 		txt(bx-extra/2,32,str(s.n),"fff3cc",9 if extra else 11)
+		if s.k == hint_key:
+			hint_corners(self,PackedVector2Array([Vector2(x,3),Vector2(x+sw,3),Vector2(x+sw,34),Vector2(x,34)]))
 	if stage:
 		draw_set_transform(Vector2(w-480,0))
 		draw_stage()

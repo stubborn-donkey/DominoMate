@@ -45,6 +45,7 @@ var skin_eq := {}        # 속성별로 끼운 꾸밈 단계 (main 이 넣어 �
 var deco_v2 := false     # 시안: 새 구조물 모양 (바위·버튼·문·나무·전선·용암·물웅덩이·구멍)
 var ghost: Node3D = null
 var sol_nodes := []
+var hint_nodes := {}
 var sol_only := []   # 힌트: 정답 중 이 칸들만 보여 줌 ([줄 번호, 몇째] 목록). 비면 정답 전체
 var _mats := {}
 var _outl := {}
@@ -1403,6 +1404,7 @@ func build_dynamic() -> void:
 	# (예전엔 지워진 도미노를 목록에 남겨 둬서, 다음에 정답 보기를 끄거나 PUSH 할 때 오류로 멈췄음)
 	var sol_was_on := not sol_nodes.is_empty()
 	sol_nodes.clear()
+	hint_nodes.clear()
 	dom_nodes.clear()
 	en_nodes.clear()
 	ball_nodes.clear()
@@ -1544,6 +1546,7 @@ func show_solution(on: bool) -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	sol_nodes.clear()
+	hint_nodes.clear()
 	if not on:
 		return
 	for ti in m.sol.size():
@@ -1554,6 +1557,8 @@ func show_solution(on: bool) -> void:
 			var n := make_domino(dyn, s.p, false, 0.4)
 			place_domino(n, s.x, s.y, s.dir, 0)
 			sol_nodes.append(n)
+			if not sol_only.is_empty():
+				hint_nodes[[ti, si]] = n
 
 # 연쇄가 지나간 칸에 속성 색을 깔기
 func build_trail(tr: Array, reactions: Array = [], impacts: Dictionary = {}) -> void:

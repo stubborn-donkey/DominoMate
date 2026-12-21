@@ -124,7 +124,7 @@ func update(d,tilt,a,now):
 			var v=fposmod(q*2.+j*.27,1.)
 			spark(n.position+Vector3(.26*sin(j+i+q*8.),v*.75-.17,.16*cos(j*8.)),.055*(1.-v)*sin(PI*q),hot if j%2 else col,false)
 	if not final or a<.88:
-		multimesh.visible_instance_count=used
+		finish_batch()
 		return
 	# 최종 스킨의 타격점 파편
 	for s in [-1,1]:
@@ -146,4 +146,4 @@ func update(d,tilt,a,now):
 				var mid=pos.lerp(tip,.48)+Vector3(.08*s,.13,.08*sin(a*47.))
 				stroke(pos,mid,.043,hot)
 				stroke(mid,tip,.033,WHITE)
-	multimesh.visible_instance_count=used
+	finish_batch()

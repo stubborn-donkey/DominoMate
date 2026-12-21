@@ -8,6 +8,12 @@ const PALETTE := {
 	"water": [Color("#23afff"), Color("#afffff")],
 	"elec": [Color("#ffcf24"), WHITE],
 }
+# 웹에서는 효과 조각을 한 메시로 묶어 인스턴스 버퍼를 사용하지 않는다.
+var web_mesh: MeshInstance3D
+var vertices := PackedVector3Array()
+var colors := PackedColorArray()
+var indices := PackedInt32Array()
+const CUBE := [0,2,3,0,3,1,4,5,7,4,7,6,0,1,5,0,5,4,2,6,7,2,7,3,0,4,6,0,6,2,1,3,7,1,7,5]
 var used := 0
 var placed_at := -1.0
 
@@ -26,7 +32,15 @@ func prepare() -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
-	multimesh.mesh = box
+	if OS.has_feature("web"):
+		web_mesh = MeshInstance3D.new()
+		web_mesh.mesh = ArrayMesh.new()
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		web_mesh.material_override = mat
+		web_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(web_mesh)
+	else:
+		multimesh.mesh = box
 	multimesh.instance_count = 48
 
 func stroke(a: Vector3, b: Vector3, w: float, color: Color) -> void:
@@ -34,9 +48,35 @@ func stroke(a: Vector3, b: Vector3, w: float, color: Color) -> void:
 	if v.length_squared() < 0.000001 or w < 0.005:
 		return
 	var axes := Basis(Quaternion(Vector3.UP, v.normalized())) * Basis.from_scale(Vector3(w, v.length(), w))
-	multimesh.set_instance_transform(used, Transform3D(axes, (a + b) * 0.5))
-	multimesh.set_instance_color(used, color)
+	if web_mesh:
+		var center := (a+b)*0.5
+		for j in 8:
+			var corner := Vector3(j&1,(j>>1)&1,(j>>2)&1)-Vector3.ONE*0.5
+			vertices.append(center+axes*corner)
+			colors.append(color)
+		for index in CUBE:
+			indices.append(used*8+index)
+	else:
+		multimesh.set_instance_transform(used, Transform3D(axes, (a + b) * 0.5))
+		multimesh.set_instance_color(used, color)
 	used += 1
+
+func finish_batch() -> void:
+	if not web_mesh:
+		multimesh.visible_instance_count = used
+		return
+	var mesh := web_mesh.mesh as ArrayMesh
+	mesh.clear_surfaces()
+	if not used: return
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_COLOR] = colors
+	data[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	vertices.clear()
+	colors.clear()
+	indices.clear()
 
 func spark(pos: Vector3, size: float, color: Color, star: bool) -> void:
 	var v := Vector3.UP * size
@@ -106,5 +146,5 @@ func draw_effect(el: String, tilt: Node3D, height: float, beat: float, lean: boo
 			if el == "fire":
 				offset.y += u * 0.41
 			spark(origin + offset, (0.105 if el == "" else 0.076) * (1 - u), colors[i % 2], el == "")
-	multimesh.visible_instance_count = used
+	finish_batch()
 	visible = used > 0

@@ -81,7 +81,7 @@ func play(d,tilt,t,steam,shock):
 				var dir=Vector3(cos(j*2.6)*.52,.28+.52*abs(sin(j*7)),sin(j*2.6)*.92)
 				var pt=edge+dir*(.29+.82*progress)-up*progress*progress*.33
 				segment(pt,pt+dir*.4*(1-progress),.094*(1-progress),col[j%2])
-		multimesh.visible_instance_count=used
+		finish_batch()
 		visible=used>0
 		return
 	if t>.4 and t<hit:
@@ -161,7 +161,7 @@ func play(d,tilt,t,steam,shock):
 						bolt(a,b,seed+s,fade)
 						segment(b,b+Vector3(.06,.13,s*.12),.047*fade,WHITE)
 						spark(b,.068*fade,hot,true)
-	multimesh.visible_instance_count=used
+	finish_batch()
 	visible=used>0
 
 func scatter(el,origin,s,u,main,hot,index):

@@ -130,5 +130,5 @@ func emit_detail(fx,el,t,f,seed,tier):
 			fx.spark(pos,r,Color("138ffe"),false)
 			fx.spark(pos+(outward+up)*r*.56,r*.55,Color("acffff"),false)
 			if arc<.6:fx.stroke(base,pos,.065*f,Color("3aceff"))
-	fx.multimesh.visible_instance_count=fx.used
+	fx.finish_batch()
 	fx.visible=fx.used>0

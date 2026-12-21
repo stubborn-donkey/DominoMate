@@ -179,6 +179,19 @@ static func knight_cells(v: Vector2i) -> Array:
 		return [v * 2 + sd, v * 2 - sd]
 	return [Vector2i(v.x * 2, v.y), Vector2i(v.x, v.y * 2)]
 
+# 긴 축의 두 칸 중 처음 막히는 상대 위치. 배치 미리보기와 실제 연쇄가 공유한다.
+static func knight_obstacle(m: Dictionary, p: Vector2i, offset: Vector2i, doors_open := false) -> Vector2i:
+	var step := Vector2i(signi(offset.x), 0) if absi(offset.x) == 2 else Vector2i(0, signi(offset.y))
+	for j in [1, 2]:
+		var q := p + step * int(j)
+		if q.x < 0 or q.x >= m.W or q.y < 0 or q.y >= m.H:
+			return q-p
+		var terrain: String = m.cells[q.y*m.W+q.x].t
+		if terrain == "door" and doors_open: continue
+		if WALL.has(terrain) or terrain == "hole" or LIQ.has(terrain):
+			return q-p
+	return Vector2i.ZERO
+
 static func R(n: int) -> int:
 	return randi() % n if n > 0 else 0
 
@@ -341,18 +354,6 @@ class Sim:
 		var c: Dictionary = m.cells[y * W + x]
 		return WALL.has(c.t) and not (c.t == "door" and door_open(t))
 
-	# 나이트 L자 길이 막혔나: 긴 쪽으로 두 칸 간 뒤 옆으로 한 칸. 지나는 두 칸이 벽·구멍·액체면 막힘
-	func knight_blocked(p: Vector2i, a: Vector2i, t: float) -> bool:
-		var step := Vector2i(signi(a.x), 0) if absi(a.x) == 2 else Vector2i(0, signi(a.y))
-		for j in [1, 2]:
-			var q: Vector2i = p + step * j
-			if wall_at(q.x, q.y, t + 0.4):
-				return true
-			var tt: String = m.cells[q.y * W + q.x].t
-			if tt == "hole" or LIQ.has(tt):
-				return true
-		return false
-
 	# 쓰러진 말: 맞은 방향으로 밀려가 앞의 것에 '쿵' 부딪혀 치고, 튕겨 나며 산산조각
 	#  부딪힐 것이 없으면 그 자리에서 넘어지며 부서짐
 	#  기록(efalls): mode slide/tip, to = 밀려간 거리(칸), tc = 부딪힌 때, brk = 부서지는 때
@@ -369,7 +370,7 @@ class Sim:
 			"knight":
 				# 나이트는 벽·구멍·물·용암을 뛰어넘지 못해요: L자 길 중간이 막히면 그 칸은 못 침
 				for a in Rules.knight_cells(v):
-					if not knight_blocked(p, a, t):
+					if Rules.knight_obstacle(m, p, a, door_open(t + 0.4)) == Vector2i.ZERO:
 						cells.append(a)
 			"rook":
 				# 맞은 방향으로 빈 칸을 미끄러져 가다가, 처음 부딪힌 것을 침

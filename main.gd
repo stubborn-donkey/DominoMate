@@ -55,7 +55,8 @@ var deny_c := Vector2i(-1, -1)   # 못 놓는 칸을 눌렀을 때: 그 칸에 �
 var deny_t := -1e9
 var push_shake: Tween
 var push_hint_t := -1e9   # PUSH를 눌렀는데 밀기 칸이 비었을 때: 밀기 칸 반짝임 시작 시각
-var inspect_e = null      # 꾹 누르고 있는 적 (쓰러지는 모양 표를 보여 줌)
+var inspect_e = null
+var piece_info := preload("res://piece_info.gd").new()
 var no_final := false     # 시험용: 전멸 연출 끄기 (가이드 장면 찍을 때)
 var touches := {}        # 화면에 닿은 손가락들 (번호 → 위치)
 var gesture = null       # 두 손가락 제스처 직전 상태
@@ -279,6 +280,26 @@ func save_run(kind: String) -> void:
 # ----- 힌트 (도전 모드만, 코인 HINT_COST개): 정답 도미노를 하나씩 반투명하게 보여 줌 -----
 #  이미 맞게 놓은 칸은 건너뛰고 다음 정답 칸을 보여 줌. 한 번 산 힌트는 다시 하기·이어하기에도 남음
 var hint_list := []
+var active_hint := []
+
+func hint_matches(s: Dictionary) -> bool:
+	var d = dom_at(s.x,s.y)
+	return d != null and not d.get("fixed",false) and d.dir == s.dir and pk(d.p) == pk(s.p)
+
+func update_hints() -> void:
+	var key := ""
+	active_hint = []
+	if phase == "place" and show_sol:
+		for hk in board.sol_only:
+			var s: Dictionary = map.sol[hk[0]][hk[1]]
+			var pending := not hint_matches(s)
+			if board.hint_nodes.has(hk):
+				board.hint_nodes[hk].visible = pending
+			if pending:
+				active_hint = hk
+				key = pk(s.p)
+	dock.mark_hint(key)
+
 func buy_hint() -> void:
 	if mode != "challenge" or phase != "place":
 		return
@@ -288,8 +309,7 @@ func buy_hint() -> void:
 			if nxt != null or hint_list.has([ti, si]):
 				continue
 			var s: Dictionary = map.sol[ti][si]
-			var d = dom_at(s.x, s.y)
-			if d != null and not d.get("fixed", false) and d.dir == s.dir and pk(d.p) == pk(s.p):
+			if hint_matches(s):
 				continue   # 이미 맞게 놓음
 			nxt = [ti, si]
 	if nxt == null:
@@ -308,8 +328,10 @@ func buy_hint() -> void:
 	save_run("stage")
 	show_hint()
 	sfx.play("click", -4.0)
-	say("힌트: 반투명 도미노 자리에 세우기")
+	var piece: Dictionary = map.sol[nxt[0]][nxt[1]].p
+	say("힌트   ·   " + Rules.pname(piece))
 	ui()
+	dock.reveal_hint(pk(piece))
 
 func show_hint() -> void:
 	board.sol_only = hint_list.duplicate()
@@ -3967,6 +3989,7 @@ func _process(delta: float) -> void:
 		for e in map.enemies:
 			if not e.get("dead", false) and e.x == down.c.x and e.y == down.c.y:
 				inspect_e = e
+				piece_info.begin(self,e)
 				hover = null
 				board.set_ghost(null, 0, null)
 				buzz(15, 0.4)
@@ -4008,6 +4031,14 @@ func _process(delta: float) -> void:
 	board.shake = sh
 	update_layout(delta, at, animating)
 	board.update_frame(at, animating, now / 1000.0)
+	update_hints()
+	if inspect_e != null:
+		if down == null or phase != "place" or title.visible or side_open or modal.visible or help.visible:
+			inspect_e = null
+			down = null
+		else:
+			piece_info.locate(self)
+	piece_info.visible = inspect_e != null
 	overlay.queue_redraw()
 	pause_btn.visible = animating and not paused and not title.visible
 	if anim != null and at > anim.end:
@@ -4072,7 +4103,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	# 안내 글: 화면 위 가운데에 한 줄로 잠깐 (2초) 떴다가 빠르게 사라짐
 	var ma := 1.0 if (clock - msg_t < 2000.0 and not animating and not res_panel.visible) else 0.0
 	msg.modulate.a = lerpf(msg.modulate.a, ma, k * (3 if ma > 0.5 else 8))
-	msg.visible = msg.modulate.a > 0.02 and not title.visible
+	msg.visible = msg.modulate.a > 0.02 and not title.visible and inspect_e == null
 	msg.size = Vector2(msg.custom_minimum_size.x, MSG_H - 2)
 	msg.position = Vector2((vp.x - msg.size.x + SIDE_W * side_t) / 2.0, 3)
 	# 결과 창: 오른쪽에 세로로 (아래 줄 위)
@@ -4199,14 +4230,6 @@ const GLYPH := {
 	knight = [Vector2i(-1, -2), Vector2i(1, -2)],
 	rook = [Vector2i(0, -1), Vector2i(0, -2)],
 }
-func piece_glyph(p: Vector2, pc: String, c := 3.0) -> void:
-	var cells: Array = GLYPH.get(pc, GLYPH.pawn)
-	var o := p.round() + Vector2(c + 1, 2 * (c + 1))   # 말 자리 (그림 아래 가운데)
-	overlay.draw_rect(Rect2(p.round() - Vector2(1, 1), Vector2(3 * (c + 1) + 1, 3 * (c + 1) + 1)), Color(0.08, 0.09, 0.12, 0.85))
-	overlay.draw_rect(Rect2(o, Vector2(c, c)), Color("#a3827c"))
-	for q in cells:
-		overlay.draw_rect(Rect2(o + Vector2(q) * (c + 1), Vector2(c, c)), Color("#facb42"))
-
 func cpos(x: float, y: float, z := 0.0) -> Vector2:
 	return board.to_screen(Vector3(x + 0.5, z, y + 0.5))
 
@@ -4240,10 +4263,14 @@ func _draw_overlay() -> void:
 		var ha := 0.55 + 0.35 * sin(now / 260.0)
 		for hk in board.sol_only:
 			var hs: Dictionary = map.sol[hk[0]][hk[1]]
+			if hint_matches(hs): continue
 			var hp_ := PackedVector2Array()
 			for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 0)]:
 				hp_.append(board.to_screen(Vector3(hs.x + c.x, 0.02, hs.y + c.y)).round())
-			overlay.draw_polyline(hp_, Color(1, 0.84, 0.25, ha), 2.0)
+			if hk == active_hint:
+				DominoTray.hint_corners(overlay,hp_)
+			else:
+				overlay.draw_polyline(hp_, Color(1, 0.84, 0.25, ha), 2.0)
 	# 못 놓는 칸: 빨간 테두리 + X 0.7초 (이유는 위 안내 글)
 	var dnp := (now - deny_t) / 700.0
 	if dnp >= 0.0 and dnp < 1.0 and deny_c.x >= 0:
@@ -4304,6 +4331,7 @@ func _draw_overlay() -> void:
 					var step := (cpos(s.x + f.x, s.y + f.y) - center).normalized()
 					arrow(center - step * 7, center + step * 9, Color("#211428"), 4.0)
 					arrow(center - step * 6, center + step * 7, Color("#ffdc55"), 2.0)
+	if inspect_e != null: piece_info.draw_routes(self)
 	# 적 체력 칸
 	for e in map.enemies:
 		var dead: bool = e.get("dead", false)
@@ -4327,11 +4355,6 @@ func _draw_overlay() -> void:
 			var r := Rect2(roundf(top.x - n * (pw + 2) / 2.0) + i * (pw + 2), top.y - 5, pw, 4)
 			overlay.draw_rect(r.grow(1), Color("#18101d"))
 			overlay.draw_rect(r, Color("#ff6b3d") if i < hp_show else Color("#3e3541"))
-		# 쓰러지는 모양 표: 평소엔 숨기고, 이 적을 꾹 누르고 있을 때만 크게
-		if not big and inspect_e == e:
-			var pcn: String = Rules.FOES.get(e.type, {}).get("pc", "pawn")
-			piece_glyph(Vector2(top.x - 12, top.y - 36), pcn, 5.0)
-			text_at(Vector2(top.x, top.y - 52), PC_NAME[pcn], Color("#facb42"))
 	if animating:
 		# 물에 밀린 적: 지나간 자리에 물줄기와 물방울
 		for e in map.enemies:
@@ -4443,6 +4466,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		if touches.size() >= 2:
 			gesture_lock = true
+			inspect_e = null
 			down = null
 			rdrag = null
 			hover = null
@@ -4517,6 +4541,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 					cam_rotate(ev.relative)
 		elif down != null:
 			var dv: Vector2 = ev.position - down.p
+			if inspect_e != null:
+				if dv.length() > 10:
+					piece_info.set_source(self,screen_dir(down.c,dv))
+				return
 			if dv.length() > 10 and down.c != null:
 				drag_dir = screen_dir(down.c, dv)
 			update_ghost()
@@ -4592,6 +4620,14 @@ func scroll_drag(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _input(ev: InputEvent) -> void:
+	# 말 정보를 보다가 보관함 위에서 손을 떼도 배치나 버튼 입력으로 넘기지 않는다.
+	if inspect_e != null and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
+		inspect_e = null
+		down = null
+		drag_dir = null
+		piece_info.hide()
+		get_viewport().set_input_as_handled()
+		return
 	if stage_result != null:
 		if stage_result.handle_event(ev):
 			get_viewport().set_input_as_handled()
@@ -4949,6 +4985,10 @@ func build_ui() -> void:
 	msg.add_theme_color_override("font_color", Color("#faf0ce"))
 	msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(msg)
+	overlay.add_child(piece_info)
+	piece_info.font = font_bold
+	piece_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	piece_info.hide()
 	# 위 왼쪽: 메뉴 버튼 하나만 (설명·전체 화면은 메뉴 안)
 	hud = VBoxContainer.new()
 	ui_root.add_child(hud)

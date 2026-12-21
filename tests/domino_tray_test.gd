@@ -28,6 +28,10 @@ func check():
 			tray.size.x = width
 			tray.refresh(groups, groups[0].k, stage, 6)
 			assert(tray.first == 0 and tray.prev.disabled)
+			tray.reveal_hint(groups.back().k)
+			assert(tray.first+tray.count == groups.size() and tray.current == groups[0].k)
+			tray.reveal_hint(groups[0].k)
+			assert(tray.first == 0)
 			for i in groups.size()-tray.count:
 				tray.next.pressed.emit()
 				assert(tray.first == i+1)
