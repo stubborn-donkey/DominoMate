@@ -1003,7 +1003,7 @@ var pause_box: Control
 
 # 폰 진동 (안드로이드·안드로이드 웹. 아이폰 웹은 지원 안 함)
 func buzz(ms: int, amp := 0.5) -> void:
-	if vib_on and not sfx.mute:
+	if vib_on:
 		Input.vibrate_handheld(ms, amp)
 
 func apply_volume() -> void:
@@ -1206,6 +1206,10 @@ func load_save() -> void:
 	vib_on = bool(cf.get_value("settings", "vibrate", true))
 	sfx.mute = bool(cf.get_value("settings", "mute", false))
 	sfx.music_on = bool(cf.get_value("settings", "music", true))
+	# 예전 효과음 스위치는 음악과 진동도 함께 차단했다.
+	if sfx.mute and not cf.has_section_key("settings", "separate"):
+		sfx.music_on = false
+		vib_on = false
 	for k in SKIN_KEYS:
 		skin_kills[k] = int(cf.get_value("skin_kills", k, 0))
 		skin_eq[k] = int(cf.get_value("skin_eq", k, 0))
@@ -1228,6 +1232,7 @@ func write_save() -> void:
 		cf.set_value("best", k, best[k])
 	cf.set_value("settings", "volume", volume)
 	cf.set_value("settings", "vibrate", vib_on)
+	cf.set_value("settings", "separate", true)
 	cf.set_value("settings", "mute", sfx.mute)
 	cf.set_value("settings", "music", sfx.music_on)
 	check_skin_unlocks()
@@ -2505,20 +2510,36 @@ func open_settings() -> void:
 
 var set_btns := {}
 
+const SettingsArt = preload("res://settings_art.gd")
+
 func build_settings() -> void:
 	settings = dim_layer()
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(12, 8)))
-	pc.custom_minimum_size = Vector2(250, 0)
+	var margin := StyleBoxEmpty.new()
+	margin.set_content_margin_all(12)
+	margin.content_margin_top = 9
+	pc.add_theme_stylebox_override("panel", margin)
+	pc.custom_minimum_size = Vector2(304, 0)
+	pc.draw.connect(func(): MenuArt.frame(pc))
 	settings.get_child(1).add_child(pc)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 7)
+	v.add_theme_constant_override("separation", 4)
 	pc.add_child(v)
 	var head := HBoxContainer.new()
+	head.custom_minimum_size.y = 28
 	v.add_child(head)
-	var t := shadow_label("설정", Color("#facb42"))
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(t)
+	var t := shadow_label("설정", Color("#ffe3a0"))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.position = Vector2(0,3)
+	t.size = Vector2(280,17)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label_layer := Control.new()
+	label_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(label_layer)
+	label_layer.add_child(t)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(spacer)
 	icon_btn("close", func(): settings.visible = false, head)
 	# 언어: 두 칸 중 고른 쪽이 금색
 	var lr := set_row(v, "언어 / Language")
@@ -2530,16 +2551,27 @@ func build_settings() -> void:
 		b.custom_minimum_size = Vector2(64, 22)
 		set_btns["lang_" + k[0]] = b
 	# 음량
-	var vr := set_row(v, "음량")
+	var vr := Control.new()
+	vr.custom_minimum_size.y = 40
+	v.add_child(vr)
+	var gauge := SettingsArt.new()
+	vr.add_child(gauge)
+	gauge.setup("음량", font)
+	set_btns.gauge = gauge
 	var sl := HSlider.new()
 	sl.min_value = 0
 	sl.max_value = 10
 	sl.step = 1
 	sl.value = round(volume * 10)
-	sl.custom_minimum_size = Vector2(131, 22)
+	sl.position = Vector2(83, 0)
+	sl.size = Vector2(145,40)
+	sl.accessibility_name = "음량"
+	set_btns.slider = sl
 	sl.focus_mode = Control.FOCUS_NONE
 	pix_slider(sl)
 	sl.value_changed.connect(func(x):
+		gauge.level = int(x)
+		gauge.queue_redraw()
 		volume = x / 10.0
 		apply_volume()
 		sfx.play("domino", -4.0, 1.2))
@@ -2568,14 +2600,23 @@ func set_row(parent: Node, label: String) -> HBoxContainer:
 	return r
 
 func set_toggle(parent: Node, label: String, cb: Callable) -> Button:
-	var r := set_row(parent, label)
-	var b := mk_btn("", func():
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.y = 36
+	parent.add_child(b)
+	var art := SettingsArt.new()
+	b.add_child(art)
+	art.setup(label, font)
+	b.pressed.connect(func():
 		cb.call()
-		refresh_settings(), r)
-	b.custom_minimum_size = Vector2(64, 22)
+		refresh_settings(b))
 	return b
 
-func refresh_settings() -> void:
+func refresh_settings(changed: Button = null) -> void:
+	set_btns.slider.set_value_no_signal(round(volume*10))
+	set_btns.gauge.level = roundi(volume*10)
+	set_btns.gauge.queue_redraw()
 	for k in ["ko", "en"]:
 		var b: Button = set_btns["lang_" + k]
 		var on: bool = lang == k
@@ -2584,7 +2625,10 @@ func refresh_settings() -> void:
 		for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(fc, Color("#301a0b") if on else Color("#faf0ce"))
 	for k in [["music", sfx.music_on], ["sound", not sfx.mute], ["vib", vib_on]]:
-		set_pill(set_btns[k[0]], k[1])
+		var button: Button = set_btns[k[0]]
+		var art := button.get_child(0) as SettingsArt
+		button.accessibility_name = art.caption + (" 켜짐" if k[1] else " 꺼짐")
+		art.update_switch(k[1], button == changed)
 
 # =====================================================================
 #  도미노 꾸밈(스킨): 속성마다 따로 3단계 (사용자 결정 12-15)
