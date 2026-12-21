@@ -140,7 +140,7 @@ func beep(f: float, d: float, type: String, v: float, delay := 0.0) -> void:
 
 # 배경음악 바꾸기: 같은 곡이면 그대로, 다른 곡이면 0.6초 동안 소리 줄였다가 새 곡
 func music(name: String) -> void:
-	var want := name if (music_on and not mute) else ""
+	var want := name if music_on else ""
 	if want == _bgm_name:
 		return
 	_bgm_name = want

@@ -53,6 +53,10 @@ func _ready() -> void:
 			api_secret = "test"
 			fs_url = base + "/fs"
 			ga_url = base + "/ga"
+	# 화면 없이 돌리는 검사·영상 찍기(headless)는 진짜 Firebase로 안 보냄 (가짜 서버 시험만 허용)
+	if DisplayServer.get_name() == "headless" and fs_url == "":
+		project_id = ""
+		measurement_id = ""
 	enabled = fs_on() or ga_on()
 	if not enabled:
 		return

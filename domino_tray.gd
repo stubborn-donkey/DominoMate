@@ -1,9 +1,8 @@
-extends Control
+extends "res://domino_icon.gd"
 
 signal selected(key: String)
 const MAX_SLOTS := 6
 const ARROW := 23
-var font: Font
 var chips: GridContainer
 var push: Button
 var prev: Button
@@ -121,7 +120,7 @@ func layout(reveal := true) -> void:
 	chips.size = chips.get_combined_minimum_size()
 	chips.position = Vector2(w-99-chips.size.x,round((38-chips.size.y)/2))
 	var available := w-217 if stage else int(chips.position.x)-12
-	var capacity := MAX_SLOTS if stage else MAX_SLOTS-1
+	var capacity := MAX_SLOTS
 	var scroll := items.size()>capacity or items.size()*39>available
 	if scroll:
 		available -= 2*ARROW
@@ -156,61 +155,12 @@ func layout(reveal := true) -> void:
 func update_push(value: bool) -> void:
 	if can_push != value:
 		can_push = value
+		if flash: flash.kill()
+		beat = 1.
+		if value:
+			flash = create_tween()
+			flash.tween_method(pulse,0.,1.,.48)
 		queue_redraw()
-
-const INK="160f1c"
-const TINT={"":"ffdb85","fire":"ff763c","water":"4ddfff","elec":"ffdc35"}
-func box(x,y,w,h,c):
-	draw_rect(Rect2(x,y,w,h),Color(c))
-func bevel(x,y,w,h,c,b=2):
-	box(x+b,y,w-2*b,h,c)
-	box(x,y+b,w,h-2*b,c)
-func txt(x,y,s,c,sz=11):
-	var w=font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
-	draw_string(font,Vector2(round(x-w/2),y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,Color(c))
-func draw_piece(p,x,y):
-	var e=["","fire","water","elec"].find(p.el)
-	var c=["efdfb3","ff6332","329eff","ffcd32"][e]
-	var side=["997655","aa271c","144794","b36618"][e]
-	var shine=["fff8e2","ffac50","83edff","ffed87"][e]
-	var ink="1c1324"
-	var fork=p.k=="split"
-	var long=p.k=="big"
-	var w=14 if long else 18
-	var h=28 if long else 23
-	var l=x-w/2
-	var top=y-h
-	if fork:
-		for style in [0,1,2]:
-			var b=1 if style==0 else 0
-			var dx=2 if style==1 else 0
-			var dy=-2 if style==1 else 0
-			var paint=[ink,side,c][style]
-			bevel(x-6-b+dx,y-14-b+dy,13+b*2,14+2*b,paint,1)
-			for s in [-1,1]:
-				for j in 10:
-					box(x+s*j-4-b+dx,y-14-j-int(j*.33)-b+dy,8+2*b,8+2*b,paint)
-		for s in [-1,1]:
-			box(x+s*9-4,y-28,8,2,shine)
-			box(x+s*9-2,y-25,4,4,ink)
-	else:
-		bevel(l-1,top-3,w+5,h+4,ink)
-		bevel(l+2,top-2,w+1,h,side,1)
-		bevel(l,top-2,w+2,4,shine,1)
-		bevel(l,top,w,h,c,1)
-		box(l,top+1,1,h-2,shine)
-		for j in (2 if long else 1):
-			var px=x-2+(j*5-2 if long else 0)
-			var py=top+2+((1-j)*4 if long else 0)
-			box(px,py,4,4,ink)
-		box(l+2,y-14,w-4,1,ink)
-	if e:
-		var glyph=preload("res://domino_skin.gd").GLYPHS[e]
-		for i in 11:
-			for j in 11:
-				var k=glyph[i][j]
-				if k!=".":
-					box(x-5+j,y-12+i,1,1,ink if k=="#" else ("fffadc" if k=="*" else ["","ff961f","5affff","ffec34"][e]))
 
 func _draw():
 	if not push or size.x < 1:return
@@ -258,20 +208,20 @@ func _draw():
 		draw_set_transform(Vector2.ZERO)
 	var x=round(push.position.x)+1
 	var dy=3 if push.button_pressed else 0
-	var ready=can_push
+	draw_push(x,dy,can_push)
+
+func draw_push(x,dy,ready):
+	var lit := "ffca45" if ready else "633638"
+	var face := "451d21" if ready else "ffcc83"
 	bevel(x,1,88,35,INK,3)
-	bevel(x+2,3,84,31,"7e3720",2)
-	bevel(x+2,2+dy,84,28,"bd6324",2)
-	bevel(x+2,2+dy,84,26,"ffe495" if ready else "ecc07a",2)
-	bevel(x+3,4+dy,82,24,"ffbd37" if ready else "de9041",2)
-	box(x+4,5+dy,80,9,"ffcf51" if ready else "eda74c")
-	box(x+5,3+dy,78,1,"fff7c7")
-	box(x+5,27+dy,78,1,"ed8623" if ready else "b65b2e")
-	for i in [x+6,x+79]:
-		box(i,14+dy,3,3,"9b4b25")
-		box(i,14+dy,2,1,"fff2ad")
-	txt(x+44,26+dy,"PUSH","ffdf81",20)
-	txt(x+44,25+dy,"PUSH","481f21",20)
+	bevel(x+2,3,84,31,"9a441d" if ready else "381c26",2)
+	bevel(x+2,2+dy,84,28,"ed8925" if ready else "915136",2)
+	bevel(x+2,2+dy,84,26,"ffe495" if ready else "bb7947",2)
+	bevel(x+3,4+dy,82,24,lit,2)
+	box(x+4,5+dy,80,9,"ffda60" if ready else "703d37")
+	box(x+5,3+dy,78,1,"fff7c7" if ready else "efb873")
+	box(x+5,27+dy,78,1,"ed8623" if ready else "4a2531")
+	draw_push_symbol(x,dy,ready,face,lit)
 
 const D = "19131e"
 const G = "ffcf62"
@@ -354,3 +304,50 @@ func draw_details() -> void:
 		star(14,y,G if done else "382331",G if done else "ba9575",details)
 		details.draw_string(font,Vector2(32,y+10),texts[i],HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("ff9681" if warn else "fff0d4"))
 		if i<2:details.draw_rect(Rect2(14,y+16,150,1),Color("55333a"))
+
+var beat := 1.
+var flash: Tween
+func pulse(value):
+	beat = value
+	queue_redraw()
+
+func stone(px,py,angle,paint,spot):
+	# 픽셀 격자에 맞춰 회전한 패를 그린다.
+	var axis := Vector2(sin(angle),-cos(angle))
+	var across := Vector2(cos(angle),sin(angle))
+	for j in range(-17,4):
+		for i in range(-4,20):
+			var v := Vector2(i,j)
+			var h := v.dot(axis)
+			var a := absf(v.dot(across))
+			if h >= 0 and h <= 15 and a <= 2.8 and (a < 2.2 or (h>.7 and h<14.4)):
+				box(px+i,py+j,1,1,spot if (absf(h-11.5)<1.45 and a<1.2) else paint)
+
+func draw_push_symbol(x,y,ready,face,lit):
+	var text_x = x+58
+	var ink = face if ready else "ffdda3"
+	if ready:
+		stone(x+28,y+23,.08,ink,lit)
+		stone(x+18,y+23,.04+.26*smoothstep(.19,.50,beat),ink,lit)
+		stone(x+8,y+23,.05+.52*smoothstep(.02,.28,beat),ink,lit)
+	else:
+		# 금색 시작 칸 위에 놓을 도미노 한 개
+		bevel(x+10,y+16,22,9,"d78d47",2)
+		bevel(x+11,y+17,20,7,"301b2b",1)
+		for dx in [13,26]:
+			box(x+dx,y+19,2,2,"ffbd4c")
+		bevel(x+15,y+5,12,16,"2b1620",2)
+		bevel(x+16,y+6,10,14,"ad6844",1)
+		bevel(x+16,y+6,8,13,ink,1)
+		box(x+19,y+8,2,2,"4a2531")
+		box(x+16,y+12,8,1,"985036")
+		box(x+19,y+15,2,2,"4a2531")
+	box(x+36,y+8,1,16,"c4852b" if ready else "49202a")
+	box(x+37,y+8,1,16,"ffed92" if ready else "9b5d3f")
+	txt(text_x+1,y+24,"밀기","ffeb94" if ready else "361b24",17)
+	txt(text_x+1,y+23,"밀기",ink,17)
+	if ready and beat<1.:
+		var sx = x+6+roundi(75*beat)
+		var r = roundi(4*sin(beat*PI))
+		box(sx-r,y+4,2*r+1,1,"fffde4")
+		box(sx,y+4-r,1,2*r+1,"fffde4")
