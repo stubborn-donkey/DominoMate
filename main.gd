@@ -2774,7 +2774,7 @@ func open_settings() -> void:
 var set_btns := {}
 
 const SettingsArt = preload("res://settings_art.gd")
-const PRIVACY_URL := "https://stubborn-donkey.github.io/privacy/elements-domino/"
+const PRIVACY_URL := "https://stubborn-donkey.github.io/privacy/domino-mate/"
 
 func build_settings() -> void:
 	settings = dim_layer()

@@ -14,7 +14,7 @@ Firestore ──tools/telemetry_pull.py──▶ 내 컴퓨터 play.db (SQLite) 
 ## 1단계. Firebase 프로젝트 만들기 (5분)
 
 1. https://console.firebase.google.com 에 구글 계정으로 들어가기
-2. **프로젝트 추가** → 이름 예: `elements-domino`
+2. **프로젝트 추가** → 이름 예: `domino-mate`
 3. "Google 애널리틱스 사용" 은 **켜기** (그래프용 측정 ID를 같이 받음). 애널리틱스 계정은 새로 만들기, 위치는 대한민국
 4. 만들어질 때까지 기다리기
 
@@ -35,7 +35,7 @@ Firestore ──tools/telemetry_pull.py──▶ 내 컴퓨터 play.db (SQLite) 
 3. 나오는 코드에서 아래 세 값을 복사:
    ```js
    apiKey: "AIza....",            → telemetry.cfg 의 api_key
-   projectId: "elements-domino",  → telemetry.cfg 의 project_id
+   projectId: "domino-mate",  → telemetry.cfg 의 project_id
    measurementId: "G-XXXXXXX"     → telemetry.cfg 의 measurement_id
    ```
    (나중에 다시 보려면: 프로젝트 설정 → 일반 → 내 앱 → SDK 설정 및 구성 → "구성")
@@ -50,7 +50,7 @@ Firestore ──tools/telemetry_pull.py──▶ 내 컴퓨터 play.db (SQLite) 
 
 ```ini
 [firebase]
-project_id="elements-domino"
+project_id="domino-mate"
 api_key="AIza...."
 
 [analytics]

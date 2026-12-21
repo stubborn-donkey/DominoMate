@@ -1,4 +1,4 @@
-# 원소 도미노 (ElementsDomino)
+# 도미노 메이트 (Domino Mate)
 
 [디자인 기준](DESIGN.md) · [변경 이력](CHANGELOG.md)
 

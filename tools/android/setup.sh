@@ -4,7 +4,7 @@
 #  1) 고도 안드로이드 틀: github 릴리스의 export_templates.tpz 에서 android_debug.apk / android_release.apk 만 꺼내
 #     ~/.local/share/godot/export_templates/4.7.2.stable/ 에 넣기
 #  2) 이 스크립트 실행 → 편집기 설정 export/android/android_sdk_path = "/tmp/sdk"
-#  3) godot --headless --export-debug "Android" build/ElementsDomino.apk
+#  3) godot --headless --export-debug "Android" build/DominoMate.apk
 # 서명은 v2만 (안드로이드 7.0 이상, 고도 최소 버전과 같음). 디버그 키: ~/.local/share/godot/keystores/debug.keystore
 set -e
 D=$(cd "$(dirname "$0")" && pwd)
