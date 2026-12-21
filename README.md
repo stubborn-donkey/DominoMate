@@ -16,7 +16,7 @@
 `docs/` 폴더에 웹용으로 내보낸 게임이 들어 있어요. 저장소 **Settings → Pages** 에서
 **Branch: main / 폴더: /docs** 로 맞추면 아래 주소에서 바로 실행돼요. (폰은 가로로 눕혀서, 위 ⛶ 버튼으로 전체 화면)
 
-https://donkeyju.github.io/ElementsDomino/
+https://stubborn-donkey.github.io/DominoMate/
 
 다시 내보내기: `godot --headless --export-release "Web" docs/index.html`
 (고도 메뉴 **프로젝트 → 내보내기 → Web** 과 같아요. 처음엔 웹 내보내기 템플릿을 받아야 해요.)

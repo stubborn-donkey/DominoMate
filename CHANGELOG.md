@@ -1,6 +1,6 @@
 # 도미노 메이트 변경 이력
 
-[웹 플레이](https://donkeyju.github.io/ElementsDomino/) · [디자인 기준](DESIGN.md) · [도전 난이도 실험](RELIC_BALANCE.md)
+[웹 플레이](https://stubborn-donkey.github.io/DominoMate/) · [디자인 기준](DESIGN.md) · [도전 난이도 실험](RELIC_BALANCE.md)
 
 ## 가이드와 연쇄 표시
 
