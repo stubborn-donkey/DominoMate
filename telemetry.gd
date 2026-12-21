@@ -68,10 +68,13 @@ func _ready() -> void:
 	load_queue()
 	http_fs = HTTPRequest.new()
 	http_fs.timeout = 15.0
+	# 웹에서는 브라우저가 이미 압축을 풀어 줘서, 고도가 또 풀려다 실패함 → 답을 실패로 보고 같은 기록을 계속 다시 보냄
+	http_fs.accept_gzip = false
 	add_child(http_fs)
 	http_fs.request_completed.connect(_fs_done)
 	http_ga = HTTPRequest.new()
 	http_ga.timeout = 15.0
+	http_ga.accept_gzip = false
 	add_child(http_ga)
 	http_ga.request_completed.connect(_ga_done)
 
