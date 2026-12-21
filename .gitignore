@@ -6,3 +6,7 @@ export/
 *.aab
 build/
 __pycache__/
+
+# 플레이 기록 분석 (비밀 키·내려받은 기록은 올리지 않음)
+*-key.json
+play.db
