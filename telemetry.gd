@@ -60,9 +60,8 @@ func _ready() -> void:
 	enabled = fs_on() or ga_on()
 	if not enabled:
 		return
-	app_version = str(ProjectSettings.get_setting("application/config/version", ""))
-	if app_version == "":
-		app_version = "0.1.0"
+	# 시작 화면에 보이는 버전 번호와 같은 값 (웹 배포 때 0.1.<배포 번호>로 바뀜)
+	app_version = preload("res://build_info.gd").VERSION
 	session = int(Time.get_unix_time_from_system())
 	load_id()
 	load_queue()
