@@ -108,6 +108,7 @@ var board: Board
 var view3d: SubViewportContainer
 var pixel := true        # 도트 느낌 (3D를 절반 해상도로 + 계단 명암 + 외곽선)
 var sfx: Sfx
+var tele: Node   # 플레이 기록 보내기 (telemetry.gd, Firebase)
 var ui_root: Control
 var overlay: Control
 var hud: VBoxContainer          # 왼쪽 패널 맨 위: 상태 칩들
@@ -189,6 +190,9 @@ func _ready() -> void:
 	sv.add_child(board)
 	sfx = Sfx.new()
 	add_child(sfx)
+	tele = preload("res://telemetry.gd").new()
+	add_child(tele)
+	tele.log_event("session_start")
 	build_ui()
 	set_dir(0)
 	load_save()
@@ -300,6 +304,8 @@ func buy_hint() -> void:
 		rail.notify_effect("book","무료 힌트")
 	hint_list.append(nxt)
 	run.hints += 1
+	board_hints += 1
+	tele.log_event("hint", tele_level({coins = coins, n = hint_list.size(), cost = cost}))
 	save_run("stage")
 	show_hint()
 	sfx.play("click", -4.0)
@@ -368,6 +374,7 @@ func resume_run() -> void:
 	begin_map(note, d.get("hint", []))
 	if not hint_list.is_empty():
 		show_hint()
+	tele_board_start({resumed = true})
 
 func new_run() -> void:
 	ui_last_coins = -1
@@ -417,6 +424,7 @@ func sel_p():
 	return null
 
 func start_stage() -> void:
+	tele_visit_end("next")
 	var note := ""
 	if hand.size() < 2:
 		add_piece("n", "")
@@ -454,6 +462,7 @@ func start_stage() -> void:
 		begin_map(("%d바퀴 " % (lap() + 1) if lap() > 0 else "") + "보스 등장! 체력 %d, 약점이 %s 순서로 바뀜%s" % [bs.hp, "→".join(names), note])
 	else:
 		begin_map((stage_name() + " " + note).strip_edges())   # 판 번호만 잠깐 (테마 설명 글은 뺌)
+	tele_board_start({need = need})
 
 # 스테이지 모드: 정해진 맵과 정해진 가방으로 시작
 var boss_entry: CanvasLayer
@@ -470,6 +479,7 @@ func enter_stage(i: int, icon: Control = null) -> void:
 		start_level(i)
 
 func start_level(i: int) -> void:
+	tele_visit_end("next")
 	mode = "stage"
 	level = i
 	tries = 0
@@ -492,6 +502,167 @@ func start_level(i: int) -> void:
 	map.decor = cur_theme  # 튜토리얼도 바닥 테마와 별개로 구분한다.
 	dock.enter_stage(i, groups().size())
 	begin_map(L.tip if cur_theme == "tutorial" else "")
+	lv_stat(i).visits += 1
+	tele_board_start({visit = lv_stat(i).visits, cleared = cleared(i)})
+
+# ----- 플레이 기록 (Firebase로 보내서 어디서 막히고 얼마나 걸렸는지 분석) -----
+#  시간은 "플레이 시계"로 잼: 판 위에서 놓기·연출 중일 때만 흐르고,
+#  앱이 뒤로 숨겨졌을 때, 메뉴·일시정지 창이 열렸을 때, 다시보기, 결과 화면에서는 멈춤
+var play_away := false   # 앱이 뒤로 숨겨짐 (홈 버튼·전화 등)
+var replaying := false   # 다시보기 중
+var try_ms := 0.0        # 이번 시도(판 시작 또는 다시 하기부터) 플레이 시간
+var visit_ms := 0.0      # 이번에 판에 들어와서 지금까지 (다시 하기 포함)
+var visit_on := false    # 판 하나를 하는 중 (나갈 때 level_leave 한 번)
+var visit_push := 0      # 이번 방문에서 PUSH 한 횟수
+var push_try_sec := 0    # PUSH 때까지 이번 시도 시간 (초)
+var push_doms := []      # PUSH 때 놓여 있던 내 도미노
+var tele_sent := false   # 이번 PUSH 결과를 이미 보냄 (다시보기로 또 끝나도 한 번만)
+var board_coins0 := 0    # 도전: 판 시작 때 코인 (판 중에 쓴 코인 계산)
+var board_caps := 0      # 도전: 판 중에 산 캡슐 수
+var board_hints := 0     # 도전: 판 중에 산 힌트 수
+# 스테이지 판마다 기기에 쌓는 기록 (save.cfg [stage_stats], 판 이름표로 저장)
+#  sec 판에 쓴 총 시간 · visits 들어온 횟수 · pushes · retries · fails
+#  clear_sec / clear_pushes 처음 깰 때까지 쌓인 값(-1 = 아직) · best_sec 가장 빨리 깬 시도
+var lv_stats := {}
+
+func lv_stat(i: int) -> Dictionary:
+	if not lv_stats.has(i):
+		lv_stats[i] = {}
+	var st: Dictionary = lv_stats[i]
+	st.merge({sec = 0.0, visits = 0, pushes = 0, retries = 0, fails = 0, clear_sec = -1, clear_pushes = -1, best_sec = -1})
+	return st
+
+func play_clock_on() -> bool:
+	return visit_on and screen == "" and not play_away and not paused and not replaying \
+		and not side_open and stage_result == null and phase in ["place", "anim"]
+
+func tick_play_clock(delta: float) -> void:
+	if not play_clock_on():
+		return
+	try_ms += delta * 1000.0
+	visit_ms += delta * 1000.0
+	if mode == "stage":
+		lv_stat(level).sec += delta
+	else:
+		run.sec = float(run.get("sec", 0.0)) + delta
+
+# 판에 들어옴 (스테이지 판 시작, 도전 판 시작, 이어하기)
+func tele_board_start(extra: Dictionary) -> void:
+	visit_on = true
+	visit_ms = 0.0
+	visit_push = 0
+	if mode == "challenge":
+		board_coins0 = coins
+		board_caps = 0
+		board_hints = 0
+		extra.merge({hand = hand.size(), coins = coins, hp = hp, relics = relics.keys()})
+	tele.log_event("level_start", tele_level(extra))
+
+# 새 시도 (판 시작·다시 하기): 시도 시간을 0부터
+func tele_try_start() -> void:
+	try_ms = 0.0
+	replaying = false
+	push_doms = []
+	tele_sent = false
+
+func tele_push() -> void:
+	push_try_sec = int(try_ms / 1000.0)
+	push_doms = map.doms.filter(func(d): return not d.get("fixed", false))
+	tele_sent = false
+	visit_push += 1
+	if mode == "stage":
+		lv_stat(level).pushes += 1
+
+# 판에서 나감 (메뉴로, 다른 판으로). 도전은 판 결과를 받기 전에 나갈 때만
+func tele_visit_end(reason: String) -> void:
+	if not visit_on:
+		return
+	visit_on = false
+	if map.is_empty():
+		return
+	var placed: int = map.doms.filter(func(d): return not d.get("fixed", false)).size()
+	var ex := {reason = reason, phase = phase, visit_sec = int(visit_ms / 1000.0), pushes = visit_push, placed = placed}
+	if mode == "stage":
+		ex.cleared = cleared(level)
+		ex.total_sec = int(lv_stat(level).sec)
+	else:
+		ex.run_sec = int(run.get("sec", 0.0))
+	tele.log_event("level_leave", tele_level(ex))
+	save_play_time()
+
+# 쌓인 시간을 기기에 저장 (앱이 꺼져도 다음에 이어서 셈)
+#  도전 모드 시간(run.sec)은 판 시작·PUSH·판 끝 저장 때 같이 저장됨 (여기서 저장하면 "민 뒤" 표시가 지워짐)
+func save_play_time() -> void:
+	if mode == "stage":
+		write_save()
+
+# 지금 판을 가리키는 공통 내용: 모드, 판 이름, 다시 한 횟수
+func tele_level(extra: Dictionary) -> Dictionary:
+	var d := {mode = mode, dev = dev_on}
+	if mode == "stage":
+		d.level = Rules.level_id(level)
+		d.theme = Rules.group_of(level)
+		d.tries = tries
+	else:
+		d.level = "c%d" % stage
+		d.stage = stage
+		d.lap = lap()
+		d.theme = Rules.STAGES[slot() - 1].th
+		d.retries = run.retries
+		d.practice = run.practice
+	d.merge(extra, true)
+	return d
+
+# 판 결과 한 줄: 깼는지, 남은 적, 걸린 시간, PUSH 때 놓여 있던 내 도미노 자리 전부
+#  자리 하나 = "x,y,방향,종류,속성" (예: "3,2,4,n,fire" = 3열 2줄, 방향 4, 1칸 도미노, 불)
+func log_level_end(alive_n: int, extra: Dictionary) -> void:
+	if tele_sent:
+		return
+	tele_sent = true
+	var pushed := not push_doms.is_empty()
+	var ds := push_doms
+	var try_sec := push_try_sec
+	if not pushed:   # 밀지 않고 끝내기: 그때 놓여 있던 도미노
+		ds = map.doms.filter(func(d): return not d.get("fixed", false))
+		try_sec = int(try_ms / 1000.0)
+	var pl := []
+	for d in ds:
+		pl.append("%d,%d,%d,%s,%s" % [d.x, d.y, int(d.dir), d.p.k, d.p.el])
+	var res := "clear" if alive_n == 0 else ("fail" if pushed else "giveup")   # giveup = 밀지 않고 끝내기
+	var ex := {result = res, alive = alive_n, enemies = map.enemies.size(), kills = map.enemies.size() - alive_n,
+		try_sec = try_sec, visit_sec = int(visit_ms / 1000.0), push_n = visit_push, placed = pl.size(), placements = pl}
+	if mode == "stage":
+		var st := lv_stat(level)
+		if alive_n > 0:
+			st.fails += 1
+		elif st.best_sec < 0 or try_sec < st.best_sec:
+			st.best_sec = try_sec
+		ex.total_sec = int(st.sec)
+	else:
+		ex.run_sec = int(run.get("sec", 0.0))
+	ex.merge(extra, true)
+	tele.log_event("level_end", tele_level(ex))
+
+# 스테이지 판을 처음 깼을 때 딱 한 번: 처음 깰 때까지 쌓인 기록 (판별 난이도 보는 용)
+func log_first_clear(pr: int, used: int, got: int) -> void:
+	var st := lv_stat(level)
+	if st.clear_sec >= 0:
+		return
+	st.clear_sec = int(st.sec)
+	st.clear_pushes = st.pushes
+	tele.log_event("level_first_clear", tele_level({total_sec = st.clear_sec, visits = st.visits, pushes = st.pushes,
+		retries = st.retries, fails = st.fails, try_sec = push_try_sec, par = pr, used = used, stars = star_n(got)}))
+
+# 도전 끝: 결과창 점수와 같은 값
+func log_run_over(score: Dictionary, previous: Dictionary) -> void:
+	var g: Dictionary = score.groups
+	tele.log_event("run_over", {mode = "challenge", dev = dev_on, stage = stage, lap = lap(), score = score.total,
+		score_stage = g["스테이지 통과"], score_kill = g["적 처치"], score_bonus = g["보너스"], score_minus = g["힌트·재시도"],
+		kills = run.kills, coins = run.coins, retries = run.retries, hints = run.hints, bosses = run.bosses,
+		chain = run.chain, clean = run.clean, practice = run.practice, legacy = run.get("legacy", false),
+		run_sec = int(run.get("sec", 0.0)), relics = relics.keys(), best_stage = previous.stage, best_score = previous.score,
+		record = score.total > previous.score})
+	visit_on = false
 
 # 정답에 쓰인 내 도미노 수 (별 목표)
 func par() -> int:
@@ -510,6 +681,7 @@ func begin_map(text: String, saved_hints: Array = []) -> void:
 	anim = null
 	res_panel.visible = false
 	snap = {map = map.duplicate(true), hand = hand.duplicate(true), coins = coins}
+	tele_try_start()
 	hint_list = saved_hints
 	board.sol_only = []
 	save_run("stage")
@@ -525,6 +697,7 @@ func reset_stage() -> void:
 	close_stage_result()
 	map = snap.map.duplicate(true)
 	hand = snap.hand.duplicate(true)
+	tele_try_start()
 	# 코인은 되돌리지 않음: 판 중에 뽑은 캡슐은 가챠라서 그대로 남고, 쓴 코인도 그대로 빠져 있음
 	for t in map.sol:
 		for x in t:
@@ -554,7 +727,9 @@ func can_retry() -> bool:
 func retry() -> void:
 	if mode == "stage":
 		tries += 1
+		lv_stat(level).retries += 1
 		reset_stage()
+		tele.log_event("retry", tele_level({}))
 		return
 	reset_stage()
 	var cost := retry_price()
@@ -563,6 +738,7 @@ func retry() -> void:
 		RelicRules.consume(run,"hourglass")
 		rail.notify_effect("hourglass","무료 재시도")
 	run.retries += 1
+	tele.log_event("retry", tele_level({coins = coins, cost = cost}))
 	save_run("stage")
 	if not hint_list.is_empty():
 		show_hint()
@@ -697,6 +873,7 @@ func try_push() -> void:
 		push_hint_t = clock
 		return say("밀기 칸(금 테두리 판)에 도미노를 먼저 세우기")
 	pre_push = map.duplicate(true)
+	tele_push()
 	save_run("pushed")
 	sfx.play("knock", -2.0, 0.75)   # PUSH: 묵직한 '쿵'
 	show_sol = false
@@ -711,6 +888,7 @@ func replay() -> void:
 	if pre_push.is_empty():
 		return
 	map = pre_push.duplicate(true)
+	replaying = true
 	phase = "anim"
 	res_panel.visible = false
 	board.m = map
@@ -878,6 +1056,8 @@ func end_stage() -> void:
 	phase = "result"
 	ui()
 	var result := RelicRules.outcome(relics,run,lap(),hp,max_hp,map)
+	log_level_end(alive.size(), {coins = coins, hp = hp, hp_loss = result.loss, coins_spent = board_coins0 - coins,
+		capsules = board_caps, hints = board_hints, relics = relics.keys()})
 	var rows := [["처치 %d" % kills, "+%d" % kills]]
 	var buttons := []
 	var title_text := "체크메이트!"
@@ -905,6 +1085,7 @@ func end_stage() -> void:
 
 func settle(result: Dictionary) -> void:
 	if phase != "result": return
+	visit_on = false
 	phase = "between"
 	var left: int = result.loss
 	var gain: int = result.gain
@@ -957,6 +1138,7 @@ func end_level() -> void:
 	var used = map.doms.filter(func(d): return not d.get("fixed", false)).size()
 	var pr := par()
 	if alive.size() > 0:
+		log_level_end(alive.size(), {par = pr, used = used})
 		say("남은 적 %d" % alive.size())
 		if not cleared(level):   # 처음 깨기 전 실패 기록 → 이 판의 "한 번에" 별은 더 못 얻음
 			fails[level] = true
@@ -971,6 +1153,9 @@ func end_level() -> void:
 		got |= 4
 	var before: int = stars.get(level, 0)
 	stars[level] = before | got
+	log_level_end(0, {par = pr, used = used, stars = star_n(got), stars_best = star_n(stars[level])})
+	if before0 == 0:
+		log_first_clear(pr, used, got)
 	write_save()
 	ui()
 	open_stage_result([], used, got)
@@ -1091,8 +1276,13 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		back_pressed()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		play_away = true
+		if visit_on:
+			save_play_time()
 		if anim != null and not paused:
 			set_paused(true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		play_away = false
 
 var quit_open := false
 
@@ -1177,6 +1367,7 @@ func run_over(_won: bool) -> void:
 	res_panel.visible = false
 	var previous := best.duplicate()
 	var score := ChallengeScore.calculate(run, stage, hand.size())
+	log_run_over(score, previous)
 	if not run.practice:
 		best.stage = maxi(stage, best.stage)
 		best.kills = maxi(run.kills, best.kills)
@@ -1214,6 +1405,10 @@ func load_save() -> void:
 			fails[i] = true
 	for k in best:
 		best[k] = int(cf.get_value("best", k, 0))
+	for i in Rules.LEVELS.size():
+		var st = cf.get_value("stage_stats", Rules.level_id(i), {})
+		if st is Dictionary and not st.is_empty():
+			lv_stats[i] = st
 	volume = float(cf.get_value("settings", "volume", 0.8))
 	vib_on = bool(cf.get_value("settings", "vibrate", true))
 	sfx.mute = bool(cf.get_value("settings", "mute", false))
@@ -1234,6 +1429,8 @@ func write_save() -> void:
 		cf.set_value("fails", Rules.level_id(k), true)
 	for k in best:
 		cf.set_value("best", k, best[k])
+	for k in lv_stats:
+		cf.set_value("stage_stats", Rules.level_id(k), lv_stats[k])
 	cf.set_value("settings", "volume", volume)
 	cf.set_value("settings", "vibrate", vib_on)
 	cf.set_value("settings", "mute", sfx.mute)
@@ -1285,6 +1482,7 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	tele_visit_end("menu")
 	close_stage_result()
 	anim = null
 	close_modal()
@@ -1426,6 +1624,7 @@ func open_dev() -> void:
 	mk_btn("스테이지 초기화", func():
 		stars.clear()
 		fails.clear()
+		lv_stats.clear()
 		write_save()
 		dev_refresh_screen()
 		say("스테이지 기록 초기화, 튜토리얼 1부터"), r2)
@@ -3484,6 +3683,7 @@ func gacha(mode: String) -> void:
 		if coins < COST:
 			return
 		coins -= COST
+		board_caps += 1
 		ui()
 	# 다음에 할 판의 테마 (보스가 살아 있으면 같은 판 다시)
 	var nxt := stage + 1 if mode == "free" and not (is_boss() and map.enemies.any(func(e): return e.type == "boss" and not e.get("dead", false))) else stage
@@ -3851,6 +4051,7 @@ func rays_tex(c: Color) -> ImageTexture:
 # =====================================================================
 func _process(delta: float) -> void:
 	clock += delta * 1000.0
+	tick_play_clock(delta)
 	update_curtain()
 	update_logo()
 	update_guide_clips()

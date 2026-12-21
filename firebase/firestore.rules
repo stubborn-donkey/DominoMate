@@ -8,7 +8,7 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().hasAll(['name', 'uid', 't'])
         && request.resource.data.name is string
         && request.resource.data.name.size() < 40
-        && request.resource.data.size() < 40;
+        && request.resource.data.size() < 60;
       allow read, update, delete: if false;
     }
   }

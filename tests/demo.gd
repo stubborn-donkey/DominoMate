@@ -297,10 +297,21 @@ func tele_step() -> void:
 		2:
 			if main.phase != "result": return
 			main.retry()
+			t = 0
+			tstep = 20
+		20:
+			if t < 90: return   # 다시 하기 뒤 잠깐 생각 (플레이 시계가 흐름)
 			main.end_stage()   # 밀지 않고 끝내기 → giveup
+			main.retry()
+			main.show_screen("levels")   # 판에서 나감 → level_leave
 			main.new_run()
 			main.coins = 10
 			main.buy_hint()
+			t = 0
+			tstep = 21
+		21:
+			if t < 30: return
+			main.end_stage()   # 도전 판 밀지 않고 끝내기 → level_end
 			main.run_over(false)
 			tstep = 3
 			t = 0

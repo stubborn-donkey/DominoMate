@@ -15,6 +15,7 @@ const QUEUE_PATH := "user://telemetry_queue.json"
 const MAX_QUEUE := 500        # 오래 못 보내도 이 개수까지만 쌓음 (오래된 것부터 버림)
 const RETRY_SEC := 30.0       # 실패하면 이만큼 기다렸다 다시 보냄
 const GA_BATCH := 25          # 애널리틱스는 한 번에 25개까지 받음
+const GA_PARAMS := 25         # 애널리틱스 기록 하나에 붙일 수 있는 값 수
 
 var enabled := false
 var project_id := ""          # Firebase 프로젝트 ID
@@ -34,7 +35,6 @@ var busy_ga := false
 var wait_until := 0.0         # 실패 뒤 다시 보내기까지 기다리는 시각
 var http_fs: HTTPRequest
 var http_ga: HTTPRequest
-var level_t0 := 0.0           # 판을 시작한 시각 (걸린 시간 계산)
 
 func _ready() -> void:
 	var cf := ConfigFile.new()
@@ -126,13 +126,6 @@ func log_event(name: String, params: Dictionary = {}) -> void:
 	save_queue()
 	flush()
 
-# 판 시작 시각을 기억 (끝날 때 걸린 초를 붙임)
-func mark_level_start() -> void:
-	level_t0 = Time.get_ticks_msec() / 1000.0
-
-func level_seconds() -> int:
-	return int(Time.get_ticks_msec() / 1000.0 - level_t0)
-
 # ----- 보내기 -----
 
 func _process(_d: float) -> void:
@@ -211,6 +204,8 @@ func send_ga() -> void:
 				v = int(v)
 			if v is String:
 				v = v.left(100)
+			if p.size() >= GA_PARAMS:   # 애널리틱스는 기록 하나에 값 25개까지 (넘는 값은 Firestore에만)
+				break
 			p[k] = v
 		evs.append({name = ev.name, params = p})
 	var body := JSON.stringify({client_id = uid, timestamp_micros = int(ga_queue[0].t) * 1000000, events = evs})
