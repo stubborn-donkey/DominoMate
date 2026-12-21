@@ -10,7 +10,7 @@ const HINT_COST := 2   # 도전 모드 힌트 값 (코인): 정답의 첫 도미
 const RUN_PATH := "user://run.save"   # 도전 모드 중간 저장 (앱을 꺼도 이어하기)
 const RETRY_COST := 3  # 도전 모드 다시 하기 값 (코인). 체력은 판이 끝날 때 남은 적만큼만 줄어요
 const NAV_BTN := Vector2(92, 26)   # 화면 위 이동 버튼(← 처음 화면 · ← 모드 고르기 · ← 테마 고르기) 공통 크기
-const MSG_H := 18      # 판 위 안내 띠 줄 높이 (띠가 판을 가리지 않게 판은 그 아래에 맞춤)
+const MSG_H := 24
 const LEFT_W := 112    # (예전 왼쪽 패널 너비: 결과 창 폭 등에 씀)
 const DOCK_H := 38     # 아래 얇은 줄 높이: 손패 · 목표/체력 · PUSH (사용자 A안)
 const SIDE_W := 220    # 오른쪽 메뉴 패널 너비
@@ -117,6 +117,7 @@ var hud: VBoxContainer          # 왼쪽 패널 맨 위: 상태 칩들
 var chip_top: VBoxContainer     # 첫 칩(스테이지 이름)은 한 줄 통째로
 var chip_grid: GridContainer    # 나머지 칩은 두 칸씩
 var msg: Label
+var msg_width := 0.0
 const DominoTray = preload("res://domino_tray.gd")
 var dock: DominoTray
 var dir_btn: Button
@@ -590,7 +591,7 @@ func lv_stat(i: int) -> Dictionary:
 
 func play_clock_on() -> bool:
 	return visit_on and screen == "" and not play_away and not paused and not replaying \
-		and not side_open and stage_result == null and phase in ["place", "anim"]
+		and not side_open and not help.visible and stage_result == null and phase in ["place", "anim"]
 
 func tick_play_clock(delta: float) -> void:
 	if not play_clock_on():
@@ -811,7 +812,7 @@ func take_back(d: Dictionary) -> void:
 	hand.append(d.p)
 	sort_hand()
 	sel_key = pk(d.p)
-	say(Rules.pname(d.p) + " 손패로 되돌림")
+	say(Rules.pname(d.p) + " 회수")
 	board.build_dynamic()
 	ui()
 
@@ -867,7 +868,7 @@ func click_cell(x: int, y: int, dir) -> void:
 			return deny(x, y, "구슬이 있는 칸")
 	var p = sel_p()
 	if p == null:
-		return say("가방에 남은 도미노 없음")
+		return say("보관함에 남은 도미노 없음")
 	# 노말 테마: 속성 없는 1칸·2칸만 (2칸은 열린 문을 넘을 때 써요)
 	if map.get("theme", "") == "normal" and (p.k == "split" or p.el != ""):
 		return say("노말 테마는 흰색 도미노만 사용")
@@ -933,7 +934,7 @@ func try_push() -> void:
 		tw.tween_property(push_btn, "position:x", px0, 0.04)
 		sfx.beep(180, 0.12, "square", 0.05)
 		push_hint_t = clock
-		return say("밀기 칸(금 테두리 판)에 도미노를 먼저 세우기")
+		return say("금색 시작 칸에 도미노 먼저 놓기")
 	pre_push = map.duplicate(true)
 	tele_push()
 	save_run("pushed")
@@ -1020,7 +1021,7 @@ func run_chain(ds: Array, slow: bool) -> void:
 		ev.append({t = last_kill + 0.02, k = "final"})
 	ev.sort_custom(func(a, b): return a.t < b.t)
 	var now := clock
-	anim = {at = -delay * 1000.0 / step, last = now, stop = 0.0, ev = ev, ei = 0, combo = [], flash = 0.0, banner = 0.0,
+	anim = {at = -delay * 1000.0 / step, last = now, stop = 0.0, ev = ev, ei = 0, combo = 0, combo_time = now, flash = 0.0, banner = 0.0,
 		last_kill = last_kill, last_kill_pos = last_kill_pos, end = o.maxT + (4.2 if last_kill != null else 3.5), maxT = o.maxT,
 		fx = o.fx + kill_fx, hits = o.hits, falls = o.falls, rolls = o.rolls, step = step, focus = null}
 	if mode == "stage" and not no_final:
@@ -1057,8 +1058,8 @@ func fire_event(e: Dictionary, now: float) -> void:
 		"fxs":
 			sfx.play(e.s[0], e.s[1], e.s[2])
 		"fall":
-			var d: Dictionary = map.doms[e.f.d]
-			anim.combo.append({x = d.x, y = d.y, t = e.t, n = e.n})
+			anim.combo += 1
+			anim.combo_time = now
 		"land":
 			buzz(12, 0.25)   # 도미노가 넘어져 닿을 때마다 약하게
 			# 연쇄가 길어질수록 조금씩 높아지고(신나게), 매번 살짝 다르게(기계음 같지 않게)
@@ -1358,8 +1359,8 @@ func back_pressed() -> void:
 	if popup:
 		if title.visible or end_prompt: close_modal()
 		return
-	if guide and guide.visible:
-		guide.visible = false
+	if help.visible:
+		help.hide()
 		return
 	if skins_box and skins_box.visible:
 		skins_box.visible = false
@@ -2637,9 +2638,8 @@ func _draw_piece(q: float) -> void:
 # =====================================================================
 # 게임 가이드: 탭 3개 (조작 / 속성 / 적)
 # =====================================================================
-var guide: Control
-var guide_pages := []
-var guide_tabs := []
+const GuideBook = preload("res://guide_book.gd")
+var book: GuideBook
 
 # 첫 화면은 가로 480, 세로 270 기준으로 가운데를 고정하고 양옆 궁전을 더 보여 준다.
 var title_stage: Control
@@ -3043,289 +3043,16 @@ func refresh_skins(animate_tab := false) -> void:
 		write_save()
 
 func open_guide() -> void:
-	if guide == null:
-		build_guide()
-	guide.visible = true
+	if not book:
+		book = GuideBook.new()
+		help.get_child(1).add_child(book)
+		book.setup(self)
+	help.move_to_front()
+	help.show()
 	guide_tab(0)
 
 func guide_tab(i: int) -> void:
-	for k in guide_pages.size():
-		guide_pages[k].visible = k == i
-		for st in ["normal", "hover", "pressed"]:
-			guide_tabs[k].add_theme_stylebox_override(st, pix_box(GOLD if k == i else WOOD))
-		for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
-			guide_tabs[k].add_theme_color_override(fc, Color("#301a0b") if k == i else Color("#faf0ce"))
-
-func build_guide() -> void:
-	guide = dim_layer()
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(8, 6)))
-	pc.custom_minimum_size = Vector2(456, 252)
-	guide.get_child(1).add_child(pc)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	pc.add_child(v)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 3)
-	v.add_child(head)
-	var names := ["조작", "모드", "속성", "적", "유물"]
-	for i in names.size():
-		var b := mk_btn(names[i], func(): guide_tab(i), head)
-		b.custom_minimum_size = Vector2(52, 22)
-		guide_tabs.append(b)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(sp)
-	mk_btn("닫기", func(): guide.visible = false, head).custom_minimum_size = Vector2(48, 22)
-	# 조작
-	var p1 := guide_scroll(v)
-	p1.add_child(guide_text(HELP))
-	# 모드: 스테이지 모드 / 도전 모드 규칙
-	var pm := guide_scroll(v)
-	pm.add_child(guide_text(HELP_MODE))
-	# 속성: 왼쪽에서 고르면 오른쪽에 실제 게임 장면이 움직임
-	var p2 := guide_scroll(v)
-	clip_view(p2, [
-		["fire", "불 = 번짐", Rules.EL.fire.c, "장작 타고 번짐, 옆 말도 태움"],
-		["water", "물 = 밀기", Rules.EL.water.c, "맞은 말 1칸 밀림, 지나간 칸 젖음"],
-		["elec", "전기 = 한 번에", Rules.EL.elec.c, "전선·젖은 길 전체에 번개"],
-		["plain", "무속성 = 전달", Color("#faf0ce"), "앞 도미노 속성 그대로 전달, 장면: 불 → 무속성 → 전기 룩(불 약점) 처치"],
-	])
-	p2.add_child(guide_text("[color=#f5c542]속성 섞임[/color]"))
-	clip_view(p2, [
-		["steam", "불 + 물 = 증기", Color("#e5cfa1"), "불과 물이 만나면 속성 사라짐, 장면: 불 면역 불 폰도 보통 피해로 처치"],
-		["shock", "물 → 전기 = 감전", Rules.EL.elec.c, "물 연쇄가 전기 도미노 치면 젖은 길 전체 + 바로 옆 말 감전"],
-	])
-	p2.add_child(guide_text("[color=#f5c542]약점과 면역[/color]"))
-	clip_view(p2, [
-		["weak", "약점 2, 면역 0", Color("#ff6b3d"), "약점 속성에 맞으면 피해 2, 면역 속성은 피해 0\n장면 위: 전기 룩(불 약점) 한 번에 처치\n장면 아래: 불 폰(불 면역) 버팀"],
-	])
-	p2.add_child(guide_text("[color=#f5c542]말 색 = 속성[/color]\n- 흰색: 약점·면역 없음\n- 빨강(불): 불 면역, 물 약점\n- 파랑(물): 물 면역, 전기 약점\n- 노랑(전기): 전기 면역, 불 약점"))
-	# 적: 쓰러지는 모양 장면 + 적 카드
-	var p3 := guide_scroll(v)
-	clip_view(p3, [
-		["pawn", "폰", Color("#faf0ce"), "맞은 쪽 앞 1칸"],
-		["bishop", "비숍", Color("#faf0ce"), "쪼개져 앞 대각선 2칸"],
-		["knight", "나이트", Color("#faf0ce"), "쪼개져 L자 2칸, 벽·구멍 못 넘음"],
-		["rook", "룩", Color("#faf0ce"), "미끄러져 처음 닿은 것"],
-	])
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	p3.add_child(grid)
-	# 말 모양: 모든 속성에 같은 모양이 있고, 모양마다 쓰러지는 방향이 같음
-	var gold := Color("#facb42")
-	var tan := Color("#e5cfa1")
-	for k in ["pawn", "bishop", "knight", "rook"]:
-		var nm_pc: String = PC_NAME[k]
-		guide_piece(grid, k + "_none", nm_pc.split(":")[0], [[nm_pc.split(": ")[1], gold]], k)
-	guide_piece(grid, "queen_none", "퀸  (중간보스)", [["체력 여러 칸", gold], ["색 = 약점 속성", tan]])
-	guide_piece(grid, "king_none", "킹  (보스)", [["체력 여러 칸", gold], ["색 = 약점 속성", tan]])
-	p3.add_child(guide_text("- 말 색 = 속성 (속성 탭)\n- 머리 위 하트 = 체력"))
-	# 유물: 도전 모드 캡슐에서 나오는 지속 효과
-	var pr := guide_scroll(v)
-	pr.add_child(guide_text("[color=#f5c542]유물[/color]\n- 도전 모드 캡슐에서 획득, 그 도전 끝까지 효과 유지\n- 미보유 유물이 있으면 뽑기당 %d%% 확률로 한 장 등장\n- 최대 6개, 메뉴에서 유물을 누르면 효과 확인" % RELIC_PERCENT))
-	var rg := VBoxContainer.new()
-	rg.add_theme_constant_override("separation", 4)
-	pr.add_child(rg)
-	for k in Rules.RELICS:
-		guide_relic(rg, k)
-	guide_pages = [p1.get_parent(), pm.get_parent(), p2.get_parent(), p3.get_parent(), pr.get_parent()]
-
-func guide_text(t: String) -> RichTextLabel:
-	var rt := RichTextLabel.new()
-	rt.bbcode_enabled = true
-	rt.fit_content = true
-	rt.scroll_active = false
-	rt.mouse_filter = Control.MOUSE_FILTER_PASS
-	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# 줄머리 "- " → 금색 작은 네모 (글 목록이 문서처럼 보이지 않게)
-	var ls := t.split("\n")
-	for i in ls.size():
-		if ls[i].begins_with("- "):
-			ls[i] = "[color=#c9921f]•[/color] " + ls[i].substr(2)
-	rt.text = "\n".join(ls)
-	return rt
-
-# 유물 카드: 아이콘 + 이름 + 효과
-func guide_relic(parent: Node, k: String) -> void:
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(5, 3)))
-	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(pc)
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 6)
-	pc.add_child(r)
-	var ic := TextureRect.new()
-	ic.texture = charm(k)
-	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.custom_minimum_size = Vector2(24, 24)
-	r.add_child(ic)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 0)
-	r.add_child(v)
-	var n := Label.new()
-	n.text = RelicRules.info(k).n
-	n.add_theme_color_override("font_color", Color("#facb42"))
-	v.add_child(n)
-	var l := small_wide(RelicRules.info(k).d)
-	l.add_theme_color_override("font_color", Color("#e5cfa1"))
-	v.add_child(l)
-
-# 가이드 장면: art/guide/<이름>.png (240x120 칸 8열, 초당 15장, tests/clip.gd 로 찍음)
-const CLIP_W := 240
-const CLIP_H := 120
-const CLIP_N := {fire = 70, water = 54, elec = 61, plain = 64, steam = 64, shock = 55, weak = 60, pawn = 58, bishop = 63, knight = 63, rook = 67}
-var guide_clips := []   # [TextureRect, 이름, 시작 시각]
-
-func clip_view(parent: Node, items: Array) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	parent.add_child(row)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 3)
-	left.custom_minimum_size = Vector2(176, 0)
-	row.add_child(left)
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 2)
-	row.add_child(right)
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", pix_box(STONE, Vector2(2, 2)))
-	right.add_child(frame)
-	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(CLIP_W, CLIP_H)
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tr.stretch_mode = TextureRect.STRETCH_KEEP
-	var at := AtlasTexture.new()
-	tr.texture = at
-	frame.add_child(tr)
-	var desc := Label.new()
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(176, 0)
-	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	desc.add_theme_color_override("font_color", Color("#e5cfa1"))
-	var entry := [tr, "", 0.0]
-	guide_clips.append(entry)
-	var btns := []
-	var pick := func(i: int):
-		var it: Array = items[i]
-		at.atlas = load("res://art/guide/%s.png" % it[0])
-		entry[1] = it[0]
-		entry[2] = clock
-		desc.text = it[3]
-		for k in btns.size():
-			for st in ["normal", "hover", "pressed"]:
-				btns[k].add_theme_stylebox_override(st, pix_box(GOLD if k == i else WOOD))
-			for fc in ["font_color", "font_hover_color", "font_pressed_color"]:
-				btns[k].add_theme_color_override(fc, Color("#301a0b") if k == i else Color("#faf0ce"))
-	for i in items.size():
-		var b := mk_btn(items[i][1], func(): pick.call(i), left)
-		b.custom_minimum_size = Vector2(176, 22)
-		btns.append(b)
-	left.add_child(desc)
-	pick.call(0)
-
-func update_guide_clips() -> void:
-	if guide == null or not guide.visible:
-		return
-	for c in guide_clips:
-		if c[1] == "":
-			continue
-		var n: int = CLIP_N.get(c[1], 60)
-		# 끝 장면에서 1초 멈췄다가 처음부터 다시
-		var f := int((clock - c[2]) / 1000.0 * 15.0) % (n + 15)
-		f = mini(f, n - 1)
-		(c[0].texture as AtlasTexture).region = Rect2((f % 8) * CLIP_W, (f / 8) * CLIP_H, CLIP_W, CLIP_H)
-
-func guide_scroll(parent: Node) -> VBoxContainer:
-	var sc := ScrollContainer.new()
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	parent.add_child(sc)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 6)
-	sc.add_child(v)
-	return v
-
-func small_wide(t: String) -> Label:
-	var l := Label.new()
-	l.text = t
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.add_theme_color_override("font_color", Color("#e5cfa1"))
-	return l
-
-# 속성 한 줄: 도미노 그림 + 이름(속성 색) + 설명
-func guide_el(parent: Node, el: String, name_: String, desc: String) -> void:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	parent.add_child(r)
-	var ic := TextureRect.new()
-	ic.texture = piece_tex({k = "n", el = el})
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	ic.custom_minimum_size = Vector2(20, 26)
-	r.add_child(ic)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 0)
-	r.add_child(v)
-	var n := Label.new()
-	n.text = name_
-	n.add_theme_color_override("font_color", Rules.EL[el].c if el != "" else Color("#faf0ce"))
-	v.add_child(n)
-	v.add_child(small_wide(desc))
-
-const PC_NAME := {pawn = "폰: 앞 1칸", bishop = "비숍: 앞 대각 2칸", knight = "나이트: L자 2칸", rook = "룩: 미끄러져 첫 대상"}
-
-# 적 카드: 그림 + 이름·체력 + 약점/면역 + 쓰러지는 모양
-# 적 카드: 말 그림 + 이름 + 설명 줄 (pcn 을 주면 쓰러지는 모양 그림도)
-#  말은 모양(폰·비숍·나이트·룩·퀸·킹)이 같으면 하는 일이 같고, 속성(색)은 약점·면역만 정함
-func guide_piece(parent: Node, icon: String, title: String, lines: Array, pcn := "") -> void:
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(5, 4)))
-	pc.custom_minimum_size = Vector2(214, 0)
-	parent.add_child(pc)
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 6)
-	pc.add_child(r)
-	var ic := TextureRect.new()
-	if ResourceLoader.exists("res://art/pieces/%s.png" % icon):
-		ic.texture = load("res://art/pieces/%s.png" % icon)
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ic.custom_minimum_size = Vector2(24, 48)
-	r.add_child(ic)
-	if pcn != "":
-		# 쓰러지는 모양 그림 (회색 = 말, 노랑 = 칠 칸, 아래에서 맞았을 때)
-		var gl := Control.new()
-		gl.custom_minimum_size = Vector2(22, 22)
-		gl.draw.connect(func():
-			var c := 5.0
-			var o := Vector2(c + 1, 2 * (c + 1)) + Vector2(1, 1)
-			gl.draw_rect(Rect2(Vector2.ZERO, Vector2(3 * (c + 1) + 1, 3 * (c + 1) + 1)), Color(0.08, 0.09, 0.12, 0.9))
-			gl.draw_rect(Rect2(o, Vector2(c, c)), Color("#a3827c"))
-			for q in GLYPH[pcn]:
-				gl.draw_rect(Rect2(o + Vector2(q) * (c + 1), Vector2(c, c)), Color("#facb42")))
-		r.add_child(gl)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 0)
-	r.add_child(v)
-	var n := Label.new()
-	n.text = title
-	n.add_theme_color_override("font_color", Color("#faf0ce"))
-	v.add_child(n)
-	for ln in lines:
-		var l := Label.new()
-		l.text = ln[0]
-		l.add_theme_color_override("font_color", ln[1])
-		v.add_child(l)
+	book.select(i)
 
 func selection_backdrop(parent: Control) -> void:
 	var court := TextureRect.new()
@@ -3966,7 +3693,6 @@ func _process(delta: float) -> void:
 	tick_play_clock(delta)
 	update_curtain()
 	update_logo()
-	update_guide_clips()
 	update_title_fx(delta)
 	if themes_grid.is_visible_in_tree():
 		var frame := int(clock / 100.0) % 24
@@ -4050,7 +3776,7 @@ func _process(delta: float) -> void:
 # 지금 연쇄가 일어나는 곳들의 가운데 (카메라가 따라갈 곳)
 func chain_focus(at: float):
 	var sum := Vector3.ZERO
-	var n := 0
+	var n := 0.0
 	for f in anim.falls:
 		if at >= f.t - 0.3 and at < f.t + 1.2:
 			var d: Dictionary = map.doms[f.d]
@@ -4100,12 +3826,15 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	update_flash()
 	if title.visible and screen == "menu" and view3d.visible:
 		menu_camera(delta)
-	# 안내 글: 화면 위 가운데에 한 줄로 잠깐 (2초) 떴다가 빠르게 사라짐
+	# 안내 글: 화면 위 가운데에 표시하고 긴 문장은 더 오래 유지
 	var ma := 1.0 if (clock - msg_t < 2000.0 and not animating and not res_panel.visible) else 0.0
 	msg.modulate.a = lerpf(msg.modulate.a, ma, k * (3 if ma > 0.5 else 8))
 	msg.visible = msg.modulate.a > 0.02 and not title.visible and inspect_e == null
-	msg.size = Vector2(msg.custom_minimum_size.x, MSG_H - 2)
-	msg.position = Vector2((vp.x - msg.size.x + SIDE_W * side_t) / 2.0, 3)
+	if msg.visible:
+		var available := vp.x - SIDE_W*side_t
+		var width := minf(msg_width, available - 110)
+		msg.size = Vector2(width, maxf(MSG_H,msg.get_combined_minimum_size().y+8))
+		msg.position = Vector2(round(vp.x-(available+width)/2),3)
 	# 결과 창: 오른쪽에 세로로 (아래 줄 위)
 	push_btn.disabled = phase != "place"
 	dock.update_push(push_ready())
@@ -4408,17 +4137,20 @@ func _draw_overlay() -> void:
 						overlay.draw_rect(Rect2(sp.round() - Vector2(2, 2), Vector2(4, 4)), Color(1, 0.9, 0.4, wa))
 				continue
 			text_at(cpos(f.x, f.y, 1.0) - Vector2(0, r * 14), f.txt, c)
-		# 연쇄 숫자 (콤보): 4개부터 노랑, 8개부터 빨강
-		for c in anim.combo:
-			var r: float = at - c.t
-			if r < 0 or r > 1.2:
-				continue
-			var sz := 24 if c.n >= 4 else 12
-			var col := Color("#ff6b3d") if c.n >= 8 else (Color("#facb42") if c.n >= 4 else Color.WHITE)
-			if r < 0.06:
-				col = Color.WHITE   # 처음엔 하얗게 번쩍
-			col.a = minf(1.0, (1.2 - r) * 2.5)
-			text_at(cpos(c.x, c.y, 1.1) - Vector2(0, round(r * 12)), str(c.n), col, sz)
+		# 갈림길에서 동시에 넘어져도 한곳에 누적 개수만 표시한다.
+		if anim.combo >= 2 and anim.banner == 0 and not no_final:
+			var ink := Color("241723")
+			var tone := Color("ff994e") if anim.combo >= 8 else Color("ffdb82")
+			var digits := str(anim.combo)
+			const NUMBER_SIZE := 18
+			var w := 49 + ceili(font.get_string_size(digits, HORIZONTAL_ALIGNMENT_LEFT, -1, NUMBER_SIZE).x)
+			var progress := clampf((now - anim.combo_time) / 180.0, 0.0, 1.0)
+			var lift := roundi(3.0 * sin(PI * progress))
+			overlay.draw_rect(Rect2(6,4,w,27),ink)
+			overlay.draw_rect(Rect2(7,5,w-2,25),Color("985337"))
+			overlay.draw_rect(Rect2(8,6,w-4,23),Color("42232a"))
+			overlay.draw_string(font,Vector2(13,22),"연쇄",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0ce"))
+			overlay.draw_string(font,Vector2(42,27-lift),digits,HORIZONTAL_ALIGNMENT_LEFT,-1,NUMBER_SIZE,tone)
 	var vp := get_viewport().get_visible_rect().size
 	# 전멸: 하얀 번쩍임과 큰 글자
 	if animating and anim.flash > 0:
@@ -4559,7 +4291,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_V: toggle_view()
 			KEY_P: toggle_prev()
 			KEY_B: toggle_side()
-			KEY_H: help.visible = true
+			KEY_H:
+				if phase == "place": open_guide()
 			KEY_C: cam_man = null
 			KEY_R: set_dir((last_dir + 1) % 8)
 		if kc >= KEY_1 and kc <= KEY_9:
@@ -4981,7 +4714,21 @@ func build_ui() -> void:
 	overlay.draw.connect(_draw_overlay)
 	ui_root.add_child(overlay)
 	msg = Label.new()
-	msg.add_theme_stylebox_override("normal", pix_box(WSLAB, Vector2(8, 3)))
+	msg.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	msg.add_theme_constant_override("line_spacing", 0)
+	msg.add_theme_constant_override("outline_size", 2)
+	msg.add_theme_color_override("font_outline_color",Color("24131c"))
+	var strip := Control.new()
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.show_behind_parent = true
+	strip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strip.offset_left = -15
+	strip.offset_right = 15
+	strip.draw.connect(func(): MenuArt.notice(strip))
+	msg.add_child(strip)
 	msg.add_theme_color_override("font_color", Color("#faf0ce"))
 	msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(msg)
@@ -5046,23 +4793,6 @@ func build_ui() -> void:
 	pc.add_child(modal_box)
 	# 설명 창
 	help = dim_layer()
-	var hp_ := PanelContainer.new()
-	hp_.add_theme_stylebox_override("panel", pix_box(WSLAB, Vector2(10, 8)))
-	hp_.custom_minimum_size = Vector2(450, 250)
-	help.get_child(1).add_child(hp_)
-	var hv := VBoxContainer.new()
-	hp_.add_child(hv)
-	var hs := ScrollContainer.new()
-	hs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	hs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	hv.add_child(hs)
-	var rt := RichTextLabel.new()
-	rt.bbcode_enabled = true
-	rt.fit_content = true
-	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rt.text = HELP
-	hs.add_child(rt)
-	mk_btn("닫기", func(): help.visible = false, hv)
 	build_title()
 	build_curtain()
 	build_pause()
@@ -5308,7 +5038,7 @@ func build_side() -> void:
 	tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	tl.add_theme_color_override("font_color", Color("#fff0a0"))
 	head.add_child(tl)
-	mk_btn("?", func(): help.visible = true, head).custom_minimum_size = Vector2(24, 0)
+	mk_btn("?", open_guide, head).custom_minimum_size = Vector2(24, 0)
 	# 전체 화면 (웹·폰 브라우저에서 주소창을 숨김)
 	icon_btn("full", func():
 		var w := DisplayServer.window_get_mode()
@@ -5735,15 +5465,16 @@ func say(t: String) -> void:
 		msg_t = -1e9
 		msg.modulate.a = 0.0
 		return
-	msg.text = t
+	# 한글 음절 사이의 자동 줄바꿈을 막고 띄어쓰기에서 먼저 나눈다.
+	var words := t.split(" ")
+	for i in words.size():
+		words[i] = "\u2060".join(words[i].split(""))
+	msg.text = " ".join(words)
 	msg_t = clock
-	var maxw := get_viewport().get_visible_rect().size.x - 2 * 72   # 위 왼쪽 메뉴 버튼과 겹치지 않게
-	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 20
-	msg.autowrap_mode = TextServer.AUTOWRAP_OFF          # 절대 두 줄로 꺾지 않음
-	msg.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	msg.clip_text = true
-	msg.custom_minimum_size = Vector2(minf(w, maxw), 0)
-	msg.size = Vector2.ZERO
+	msg_width = ceilf(font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)+2
+	msg.size = Vector2(msg_width,MSG_H)
+	if msg_width > get_viewport().get_visible_rect().size.x-110:
+		msg_t += 1300
 
 func set_pixel(on: bool) -> void:
 	pixel = on
@@ -6032,51 +5763,3 @@ func ui() -> void:
 	tool_btns.hint.visible = mode == "challenge"   # 힌트는 도전 모드만 (스테이지 모드는 퍼즐이라 없음)
 	tool_btns.shop_card.get_parent().visible = mode == "challenge"
 	tool_btns.relic_card.get_parent().visible = mode == "challenge"
-
-const HELP_MODE := """[color=#f5c542]스테이지 모드[/color]
-- 정해진 맵 퍼즐, 테마 5개 × 10판
-- 튜토리얼 먼저, 테마 보스 깨면 다음 테마 열림
-- 아래 줄 [b]목표 N개[/b] = 정답에 필요한 최소 도미노 수
-- 별 3개: 전멸, 목표 개수 이하로 전멸, 처음 도전에 바로 전멸
-- 다시 하기 무료, 가방엔 목표보다 2개 여유
-
-[color=#ff8a4a]도전 모드[/color]
-- 무작위 맵 8판 + 보스, 매번 다른 판
-- 체력 5, 판이 끝날 때 남은 적 수만큼 체력 감소, 0이면 끝
-- 적 처치 = 코인, 코인으로 캡슐 뽑기(도미노·유물)
-- 판 끝나면 캡슐 하나 무료, 남은 도미노는 다음 판으로
-- 다시 하기: 코인 3 (체력은 안 깎임)
-"""
-
-const HELP := """[color=#f5c542]조작[/color]
-- 왼쪽 손패에서 도미노 고르기 → 빈 칸 누르기
-- 칸을 누른 채 끌기: 끈 쪽을 보고 세우기
-- 세운 도미노 누르기: 회수, 끌기: 방향 바꾸기
-- 금 테두리 칸에 세우고 [b]밀기[/b] 버튼 누르기 (한 판에 한 번)
-- 회색 도미노: 처음부터 깔린 줄, 빈틈을 내 도미노로 잇기
-- 판 오른쪽 아래 버튼: 위에서 보기, 시점 초기화
-- 두 손가락: 옮기기, 확대, 돌리기
-- 컴퓨터: 오른쪽 끌기 돌리기, 휠 확대, C 초기화
-
-[color=#f5c542]도미노[/color]
-- [b]등을 맞아야 넘어짐[/b]: 방향 차이 45도 이하, 옆면은 흔들림만
-- 1칸: 앞 1칸, 2칸: 구멍 넘어 2칸 앞, 갈래: 앞 대각선 두 칸
-- 구슬: 굴러가 처음 닿은 것에서 멈춤
-
-[color=#f5c542]속성[/color]
-- 연쇄를 따라 이어짐, 무속성은 앞의 속성을 그대로 전달
-- [color=#ff6b3d]불[/color] = 번짐, 장작을 타고 퍼짐, 용암칸 건너기
-- [color=#3aa0ff]물[/color] = 밀기, 맞은 말 1칸 밀림, 지나간 칸 젖음
-- [color=#ffd23f]전기[/color] = 한 번에, 이어진 전선·젖은 길 전체에 번개
-- 불 + 물 = 증기: 속성 사라짐, 약점 피해 2, 면역 피해 0
-
-[color=#f5c542]말[/color]
-- 폰: 맞은 쪽 1칸, 비숍: 대각선 2칸
-- 나이트: L자 2칸(벽·구멍 못 넘음), 룩: 미끄러져 첫 대상
-
-[color=#f5c542]지형[/color]
-- 버튼: 쓰러지며 닿기, 구슬·룩 지나가기 → 문 열림
-- 버튼 위엔 못 세움
-- 열린 문: 빈 바닥, 2칸·구슬·룩만 통과
-- 반사벽: 구슬만 90도로 튕김, 도미노는 막힘
-- 물칸·용암칸: 못 세움, 연잎 위는 가능"""

@@ -70,3 +70,15 @@ static func medals(c, font, tray):
 		c.draw_string(font,Vector2(x-32,49),"획득 불가" if missed else labels[i],HORIZONTAL_ALIGNMENT_CENTER,64,11,Color("ff9880" if missed else "fff0d3"))
 	rect(c,6,55,w-12,1,"784134")
 	c.draw_string(font,Vector2(0,70),"현재 배치  %d / %d개" % [tray.placed,tray.goal_count],HORIZONTAL_ALIGNMENT_CENTER,w,11,Color("ff9780" if tray.placed>tray.goal_count else "ffcf79"))
+
+static func notice(c: Control):
+	var w := int(c.size.x)
+	var h := int(c.size.y)
+	rect(c,0,2,w,h-2,"1b111c")
+	rect(c,2,0,w-4,h,"1b111c")
+	rect(c,1,2,w-2,h-4,"ac623a")
+	rect(c,3,1,w-6,1,"ffcf72")
+	rect(c,3,3,w-6,h-6,"46242a")
+	rect(c,4,4,w-8,1,"68382d")
+	for x in [8,w-9]:
+		rivet(c,x,h/2)
