@@ -243,6 +243,8 @@ func _ready() -> void:
 				unlock_dev()
 			if a == "--skins":   # 시험용: 도미노 꾸미기 화면 열기
 				open_skins()
+			if a == "--settings":   # 시험용: 설정 창 열기
+				open_settings()
 			if a.begins_with("--guide="):   # 시험용: 가이드 N번 탭 열기
 				open_guide()
 				guide_tab(int(a.substr(8)))
@@ -2772,6 +2774,7 @@ func open_settings() -> void:
 var set_btns := {}
 
 const SettingsArt = preload("res://settings_art.gd")
+const PRIVACY_URL := "https://stubborn-donkey.github.io/privacy/elements-domino/"
 
 func build_settings() -> void:
 	settings = dim_layer()
@@ -2848,6 +2851,18 @@ func build_settings() -> void:
 		vib_on = not vib_on
 		write_save()
 		buzz(30, 0.6))
+	# 개인정보처리방침: 작은 글자 링크 (스토어 심사·이용자 확인용, 스튜디오 홈페이지)
+	var pp := Button.new()
+	pp.flat = true
+	pp.focus_mode = Control.FOCUS_NONE
+	pp.text = "개인정보처리방침"
+	pp.accessibility_name = "개인정보처리방침 열기"
+	pp.add_theme_font_size_override("font_size", 12)
+	for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+		pp.add_theme_color_override(st, Color("#b9a27a") if st == "font_color" else Color("#ffe3a0"))
+	pp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pp.pressed.connect(func(): OS.shell_open(PRIVACY_URL))
+	v.add_child(pp)
 
 func set_row(parent: Node, label: String) -> HBoxContainer:
 	var r := HBoxContainer.new()
