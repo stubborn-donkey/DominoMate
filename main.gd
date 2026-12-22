@@ -2546,7 +2546,7 @@ func _draw_lid(r: Rect2) -> void:
 			curtain.draw_rect(Rect2(mid + Vector2(-24 + i * 12, -88 + j * 12), Vector2(12, 12)), cc)
 	var font: Font = font_bold
 	for k in 2:
-		var txt: String = ["Elements", "Domino"][k]
+		var txt: String = ["Domino", "Mate"][k]
 		var fs := 36
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var pos := Vector2(roundf(mid.x - tw / 2), roundf(mid.y + 2 + k * 40))
