@@ -1571,6 +1571,8 @@ func show_screen(n: String) -> void:
 		levels_head.visible = n == "levels"
 	if n == "menu":
 		title_time = 0.0
+		title_chain.reset()
+		title_hall.sync_chain(0)
 		load_showcase()
 	if n == "intro":
 		curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 전환이 열리는 중에도 건너뛰기
@@ -2653,8 +2655,11 @@ const GuideBook = preload("res://guide_book.gd")
 var book: GuideBook
 
 # 첫 화면은 가로 480, 세로 270 기준으로 가운데를 고정하고 양옆 궁전을 더 보여 준다.
+const CourtArt = preload("res://court_art.gd")
 var title_stage: Control
-var title_chain: Sprite2D
+const TitleReaction = preload("res://title_reaction.gd")
+var title_hall: CourtArt
+var title_chain: TitleReaction
 var title_settings: Button
 var title_time := 0.0
 
@@ -2672,7 +2677,8 @@ func update_title_fx(delta: float) -> void:
 		return
 	# 20fps로 그린 5초 동작 뒤에는 가만히 두어 메뉴를 고를 시간을 준다.
 	title_time = fmod(title_time + delta, 9.0)
-	title_chain.frame = mini(99, int(title_time * 20.0))
+	title_chain.advance(title_time, delta)
+	title_hall.sync_chain(title_chain.frame)
 
 func build_home() -> void:
 	menu_box = Control.new()
@@ -2692,18 +2698,32 @@ func build_home() -> void:
 	room.position = Vector2(240, 135)
 	room.scale = Vector2(2, 2)
 	title_stage.add_child(room)
-	title_chain = Sprite2D.new()
-	title_chain.texture = preload("res://art/title/cascade.png")
-	title_chain.hframes = 10
-	title_chain.vframes = 10
+	title_hall = CourtArt.new(CourtArt.Scene.HALL)
+	title_hall.size = title_stage.size
+	title_stage.add_child(title_hall)
+	title_chain = TitleReaction.new()
 	# 크기를 바꿔도 발밑 그림자는 체스판의 같은 줄에 두기
 	var chain_scale := 1.6
 	title_chain.position = Vector2(240, roundf(195 - 35 * chain_scale))
 	title_chain.scale = Vector2.ONE * chain_scale
 	title_stage.add_child(title_chain)
+	var king := Button.new()
+	king.flat = true
+	king.focus_mode = Control.FOCUS_NONE
+	king.accessibility_name = "왕관 톡 치기"
+	king.set_meta("pop",true)
+	king.position = Vector2(306,103)
+	king.size = Vector2(78,94)
+	for state in ["normal","hover","pressed","hover_pressed","focus"]:
+		king.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	king.pressed.connect(func():
+		if tr_t0<0 and title_chain.tap():
+			sfx.play("ting",-14.0,1.25))
+	title_stage.add_child(king)
 	if "--livebg" in OS.get_cmdline_user_args():
 		backing.hide()
 		room.hide()
+		title_hall.hide()
 		title_chain.hide()
 	else:
 		# 궁전으로 덮인 동안에는 뒤의 3D 뷰포트를 렌더링하지 않는다.
@@ -2746,6 +2766,7 @@ func build_home() -> void:
 	skins.position = Vector2(344, 215)
 	for b in [guide, skins]:
 		b.size = Vector2(96, 44)
+		b.draw.connect(CourtArt.trim.bind(b, false))
 		b.add_theme_font_override("font", font_bold)
 		b.add_theme_font_size_override("font_size", 12)
 		b.add_theme_constant_override("h_separation", 7)
@@ -2759,6 +2780,7 @@ func build_home() -> void:
 	start.add_theme_font_size_override("font_size", 24)
 	start.position = Vector2(150, 210)
 	start.size = Vector2(180, 52)
+	start.draw.connect(CourtArt.trim.bind(start, true))
 	title_settings = menu_btn("", true, open_settings, title_stage)
 	title_settings.icon = preload("res://art/title/gear.png")
 	title_settings.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3203,13 +3225,13 @@ func build_title() -> void:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
 	mcc.add_child(hb)
-	mode_card(hb, "스테이지", "테마별 퍼즐과 별 모으기", [
+	mode_card(hb, "스테이지", "퍼즐을 풀고 별 모으기", [
 		"적을 모두 쓰러뜨리면 별 1개",
 		"첫 시도에 성공하면 별 1개 추가",
 		"목표 개수 이내로 깨면 별 1개 추가",
 		"다시 하기 무료",
 	], func(): go(func(): show_screen("themes")), "stage")
-	mode_card(hb, "도전", "끝없이 이어지는 도전", [
+	mode_card(hb, "도전", "무작위 8판 뒤 보스전", [
 		"무작위 8판 후 보스 등장",
 		"보스 처치 시 다음 단계 진입",
 		"남은 적마다 체력 1 감소 (보스는 3)",
@@ -3332,35 +3354,21 @@ func screen_head(parent: Node, title_t: String, back_t: String, back_cb: Callabl
 
 # 모드 소개 칸 하나 (칸 어디를 눌러도 들어감)
 var mode_rec := {}   # 모드 칸 아래 내 기록 줄: "stage"/"challenge" → [아이콘, 글]
+class ModeHelpButton extends Button:
+	func _has_point(point: Vector2) -> bool:
+		return Rect2(-5,-4,36,36).has_point(point)
+
 func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: Callable, rec: String) -> void:
 	var stage_mode := rec == "stage"
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pc := slab(v, Vector2(9, 6))
-	pc.custom_minimum_size = Vector2(200, 190)
+	pc.custom_minimum_size = Vector2(204, 198)
 	parent.add_child(pc)
-	var art := Control.new()
-	art.custom_minimum_size.y = 72
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.draw.connect(func():
-		var mid := floorf(art.size.x / 2)
-		for i in range(-4, 4):
-			var tile := Color("#6d6271") if i % 2 else Color("#514959")
-			art.draw_rect(Rect2(mid + i * 17, 60, 17, 6), tile)
-			art.draw_rect(Rect2(mid + i * 17, 66, 17, 3), tile.darkened(0.45))
-		# 메인 연쇄 애니메이션 첫 프레임에서 같은 도미노와 킹을 사용
-		var atlas := preload("res://art/title/cascade.png")
-		if stage_mode:
-			art.draw_texture_rect_region(atlas, Rect2(mid - 45, 26, 86, 40), Rect2(3, 38, 86, 40))
-			for i in range(-1, 2):
-				art.draw_texture(icon_tex("star"), Vector2(mid + 19 * i - 6, 4 + abs(i) * 6))
-		else:
-			art.draw_texture_rect_region(atlas, Rect2(mid - 23, 6, 48, 60), Rect2(145, 18, 48, 60))
-			for i in [-1, 1]:
-				art.draw_texture(icon_x("r_fire", 2), Vector2(mid + 49 * i - 9, 43)))
+	var art := CourtArt.new(CourtArt.Scene.ROAD if stage_mode else CourtArt.Scene.THRONE, icon_tex("star"))
+	art.custom_minimum_size = Vector2(180,84)
 	v.add_child(art)
 	var label := shadow_label(caption, Color("#fff1cc"))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3393,7 +3401,8 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
 			cb.call())
 	# 오른쪽 위 [?]: 누르면 설명 창 (설명 글은 여기에만)
-	var q := Button.new()
+	var q := ModeHelpButton.new()
+	q.accessibility_name = name_+" 모드 설명"
 	q.text = "?"
 	q.focus_mode = Control.FOCUS_NONE
 	q.custom_minimum_size = Vector2(20, 20)
