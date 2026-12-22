@@ -1743,3 +1743,30 @@ msgstr "Dawn returns to the palace"
 
 msgid "%s 개방"
 msgstr "%s unlocked"
+
+msgid "왕이 저주에 잠겼다."
+msgstr "A curse fell upon the king."
+
+msgid "왕국의 모든 군대가 적이 되었다."
+msgstr "The entire royal army turned against us."
+
+msgid "「아버지…」"
+msgstr "Father…"
+
+msgid "「아무리 많아도, 시작은 하나면 돼.」"
+msgstr "No matter how many, it starts with one."
+
+msgid "잘못 놓은 도미노를 눌러 회수해 줘"
+msgstr "Tap the misplaced domino to take it back."
+
+msgid "금색 칸에 도미노를 놓아 줘"
+msgstr "Place a domino on the gold tile."
+
+msgid "저 폰까지 이어 줘"
+msgstr "Keep going toward the pawn."
+
+msgid "도미노를 다음 칸 쪽으로 끌어 줘"
+msgstr "Drag the domino toward the next tile."
+
+msgid "이제 밀어 봐!"
+msgstr "Now push!"
