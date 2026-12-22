@@ -1,7 +1,7 @@
 # 플레이 기록 보내기 (Firebase)
 #
 # 하는 일: 테스터가 어느 판에서 막히고, 어떻게 깼는지를 Firebase로 모아요.
-#  - Firestore(파이어스토어): 기록 한 줄 한 줄을 "events" 모음에 그대로 저장 (도미노 놓은 자리까지 전부)
+#  - Firestore(파이어스토어): 판별 요약과 첫 배치·마지막 배치를 events에 저장
 #  - Google Analytics(구글 애널리틱스): 같은 기록을 짧게 줄여 보내서 그래프·깔때기로 보기
 #
 # 설정은 res://telemetry.cfg 에 넣어요. 값이 비어 있으면 그쪽으로는 아무것도 안 보내요.
@@ -26,7 +26,6 @@ var fs_url := ""              # 시험용으로 주소를 바꿀 때
 var ga_url := ""
 
 var uid := ""                 # 이 기기의 무작위 번호
-var session := 0              # 이번 실행 번호 (켠 시각)
 var app_version := ""
 var fs_queue := []            # Firestore로 보낼 기록
 var ga_queue := []            # 애널리틱스로 보낼 기록
@@ -62,7 +61,6 @@ func _ready() -> void:
 		return
 	# 시작 화면에 보이는 버전 번호와 같은 값 (웹 배포 때 0.1.<배포 번호>로 바뀜)
 	app_version = preload("res://build_info.gd").VERSION
-	session = int(Time.get_unix_time_from_system())
 	load_id()
 	load_queue()
 	http_fs = HTTPRequest.new()
@@ -110,15 +108,14 @@ func save_queue() -> void:
 
 # ----- 게임에서 부르는 곳 -----
 
-# 기록 하나 남기기. name = 기록 이름(level_end 등), params = 내용
+# 판별 기록. t는 시작 시각이며 전송 시각으로 덮어쓰지 않는다.
 func log_event(name: String, params: Dictionary = {}) -> void:
 	if not enabled:
 		return
 	var ev := params.duplicate(true)
 	ev.name = name
 	ev.uid = uid
-	ev.session = session
-	ev.t = int(Time.get_unix_time_from_system())
+	if not ev.has("t"): ev.t = int(Time.get_unix_time_from_system())
 	ev.ver = app_version
 	ev.os = OS.get_name()
 	if fs_on():
@@ -146,11 +143,24 @@ func flush() -> void:
 	if not busy_ga and not ga_queue.is_empty():
 		send_ga()
 
+# 대기열과 GA는 원래 초를 유지하고 Firestore에 보내는 판 기록만 한국 시각으로 표시한다.
+func firestore_fields(event: Dictionary) -> Dictionary:
+	var fields := to_fields(event)
+	if event.get("name") == "board":
+		# 변경 전 저장한 판을 이어하거나 대기열에서 재전송할 때도 같은 형식을 쓴다.
+		fields.erase("theme")
+		fields.erase("stage_name")
+		var kst := Time.get_datetime_string_from_unix_time(int(event.t) + 9 * 3600, true)
+		fields.t = {stringValue = kst + "+09:00"}
+	return fields
+
 # Firestore: 기록 하나 = 문서 하나 (REST API, 로그인 없이 "새로 만들기"만 허용하는 규칙과 같이 씀)
 func send_fs() -> void:
 	var url := fs_url if fs_url != "" else \
 		"https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/events?key=%s" % [project_id, api_key]
-	var body := JSON.stringify({fields = to_fields(fs_queue[0])})
+	if fs_queue[0].has("board_id"):
+		url += ("&" if url.contains("?") else "?") + "documentId=" + str(fs_queue[0].board_id).uri_encode()
+	var body := JSON.stringify({fields = firestore_fields(fs_queue[0])})
 	busy_fs = true
 	if http_fs.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, body) != OK:
 		busy_fs = false
@@ -158,7 +168,7 @@ func send_fs() -> void:
 
 func _fs_done(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 	busy_fs = false
-	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
+	if result == HTTPRequest.RESULT_SUCCESS and ((code >= 200 and code < 300) or (code == 409 and fs_queue[0].has("board_id"))):
 		fs_queue.pop_front()
 		save_queue()
 	elif result == HTTPRequest.RESULT_SUCCESS and code >= 400 and code < 500 and code != 429:
@@ -183,6 +193,8 @@ func to_value(v) -> Dictionary:
 		TYPE_INT:
 			return {integerValue = str(v)}
 		TYPE_FLOAT:
+			# JSON으로 복원한 대기열의 정수는 Godot에서 float로 읽힌다.
+			if v == floor(v): return {integerValue = str(int(v))}
 			return {doubleValue = v}
 		TYPE_ARRAY:
 			var vals := []
@@ -199,7 +211,7 @@ func send_ga() -> void:
 		"https://www.google-analytics.com/mp/collect?measurement_id=%s&api_secret=%s" % [measurement_id, api_secret]
 	var evs := []
 	for ev in ga_queue.slice(0, GA_BATCH):
-		var p := {session_id = str(ev.session), engagement_time_msec = 100}
+		var p := {engagement_time_msec = maxi(1,int(ev.get("play_sec",0))*1000)}
 		for k in ev:
 			if k in ["name", "uid", "session", "t"]:
 				continue

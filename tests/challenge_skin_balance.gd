@@ -3,7 +3,7 @@ extends SceneTree
 
 class Trial extends "res://main.gd":
 	func clear_run_save() -> void: pass
-	func begin_map(_text: String, _hints: Array = []) -> void: pass
+	func begin_map(_text: String, _hints: Array = [], _elapsed_ms := 0.0) -> void: pass
 	func tele_board_start(_extra: Dictionary) -> void: pass
 
 	func draw_pack(free: bool) -> void:

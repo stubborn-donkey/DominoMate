@@ -15,9 +15,12 @@ import sqlite3
 import sys
 
 COLUMNS = [
-    # (칸 이름, 종류)
-    ("name", "TEXT"), ("uid", "TEXT"), ("session", "INTEGER"), ("t", "INTEGER"), ("ver", "TEXT"), ("os", "TEXT"),
-    ("dev", "INTEGER"), ("mode", "TEXT"), ("level", "TEXT"), ("theme", "TEXT"), ("stage", "INTEGER"), ("lap", "INTEGER"),
+    # 판별 집계와 이전 이벤트를 같은 DB에서 조회한다.
+    ("schema", "INTEGER"), ("board_id", "TEXT"), ("run_id", "TEXT"),
+    ("draws", "INTEGER"), ("hints", "INTEGER"), ("remaining", "INTEGER"), ("play_sec", "INTEGER"),
+    ("first_push_sec", "INTEGER"), ("first_clear", "INTEGER"), ("challenge_star", "INTEGER"),
+    ("name", "TEXT"), ("uid", "TEXT"), ("session", "INTEGER"), ("t", "TEXT"), ("ver", "TEXT"), ("os", "TEXT"),
+    ("dev", "INTEGER"), ("mode", "TEXT"), ("level", "TEXT"), ("stage", "INTEGER"), ("lap", "INTEGER"),
     ("result", "TEXT"), ("alive", "INTEGER"), ("kills", "INTEGER"), ("enemies", "INTEGER"),
     ("try_sec", "INTEGER"), ("visit_sec", "INTEGER"), ("total_sec", "INTEGER"), ("run_sec", "INTEGER"),
     ("push_n", "INTEGER"), ("pushes", "INTEGER"), ("retries", "INTEGER"), ("tries", "INTEGER"), ("fails", "INTEGER"),
@@ -57,6 +60,10 @@ def open_db(path):
     db = sqlite3.connect(path)
     cols = ", ".join(f"{c} {t}" for c, t in COLUMNS)
     db.execute(f"CREATE TABLE IF NOT EXISTS events (doc TEXT PRIMARY KEY, {cols}, raw TEXT)")
+    existing = {row[1] for row in db.execute("PRAGMA table_info(events)")}
+    for name, kind in COLUMNS:
+        if name not in existing:
+            db.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
     return db
 
 

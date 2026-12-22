@@ -4,7 +4,7 @@
 내 컴퓨터로 내려받아 **SQL로 분석**하는 흐름이에요. 돈 안 드는 무료 요금제(Spark)로 다 돼요.
 
 ```
-테스터 폰 ──보냄──▶ Firestore "events" (기록 전부, 도미노 자리까지)
+테스터 폰 ──보냄──▶ Firestore "events" (판별 요약과 처음·마지막 배치)
           └─보냄──▶ Google Analytics (짧은 버전, 그래프용·선택)
 Firestore ──tools/telemetry_pull.py──▶ 내 컴퓨터 play.db (SQLite) ──▶ SQL로 분석
 ```
@@ -63,7 +63,7 @@ api_secret="복사한 값"
 
 ## 6단계. 잘 들어오는지 확인
 
-1. 게임을 켜서 판 하나를 깨기
+1. 스테이지를 클리어하고 목록이나 다음 판으로 이동하기
 2. Firebase 콘솔 → Firestore Database → **데이터** 탭 → `events` 안에 기록이 생겼는지 보기
    - 인터넷이 끊겨 있으면 폰에 모아 뒀다가(최대 500개) 30초마다 다시 보내요.
 3. 개발자 모드로 한 판은 `dev = true` 로 들어가요 (분석할 때 빼면 됨).
@@ -94,66 +94,35 @@ api_secret="복사한 값"
 테스터가 수백 명 넘어가면 그때 검토.
 
 ### 무료 한도 (Firestore)
-하루 쓰기 2만 건, 읽기 5만 건, 저장 1GB. 테스터 12명이 하루 판 50개씩 해도 쓰기 3천 건 정도라 충분해요.
+하루 쓰기 2만 건, 읽기 5만 건, 저장 1GB. 테스터 12명이 하루 판 50개씩 해도 판별 쓰기 600건 정도라 충분해요.
 방법 A는 받을 때마다 기록 전부를 읽으니, 기록이 5만 건을 넘으면 하루 한 번만 받기.
 
 ---
 
-## 기록 종류 (name 칸)
+## 판별 기록 (schema 2)
 
-| name | 언제 | 중요한 값 |
-|---|---|---|
-| session_start | 앱 켤 때 | ver(버전), os |
-| level_start | 판 시작 | level(판 이름표 예: pond_3, 도전은 c12), visit(몇 번째 들어옴), cleared(전에 깼는지) |
-| level_end | PUSH 결과 / 밀지 않고 끝내기 | result(clear·fail·giveup), try_sec(이번 시도 생각 시간), visit_sec, total_sec(이 판 누적), push_n, placements(도미노 자리) |
-| level_first_clear | 스테이지 판 처음 깸, 판마다 한 번 | **total_sec(처음 깰 때까지 걸린 총 시간)**, visits, pushes, retries, fails, stars |
-| level_leave | 판에서 나감 | reason(menu·next), visit_sec, pushes, cleared |
-| retry / hint | 다시 하기 / 힌트 | tries, cost |
-| run_over | 도전 끝 | score, score_stage·kill·bonus·minus, stage, run_sec, hints, clean, relics |
+[컬럼 정의와 실패 배치 분석, 저장량 추정](BOARD_TELEMETRY.md)
 
-시간(…_sec)은 "판 위에서 놓기·연출 중"에만 흘러요. 앱을 내려 두거나, 메뉴를 열거나, 다시보기·결과 화면은 안 셈.
+기존 events 모음과 생성 전용 규칙을 유지한다. 새 문서는 name이 board이고 문서 ID는 무작위 board_id다. 같은 판을 다시 전송해도 새 문서를 추가하지 않는다. 이전 버전에서 전송을 기다리던 기록은 기존 형식으로 전송한다.
 
-## 예시 SQL (방법 A, SQLite)
+- 스테이지는 입장부터 목록 이동이나 다음 판까지 한 건이다. 다시 하기와 리플레이는 문서를 추가하지 않는다. 앱이 닫히면 다음 실행에서 마지막 로컬 체크포인트를 보낸다. 강제 종료 직전의 미저장 배치와 시간은 누락될 수 있다.
+- 도전은 생성된 맵마다 한 건이다. 메뉴에서 이어하기를 선택하면 시작 시각과 누적 기록을 복원한다. 정산하거나 기존 도전을 버리고 새 도전을 시작할 때 보낸다. 보스 생존으로 같은 번호에 새 맵을 생성하면 별도 판이다.
+- t는 판을 시작한 한국 시각 문자열이다. 예시는 `2026-12-22 23:12:56+09:00`이다. 이전 버전의 Unix 초 기록은 그대로 남는다. 종료 시각이나 실행 시각은 수집하지 않는다. play_sec는 배치와 연출에 쓴 누적 초, first_push_sec는 첫 밀기까지 누적 초이며 밀지 않았으면 -1이다. attempt_sec는 시도마다 밀기 또는 중단까지 쓴 초다. 1024번 초과 시 배열만 잘라 attempts_truncated를 표시한다.
+- uid는 임의 기기 ID다. ver, os, dev, mode, level과 함께 저장한다. 스테이지의 테마와 이름은 버전별 level 코드로 조회한다. 도전은 c13처럼 단계만 표시하므로 해당 버전의 9판 주기 테마표를 참고한다. retries는 이번 판 재도전, draws는 유료 캡슐 뽑기, hints는 힌트 구매 횟수다. 무료 보상은 draws에서 제외한다.
+- result는 마지막 시도 상태(clear, fail, giveup, leave), enemies와 remaining은 전체 및 남은 말 수다. 첫 배치 first_layout과 마지막 배치 final_layout은 고정 블록을 뺀 x,y,방향,종류,속성 문자열 배열이다. attempt_results와 attempt_remaining에 시도별 결과와 남은 말 수를 담는다. last_failed_layout에는 가장 최근에 밀고 실패한 배치를 보존한다. 스테이지 stars는 이번 방문 중 한 시도에서 달성한 최대 별 수이고 first_clear는 이번 방문의 최초 클리어 여부다.
+- 도전은 run_id, stage, practice, hp(시작·종료), relics, challenge_star를 기록한다. 마지막 판은 score도 남긴다. map에는 생성기 버전, seed, need, 크기와 Godot 4 var_to_bytes → DEFLATE → Base64로 압축한 data가 있다. BoardRecord.unpack_map으로 초기 보드(지형·말·고정 블록·정답 포함), 초기 손패와 유물을 복원한다. 업데이트 전 저장에서 이어한 판은 seed와 need가 -1이며 이어받은 맵 기준이다.
+- tools/telemetry_pull.py는 이전 SQLite 파일에 없는 칸을 추가한다. 배열과 맵은 raw에서 꺼낸다. 정적 웹 페이지에 서비스 계정 키를 넣거나 events 읽기 권한을 공개하지 않는다.
+
+## SQLite 조회 예시
 
 ```sql
--- 1) 판별 난이도: 처음 깰 때까지 평균 몇 분, PUSH 몇 번
-SELECT level, COUNT(*) AS 깬사람, ROUND(AVG(total_sec)/60.0, 1) AS 평균분,
-       ROUND(AVG(pushes), 1) AS 평균PUSH, ROUND(AVG(retries), 1) AS 평균다시하기
-FROM events WHERE name = 'level_first_clear' AND dev = 0
-GROUP BY level ORDER BY 평균분 DESC;
-
--- 2) 막힌 판: 들어왔다가 못 깨고 나간 횟수
-SELECT level, COUNT(*) AS 포기, ROUND(AVG(visit_sec)/60.0, 1) AS 머문분
-FROM events WHERE name = 'level_leave' AND mode = 'stage' AND dev = 0
-  AND json_extract(raw, '$.cleared') = 0
-GROUP BY level ORDER BY 포기 DESC;
-
--- 3) 판별 성공률과 한 번 시도에 생각하는 시간
-SELECT level, COUNT(*) AS 시도, ROUND(100.0 * SUM(result = 'clear') / COUNT(*)) AS 성공률,
-       ROUND(AVG(try_sec)) AS 평균생각초
-FROM events WHERE name = 'level_end' AND mode = 'stage' AND dev = 0
+SELECT level, COUNT(*) AS visits, AVG(retries) AS retries, AVG(play_sec) AS seconds,
+       SUM(result='fail') AS final_failures
+FROM events WHERE schema=2 AND dev=0 AND mode='stage'
 GROUP BY level;
 
--- 4) 도전 모드: 어디까지 가고 점수는 얼마
-SELECT stage, score, ROUND(run_sec/60.0, 1) AS 분, json_extract(raw, '$.hints') AS 힌트
-FROM events WHERE name = 'run_over' AND dev = 0 AND practice = 0 ORDER BY score DESC;
-
--- 5) 한 판을 사람들이 어떻게 깼는지 (도미노 자리)
-SELECT uid, json_extract(raw, '$.placements') FROM events
-WHERE name = 'level_end' AND level = 'pond_3' AND result = 'clear';
+SELECT board_id, level, remaining, json_extract(raw,'$.final_layout') AS layout
+FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=0;
 ```
 
-## 예시 SQL (방법 B, BigQuery)
-
-애널리틱스 표는 값이 `event_params` 안에 묶여 있어서 꺼내는 함수를 하나 써요.
-
-```sql
--- 판별 처음 깰 때까지 평균 시간
-SELECT
-  (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'level') AS level,
-  COUNT(*) AS players,
-  ROUND(AVG((SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'total_sec')) / 60, 1) AS avg_min
-FROM `프로젝트ID.analytics_숫자.events_*`
-WHERE event_name = 'level_first_clear'
-GROUP BY level ORDER BY avg_min DESC;
-```
+판별 집계이므로 위 실패 횟수는 모든 재시도의 실패 횟수가 아니다. 무작위 도전 맵은 stage만으로 동일한 맵이라고 판단하지 않는다.

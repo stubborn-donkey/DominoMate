@@ -287,6 +287,21 @@ func tele_step() -> void:
 		0:
 			if t < 5: return
 			main.start_level(0)
+			# 첫 배치와 다른 두 번째 실패를 만든 뒤 정답으로 클리어한다.
+			tele_place_solution()
+			main.map.doms.resize(1)
+			main.try_push()
+			tstep = 10
+		10:
+			if main.phase != "result": return
+			main.retry()
+			tele_place_solution()
+			main.map.doms.resize(2)
+			main.try_push()
+			tstep = 11
+		11:
+			if main.phase != "result": return
+			main.retry()
 			tele_place_solution()
 			main.try_push()
 			tstep = 1
@@ -296,6 +311,9 @@ func tele_step() -> void:
 			tstep = 2
 		2:
 			if main.phase != "result": return
+			assert(main.record.attempt_results == ["fail","fail","clear"])
+			assert(main.record.attempt_remaining == [1,1,0])
+			assert(main.record.last_failed_layout == ["1,1,0,n,","2,1,0,n,"])
 			main.retry()
 			t = 0
 			tstep = 20
@@ -303,7 +321,9 @@ func tele_step() -> void:
 			if t < 90: return   # 다시 하기 뒤 잠깐 생각 (플레이 시계가 흐름)
 			main.end_stage()   # 밀지 않고 끝내기 → giveup
 			main.retry()
-			main.show_screen("levels")   # 판에서 나감 → level_leave
+			assert(main.record.retries == 4 and main.record.attempt_sec.size() == 4)
+			assert(main.record.attempt_results[-1] == "giveup" and main.record.last_failed_layout.size() == 2)
+			main.show_screen("levels")   # 방문 요약 한 건
 			main.new_run()
 			main.coins = 10
 			main.buy_hint()
@@ -311,11 +331,17 @@ func tele_step() -> void:
 			tstep = 21
 		21:
 			if t < 30: return
-			main.end_stage()   # 도전 판 밀지 않고 끝내기 → level_end
+			var before := main.record.duplicate(true) as Dictionary
+			main.show_screen("menu")
+			main.resume_run()
+			assert(main.record.board_id == before.board_id and main.record.t == before.t)
+			assert(main.record.hints == 1 and main.record.map == before.map)
+			main.end_stage()   # 도전 판 밀지 않고 끝내기
 			main.run_over(false)
 			tstep = 3
 			t = 0
 		3:
+			if t < 60: return
 			if (main.tele.fs_queue.is_empty() and main.tele.ga_queue.is_empty()) or t > 300:
 				print("TELE_DONE fs=%d ga=%d" % [main.tele.fs_queue.size(), main.tele.ga_queue.size()])
 				main.get_tree().quit()
