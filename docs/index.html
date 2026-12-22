@@ -109,6 +109,7 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
+		<script src="stall-watch.js"></script>
 		<script src="index.js"></script>
 		<script>
 const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","mainPack":"index.pck?v=03a85c7","experimentalVK":false,"fileSizes":{"index.pck?v=03a85c7":19438688,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
@@ -200,6 +201,10 @@ const engine = new Engine(GODOT_CONFIG);
 	} else {
 		setStatusMode('progress');
 		engine.startGame({
+			'onPrintError': function (...args) {
+				console.error(...args);
+				window.dominoWatch?.error(args.join(' '));
+			},
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;

@@ -116,6 +116,7 @@ var board: Board
 var view3d: SubViewportContainer
 var pixel := true        # 도트 느낌 (3D를 절반 해상도로 + 계단 명암 + 외곽선)
 var sfx: Sfx
+var stall_watch := preload("res://web_stall.gd").new()
 var tele: Node   # 플레이 기록 보내기 (telemetry.gd, Firebase)
 var ui_root: Control
 var overlay: Control
@@ -199,6 +200,7 @@ func _ready() -> void:
 	add_child(sfx)
 	tele = preload("res://telemetry.gd").new()
 	add_child(tele)
+	stall_watch.start(tele)
 	recover_stage_record()
 	load_lang()
 	build_ui()
@@ -538,6 +540,7 @@ func award_challenge_star() -> void:
 	if write_save() != OK: say("도전 별 저장 실패")
 
 func start_stage() -> void:
+	stall_watch.mark(self,"next_challenge","c%d" % stage)
 	tele_visit_end("next")
 	var note := ""
 	if hand.size() < 2:
@@ -566,6 +569,7 @@ func start_stage() -> void:
 	var need := Rules.need_for(stage, th, hand, coins, COST)
 	var map_seed := randi()
 	seed(map_seed)
+	stall_watch.mark(self,"generate","c%d" % stage)
 	map = Rules.gen(slot(), hand, relics, lap(), need)
 	mark_challenge_star()
 	tele_board_start({need=need,seed=map_seed})
@@ -596,6 +600,7 @@ func enter_stage(i: int, icon: Control = null) -> void:
 		start_level(i)
 
 func start_level(i: int) -> void:
+	stall_watch.mark(self,"next_level",Rules.level_id(i))
 	tele_visit_end("menu")
 	mode = "stage"
 	level = i
@@ -784,6 +789,7 @@ func clear_board_input() -> void:
 
 # 맵을 화면에 올리고 배치를 시작
 func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void:
+	stall_watch.mark(self,"build_board")
 	clear_board_input()
 	close_stage_result()
 	cam_man = null
@@ -842,6 +848,7 @@ func can_retry() -> bool:
 	return mode == "stage" or coins >= retry_price()
 
 func retry() -> void:
+	stall_watch.mark(self,"retry")
 	if visit_on:
 		if not attempt_done and not pushed_this_try:
 			BoardRecord.attempt(record,int(try_ms/1000.0),BoardRecord.layout(map.doms),false)
@@ -899,6 +906,7 @@ func deny(x: int, y: int, why: String) -> void:
 func click_cell(x: int, y: int, dir) -> void:
 	if phase != "place":
 		return
+	stall_watch.mark(self,"board_tap")
 	var c: Dictionary = map.cells[y * map.W + x]
 	var d = dom_at(x, y)
 	if d and d.get("fixed", false):
@@ -1001,6 +1009,7 @@ func try_push() -> void:
 		sfx.beep(180, 0.12, "square", 0.05)
 		push_hint_t = clock
 		return say("금색 시작 칸에 도미노 먼저 놓기")
+	stall_watch.mark(self,"push")
 	pre_push = map.duplicate(true)
 	tele_push()
 	save_run("pushed")
@@ -1009,6 +1018,7 @@ func try_push() -> void:
 	board.show_solution(false)
 	phase = "anim"
 	run_chain(ds, false)
+	stall_watch.mark(self,"chain")
 	record_skin_kills(anim.hits)
 	say("")   # 밀 때는 안내 글 없음
 	ui()
@@ -1022,6 +1032,7 @@ func record_skin_kills(hits: Array) -> void:
 				skin_kills[key] += 1
 
 func replay() -> void:
+	stall_watch.mark(self,"replay")
 	clear_board_input()
 	close_stage_result()
 	if pre_push.is_empty():
@@ -1183,6 +1194,7 @@ func coin_burst(now: float) -> void:
 			i += 1
 
 func end_stage() -> void:
+	stall_watch.mark(self,"settle")
 	write_save()   # 처치 수(스킨 조건) 저장 + 새로 열린 스킨 알림
 	if mode == "stage":
 		return end_level()
@@ -1675,6 +1687,7 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	stall_watch.mark(self,"navigate",n)
 	if theme_reveal:
 		theme_reveal.finish()
 	tele_visit_end("menu")
@@ -3986,6 +3999,7 @@ func rays_tex(c: Color) -> ImageTexture:
 # 매 프레임: 연출 시계, 카메라, 그림
 # =====================================================================
 func _process(delta: float) -> void:
+	stall_watch.tick(self)
 	clock += delta * 1000.0
 	tick_play_clock(delta)
 	update_curtain()

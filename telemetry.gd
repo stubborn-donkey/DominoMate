@@ -9,6 +9,8 @@
 # 이름·이메일 같은 개인 정보는 안 보내고, 기기마다 무작위로 만든 번호(uid)만 붙여요.
 extends Node
 
+signal stall_finished(stamp: float)
+
 const CONFIG_PATH := "res://telemetry.cfg"
 const ID_PATH := "user://telemetry_id.cfg"
 const QUEUE_PATH := "user://telemetry_queue.json"
@@ -122,7 +124,7 @@ func log_event(name: String, params: Dictionary = {}) -> void:
 		fs_queue.append(ev)
 		if fs_queue.size() > MAX_QUEUE:
 			fs_queue.pop_front()
-	if ga_on():
+	if ga_on() and name != "web_stall":
 		ga_queue.append(ev)
 		if ga_queue.size() > MAX_QUEUE:
 			ga_queue.pop_front()
@@ -146,7 +148,7 @@ func flush() -> void:
 # 대기열과 GA는 원래 초를 유지하고 Firestore에 보내는 판 기록만 한국 시각으로 표시한다.
 func firestore_fields(event: Dictionary) -> Dictionary:
 	var fields := to_fields(event)
-	if event.get("name") == "board":
+	if event.get("name") in ["board","web_stall"]:
 		# 변경 전 저장한 판을 이어하거나 대기열에서 재전송할 때도 같은 형식을 쓴다.
 		fields.erase("theme")
 		fields.erase("stage_name")
@@ -158,8 +160,11 @@ func firestore_fields(event: Dictionary) -> Dictionary:
 func send_fs() -> void:
 	var url := fs_url if fs_url != "" else \
 		"https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/events?key=%s" % [project_id, api_key]
-	if fs_queue[0].has("board_id"):
-		url += ("&" if url.contains("?") else "?") + "documentId=" + str(fs_queue[0].board_id).uri_encode()
+	var id := str(fs_queue[0].get("board_id",""))
+	if fs_queue[0].has("stall_ms"):
+		id = "stall_%s_%d" % [fs_queue[0].uid, int(fs_queue[0].stall_ms)]
+	if id != "":
+		url += ("&" if url.contains("?") else "?") + "documentId=" + id.uri_encode()
 	var body := JSON.stringify({fields = firestore_fields(fs_queue[0])})
 	busy_fs = true
 	if http_fs.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, body) != OK:
@@ -168,14 +173,18 @@ func send_fs() -> void:
 
 func _fs_done(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 	busy_fs = false
-	if result == HTTPRequest.RESULT_SUCCESS and ((code >= 200 and code < 300) or (code == 409 and fs_queue[0].has("board_id"))):
+	var item: Dictionary = fs_queue[0]
+	var duplicate := code == 409 and (item.has("board_id") or item.has("stall_ms"))
+	if result == HTTPRequest.RESULT_SUCCESS and ((code >= 200 and code < 300) or duplicate):
 		fs_queue.pop_front()
 		save_queue()
+		if item.has("stall_ms"): stall_finished.emit(item.stall_ms)
 	elif result == HTTPRequest.RESULT_SUCCESS and code >= 400 and code < 500 and code != 429:
 		# 규칙에 막힌 기록(형식 문제)은 계속 다시 보내 봐야 안 되니 버림
 		push_warning("telemetry: Firestore가 기록을 거절함 (%d)" % code)
 		fs_queue.pop_front()
 		save_queue()
+		if item.has("stall_ms"): stall_finished.emit(item.stall_ms)
 	else:
 		fail()
 
