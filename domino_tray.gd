@@ -130,7 +130,7 @@ func refresh(groups: Array, key: String, is_stage: bool, target: int, used := 0,
 	goal.visible = stage
 	if not stage: details.hide()
 	if stage:
-		goal.tooltip_text = "%d. %s · 배치 %d개 / 목표 %d개 이하" % [stage_index+1, Rules.LEVELS[stage_index].n, placed, goal_count]
+		goal.tooltip_text = tr("%d. %s · 배치 %d개 / 목표 %d개 이하") % [stage_index+1, tr(Rules.LEVELS[stage_index].n), placed, goal_count]
 	chips.visible = not stage
 	layout(changed)
 
@@ -321,10 +321,10 @@ func draw_details() -> void:
 	details.draw_rect(Rect2(1,1,177,98),Color("ab6942"))
 	details.draw_rect(Rect2(2,2,175,96),Color("2c1c27"))
 	details.draw_rect(Rect2(4,4,171,21),Color("58302e"))
-	details.draw_string(font,Vector2(14,19),"별 획득 조건",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color(G))
+	details.draw_string(font,Vector2(14,19),tr("별 획득 조건"),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color(G))
 	details.draw_string(font,Vector2(156,19),"×",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0d4"))
-	var texts := ["적 모두 쓰러뜨리기","실패 없이 첫 클리어","도미노 %d개 이하로 클리어"%goal_count]
-	if failed and not (earned & 2): texts[1] = "첫 도전 실패 · 획득 불가"
+	var texts := [tr("적 모두 쓰러뜨리기"),tr("실패 없이 첫 클리어"),tr("도미노 %d개 이하로 클리어") %goal_count]
+	if failed and not (earned & 2): texts[1] = tr("첫 도전 실패 · 획득 불가")
 	for i in 3:
 		var y := 33+i*22
 		var done := (earned & (1<<i)) != 0

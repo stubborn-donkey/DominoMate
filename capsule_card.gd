@@ -92,8 +92,8 @@ func _draw():
 	box(9,119,w-18,3,"502f30")
 	if t<OPEN+.25: draw_capsule(m)
 	if t<OPEN: return
-	var title:String=Rules.RELICS[offer.relic].n if relic else offer.rar
-	txt(m,19,title,"95ffda" if relic else "ffe4ad",12 if title.length()<=6 or w>100 else 10)
+	var title:String=tr(Rules.RELICS[offer.relic].n if relic else offer.rar)
+	txt(m,19,title,"95ffda" if relic else "ffe4ad",12 if font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=w-24 else 10)
 	var age:=t-OPEN
 	if age<.4:
 		draw_texture_rect(g.rays_tex(offer.cc),Rect2(m-42,28,84,84),false,Color(1,1,1,1-age/.4))
@@ -120,7 +120,7 @@ func draw_bonus(m,relic,age):
 	var tex:Texture2D=g.charm(offer.relic,3) if relic else g.icon_x("heart",4)
 	var y:=roundf(54-11*sin(PI*minf(1,age/.35)))
 	draw_texture(tex,(Vector2(m,y)-tex.get_size()*.5).round())
-	var lines:String=g.RELIC_EFFECT[offer.relic] if relic else "체력 +%d"%offer.heal
+	var lines:String=tr(g.RELIC_EFFECT[offer.relic]) if relic else tr("체력 +%d") %offer.heal
 	var i:=0
 	for line in lines.split("\n"):
 		var px:=12

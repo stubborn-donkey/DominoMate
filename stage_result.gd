@@ -40,15 +40,15 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	record = game.stars.get(game.level, 0)
 	failed = not alive.is_empty()
 	var level: Dictionary = Rules.LEVELS[game.level]
-	caption = "%d   %s" % [game.level + 1, level.n]
+	caption = "%d   %s" % [game.level + 1, tr(level.n)]
 	var kind: String = level.get("kind", "")
 	boss = not failed and kind in ["mid", "boss"]
 	start_camera = {focus = board.center_now, pitch = board.pitch, yaw = board.yaw, size = board.size}
-	detail = "배치 %d개  /  목표 %d개" % [used, game.par()]
+	detail = tr("배치 %d개  /  목표 %d개") % [used, game.par()]
 	if failed:
 		heading = ""
 		survivors = alive
-		detail = "처치 %d / %d" % [game.map.enemies.size() - alive.size(), game.map.enemies.size()]
+		detail = tr("처치 %d / %d") % [game.map.enemies.size() - alive.size(), game.map.enemies.size()]
 		choose_striker()
 		game.sfx.play("fail", -4.0)
 	else:

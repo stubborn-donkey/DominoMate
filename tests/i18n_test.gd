@@ -1,0 +1,123 @@
+# 번역 검사: godot --headless --script tests/i18n_test.gd
+#  1) 코드에 있는 한글이 번역표(i18n/en.po)에 다 있는지  2) %d %s 자리가 한글과 같은지
+#  3) 자리가 정해진 글이 영어로도 칸을 넘지 않는지
+extends SceneTree
+
+const SKIP_FILES := ["telemetry.gd"]
+# 화면에 안 나오거나 개발자만 보는 글
+const SKIP := ["개발자", "정답", "꾸밈 ", "유물 고르기", "유물은 ", "지금 판에도", "가방에 %d", "도전, ", "스테이지 모두",
+	"스테이지 기록", "스테이지 전부", "스테이지 초기화", "이동", "새 도전 시작 시", "모두 빼기", "돌아가기", "적 그림 확인",
+	"도미노 +10", "숨기기", "경로 미리보기", "연쇄 따라가기", "도트 느낌"]
+var table := {}
+var bad := 0
+var font: FontFile
+
+func fail(why: String) -> void:
+	bad += 1
+	printerr("  X ", why)
+
+func fits(where: String, text: String, room: float, px := 12) -> void:
+	var en := tr(text)
+	var w := font.get_string_size(en, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if w > room:
+		fail("%s: '%s' 폭 %d > 칸 %d" % [where, en, w, room])
+
+func _init() -> void:
+	font = load("res://fonts/Galmuri11-Bold.ttf")
+	var po: Translation = load("res://i18n/en.po")
+	for k in po.get_message_list():
+		table[String(k)] = String(po.get_message(k))
+	TranslationServer.set_locale("ko")
+	if tr("설정") != "설정":
+		fail("한국어인데 글이 바뀜")
+	TranslationServer.set_locale("en")
+	if tr("설정") != "Settings":
+		fail("영어 번역표가 안 읽힘 (project.godot 의 locale/translations)")
+	check_sources()
+	check_slots()
+	check_widths()
+	print("번역 검사: 글 %d개, 문제 %d개" % [table.size(), bad])
+	quit(1 if bad else 0)
+
+func check_sources() -> void:
+	var literal := RegEx.create_from_string('"((?:[^"\\\\]|\\\\.)*)"')
+	var tip := RegEx.create_from_string('tip = "[^"]*"')
+	var hangul := RegEx.create_from_string("[가-힣]")
+	var missing := {}
+	for f in DirAccess.get_files_at("res://"):
+		if not f.ends_with(".gd") or f in SKIP_FILES:
+			continue
+		var n := 0
+		var in_themes := false
+		for line in FileAccess.get_file_as_string("res://" + f).split("\n"):
+			n += 1
+			if line.strip_edges().begins_with("#"):
+				continue
+			if f == "rules.gd":
+				# 안내 글(tip)은 튜토리얼 판에서만 보임, THEMES 설명은 안 씀
+				if line.contains("tip = ") and not line.contains('tm = "tutorial"'):
+					line = tip.sub(line, "")
+				if line.contains("normal = \"기본 블럭"): in_themes = true
+				if in_themes:
+					if line.begins_with("}"): in_themes = false
+					continue
+			line = without_note(line)
+			for m in literal.search_all(line):
+				var s := m.get_string(1).c_unescape()
+				if hangul.search(s) == null or table.has(s) or SKIP.any(func(k): return s.contains(k)):
+					continue
+				missing[s] = "%s:%d" % [f, n]
+	for s in missing:
+		fail("번역 없음 %s  \"%s\"" % [missing[s], s.c_escape()])
+
+# 따옴표 밖의 # 부터는 주석이라 뺌
+func without_note(line: String) -> String:
+	var quoted := false
+	for i in line.length():
+		if line[i] == '"' and (i == 0 or line[i - 1] != "\\"):
+			quoted = not quoted
+		elif line[i] == "#" and not quoted:
+			return line.left(i)
+	return line
+
+func check_slots() -> void:
+	var slot := RegEx.create_from_string("%[+]?[ds%]")
+	for k in table:
+		var a := slot.search_all(k).map(func(m): return m.get_string())
+		var b := slot.search_all(table[k]).map(func(m): return m.get_string())
+		if a != b:
+			fail("%%d·%%s 자리가 다름: '%s' → '%s'" % [k, table[k]])
+
+func check_widths() -> void:
+	var Guide = load("res://guide_book.gd")
+	for t in Guide.TABS: fits("가이드 탭", t, 60)
+	for i in Guide.GROUPS.size():
+		for j in Guide.GROUPS[i].size():
+			fits("가이드 항목", Guide.GROUPS[i][j], 57 if i == 2 and j < 4 else 116)
+	for row in Guide.NOTES + Guide.PIECE_NOTES:
+		for t in row: fits("가이드 설명", t, 290)
+	var src := FileAccess.get_file_as_string("res://guide_book.gd")
+	for m in RegEx.create_from_string('"([^"\\n]*[가-힣][^"\\n]*)"').search_all(src):
+		fits("가이드 글", m.get_string(1), 290)
+	for m in RegEx.create_from_string('row\\(\\d+,"[^"]*","([^"]*)"').search_all(src):
+		fits("가이드 조작 글", m.get_string(1), 194)
+	for L in Rules.LEVELS:
+		fits("판 이름(명패)", L.n, 90, 11)
+		if L.get("kind", "") != "": fits("보스 이름", L.n, 226, 20)
+	for t in ["모두 처치", "첫 도전", "%d개 이하", "획득 불가"]: fits("별 메달", t, 64, 11)
+	for t in ["적 모두 쓰러뜨리기", "실패 없이 첫 클리어", "도미노 %d개 이하로 클리어", "첫 도전 실패 · 획득 불가"]:
+		fits("별 조건", t, 143, 11)
+	for t in ["무료 힌트", "무료 재시도", "대각선 감전", "불 피해 +1", "코인 +%d", "체력 +1", "피해 -1", "부활", "특수 회수"]:
+		fits("유물 알림", t, 80, 11)
+	for k in Rules.RELICS: fits("유물 이름", Rules.RELICS[k].n, 112)
+	for t in ["통과한 판", "전멸 보너스", "적 처치", "보스 격파", "최고 연쇄", "남은 도미노", "힌트 사용", "다시 하기"]: fits("배점 줄", t, 80)
+	for t in ["스테이지 통과", "적 처치", "보너스", "힌트·재시도"]: fits("점수 줄", t, 96, 14)
+	for t in ["도달 단계", "최고 연쇄", "처치한 적", "모은 코인", "보스 격파", "다시 하기", "힌트 사용"]: fits("기록 줄", t, 78)
+	for k in Rules.TNAME: fits("테마 이름", Rules.TNAME[k], 60)
+	for t in ["판 보기", "다시보기", "결과 보기", "리플레이", "목록", "재도전", "다시 도전", "처음 화면", "무료 재도전"]: fits("결과 버튼", t, 76)
+	for t in ["남은 도미노는 최대 10개까지 반영", "감점 후 최저 점수는 0점", "최저 점수는 0점"]: fits("점수 설명", t, 201)
+	for L in Rules.LEVELS:
+		if L.get("tm", "") == "tutorial": fits("튜토리얼 안내(한 줄)", L.tip, 368)
+	var effects: Dictionary = load("res://main.gd").get_script_constant_map().RELIC_EFFECT
+	for k in effects:
+		for t in tr(effects[k]).split("\n"): fits("유물 효과(카드)", t, 116)

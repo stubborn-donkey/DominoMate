@@ -198,8 +198,13 @@ static func R(n: int) -> int:
 static func pick(a: Array):
 	return a[R(a.size())]
 
+# 번역: 한글 글자를 지금 고른 언어로 바꿔 줌 (표는 i18n/en.po, 없는 글은 한글 그대로)
+#  노드 안에서는 tr("글")을 쓰고, static 함수처럼 tr()을 못 쓰는 곳에서는 이것을 씀
+static func tl(s: String) -> String:
+	return String(TranslationServer.translate(s))
+
 static func pname(p: Dictionary) -> String:
-	return (EL[p.el].n + " " if p.el != "" else "") + KIND[p.k].n + " 도미노"
+	return tl("%s 도미노") % ((tl(EL[p.el].n) + " " if p.el != "" else "") + tl(KIND[p.k].n))
 
 # 피해 계산: 약점이면 2, 면역이면 0, 아니면 1. 구멍·물·용암에 빠지면(fall) 무조건 쓰러짐
 static func dmg_of(e: Dictionary, el: String, relics: Dictionary) -> int:

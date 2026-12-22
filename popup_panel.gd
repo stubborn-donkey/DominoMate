@@ -10,7 +10,7 @@ var buttons: Array[Button] = []
 func setup(game, caption: String, body: String, actions: Array, symbols: Array):
 	font = game.font_bold
 	heading = caption
-	lines = body.split("\n",false)
+	lines = tr(body).split("\n",false)
 	for key in symbols:
 		if key in ["reset","king"]: light_icons.append(icons.size())
 		icons.append(game.icon_big(key))
@@ -38,6 +38,6 @@ func _draw():
 			var icon := icons[i]
 			if i in light_icons: bevel(25,y-11,22,22,"c7aa87",3)
 			draw_texture(icon,Vector2(36-floori(icon.get_width()*.5),y-floori(icon.get_height()*.5)))
-			draw_string(font,Vector2(56,y+5),lines[i],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0cd"))
+			draw_string(font,Vector2(56,y+5),tr(lines[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0cd"))
 		else:
 			txt(mid,y+5,lines[i],"fff0cd",12)

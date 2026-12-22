@@ -40,7 +40,7 @@ func _draw():
 		for x in glyph[y].length():
 			if glyph[y][x]=="#":
 				box(12+x*2,mid-9+y*2,2,2,"ffd267" if enabled else "99899b")
-	draw_string(font,Vector2(40,mid+5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d5"))
+	draw_string(font,Vector2(40,mid+5),tr(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d5"))
 	if caption=="음량":
 		txt(w-27,mid+4,str(level*10)+"%","ffda78",11)
 		return

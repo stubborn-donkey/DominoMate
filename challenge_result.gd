@@ -55,6 +55,7 @@ func _process(dt):
 	if t > FINISH+1.2: set_process(false)
 
 func line(s,x,y,w,c="ffedc9",align=HORIZONTAL_ALIGNMENT_LEFT,px=12):
+	s=tr(s)
 	draw_string(g.font,Vector2(x,y),s,align,w,px,Color(c))
 
 func _draw():
@@ -88,9 +89,9 @@ func _draw():
 	if g.run.practice or g.run.get("legacy",false):
 		label("최고 점수 집계 제외",158,12,"ffb2a3")
 	elif record and t>=FINISH and previous.score>0:
-		label("이전 최고 %d  (+%d)"%[previous.score,total-previous.score],158,12,"ffe8ae")
+		label(tr("이전 최고 %d  (+%d)") %[previous.score,total-previous.score],158,12,"ffe8ae")
 	else:
-		label("최고 점수  %d"%(g.best.score if t>=FINISH else previous.score),158,14,"ffe8ae")
+		label(tr("최고 점수  %d") %(g.best.score if t>=FINISH else previous.score),158,14,"ffe8ae")
 	var keys = g.relics.keys()
 	if keys.is_empty(): label("보유 유물 없음",194,12,"baa3a0")
 	for i in keys.size():

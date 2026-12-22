@@ -37,6 +37,7 @@ func box(x,y,w,h,col):
 	draw_rect(Rect2(x,y,w,h),Color(col))
 
 func label(s,y,px,col):
+	s=tr(s)
 	draw_string(result.game.font,Vector2(1,y+2),s,HORIZONTAL_ALIGNMENT_CENTER,W,px,Color("1d101d"))
 	draw_string(result.game.font,Vector2(0,y),s,HORIZONTAL_ALIGNMENT_CENTER,W,px,Color(col))
 

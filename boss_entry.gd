@@ -39,9 +39,15 @@ func begin(owner_game, i: int, icon: Control) -> void:
 			obj.get_child(j).material_override = model.block_mat(Color("#ffcb52"))
 	var point := icon.get_global_rect().get_center() if icon else scene.size * .5
 	if icon: icon.hide()
-	data = {king=king,point=point,tex=viewport_3d.get_texture(),font=game.font_bold,name=level.n,d=1.50 if king else 1.23}
+	data = {king=king,point=point,tex=viewport_3d.get_texture(),font=game.font_bold,px=name_size(tr(level.n)),name=tr(level.n),d=1.50 if king else 1.23}
 	scene.draw.connect(draw_scene.bind(scene,data))
 	_process(0)
+
+# 보스 이름 글자 크기: 칸(230) 안에 들어가는 가장 큰 크기
+func name_size(caption: String) -> int:
+	for px in [32,26,20]:
+		if game.font_bold.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x <= 226: return px
+	return 16
 
 func load_board() -> void:
 	if switched: return
@@ -134,7 +140,7 @@ func draw_scene(c,v):
 		for y in [104,164]:
 			c.draw_rect(Rect2(center-94,y,188,1),Color(accent,reveal*.65))
 			c.draw_rect(Rect2(center-2,y-1,4,3),Color(accent,reveal))
-		c.draw_string(v.font,Vector2(center-110,93+shake),"최종보스" if k else "중간보스",HORIZONTAL_ALIGNMENT_CENTER,220,14,Color(accent,reveal))
-		c.draw_string(v.font,Vector2(center-115,145+shake),v.name,HORIZONTAL_ALIGNMENT_CENTER,230,26 if v.name.length()>7 else 32,Color("#fff1d4",reveal))
-		c.draw_string(v.font,Vector2(center-110,189),"킹" if k else "퀸",HORIZONTAL_ALIGNMENT_CENTER,220,16,Color(accent,reveal))
+		c.draw_string(v.font,Vector2(center-110,93+shake),tr("최종보스" if k else "중간보스"),HORIZONTAL_ALIGNMENT_CENTER,220,14,Color(accent,reveal))
+		c.draw_string(v.font,Vector2(center-115,145+shake),v.name,HORIZONTAL_ALIGNMENT_CENTER,230,v.px,Color("#fff1d4",reveal))
+		c.draw_string(v.font,Vector2(center-110,189),tr("킹" if k else "퀸"),HORIZONTAL_ALIGNMENT_CENTER,220,16,Color(accent,reveal))
 	c.draw_texture_rect(v.tex,Rect2((pos-Vector2.ONE*size*.5).round(),Vector2.ONE*size),false,Color(1,1,1,1-smoothstep(.76,1,b)))

@@ -28,6 +28,11 @@ window/handheld/orientation=0
 
 pointing/emulate_mouse_from_touch=true
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://i18n/en.po")
+locale/fallback="ko"
+
 [rendering]
 
 textures/vram_compression/import_etc2_astc=true

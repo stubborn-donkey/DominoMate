@@ -10,6 +10,7 @@ func bevel(x,y,w,h,c,b=2):
 	box(x+b,y,w-2*b,h,c)
 	box(x,y+b,w,h-2*b,c)
 func txt(x,y,s,c,sz=11):
+	s=tr(s)
 	var w=font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
 	draw_string(font,Vector2(round(x-w/2),y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,Color(c))
 func draw_piece(p,x,y):

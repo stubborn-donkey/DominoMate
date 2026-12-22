@@ -166,7 +166,7 @@ func lines(title:String,rows:Array):
 
 func row(y:int,label:String,body:String):
 	txt(200,y,label,"ffcf6b",12)
-	draw_string(font,Vector2(248,y),body,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
+	draw_string(font,Vector2(248,y),tr(body),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
 
 func controls():
 	if page==0:
@@ -213,10 +213,10 @@ func modes():
 			for i in 3:
 				var y:=80+i*49
 				icon("star",180,y-4)
-				draw_string(font,Vector2(207,y),["모든 말 처치","첫 시도에 클리어","목표 개수 이내로 클리어"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0ce"))
+				draw_string(font,Vector2(207,y),tr(["모든 말 처치","첫 시도에 클리어","목표 개수 이내로 클리어"][i]),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0ce"))
 			txt(295,222,"다시 도전해도 획득한 별은 유지","ffda87",12)
 		2: lines("도전 모드",["무작위 8판 뒤 보스 등장","남은 말마다 체력 1 감소 · 보스는 3","보스가 살아남으면 같은 판에 재도전","체력이 남으면 다음 도전 계속"])
-		3: lines("코인 사용",["처치당 1코인 · 전멸 시 추가 2코인","캡슐 %d코인  ·  다시 하기 %d코인"%[game.COST,game.RETRY_COST],"힌트 %d코인  ·  청록색 칸과 보관함 확인"%game.HINT_COST,"판을 넘기면 무료 보상 한 장 선택"])
+		3: lines("코인 사용",["처치당 1코인 · 전멸 시 추가 2코인",tr("캡슐 %d코인  ·  다시 하기 %d코인") %[game.COST,game.RETRY_COST],tr("힌트 %d코인  ·  청록색 칸과 보관함 확인") %game.HINT_COST,"판을 넘기면 무료 보상 한 장 선택"])
 		4: lines("도전 점수",["통과 200점 · 전멸 추가 80점","처치 10점 · 보스 격파 추가 150점","최고 연쇄 ×15 · 남은 패 ×5 (최대 10개)","힌트 -40점 · 다시 하기 -20점"])
 
 func royalty():
@@ -239,14 +239,14 @@ func terrain():
 
 func relics():
 	if not page:
-		lines("도전 모드 유물",["캡슐에서 %d%% 확률로 한 장 등장"%game.RELIC_PERCENT,"미보유 유물만 등장 · 최대 %d개"%game.RelicRules.LIMIT,"획득한 도전이 끝날 때까지 유지","메뉴에서 보유 유물을 눌러 효과 확인"])
+		lines("도전 모드 유물",[tr("캡슐에서 %d%% 확률로 한 장 등장") %game.RELIC_PERCENT,tr("미보유 유물만 등장 · 최대 %d개") %game.RelicRules.LIMIT,"획득한 도전이 끝날 때까지 유지","메뉴에서 보유 유물을 눌러 효과 확인"])
 		return
 	for i in 3:
 		var key:String=SETS[page-1][i]
 		var y:=53+i*61
 		if i: box(158,y-5,275,1,"60393a")
 		draw_texture_rect(game.charm(key),Rect2(162,y+8,36,36),false)
-		draw_string(font,Vector2(211,y+14),Rules.RELICS[key].n,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffda87"))
-		var parts:PackedStringArray=game.RELIC_EFFECT[key].split("\n")
+		draw_string(font,Vector2(211,y+14),tr(Rules.RELICS[key].n),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffda87"))
+		var parts:PackedStringArray=tr(game.RELIC_EFFECT[key]).split("\n")
 		for j in parts.size():
 			draw_string(font,Vector2(211,y+31+15*j),parts[j],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))

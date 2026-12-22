@@ -32,16 +32,33 @@ func begin(game, e: Dictionary) -> void:
 	grid = game.GLYPH.get(pc,[])
 	if boss:
 		caption = "퀸" if e.get("kind","") == "mid" else "킹"
-		detail = "체력 %d  ·  추가타 없음" % e.hp
+		detail = tr("체력 %d  ·  추가타 없음") % e.hp
 	else:
-		caption = (Rules.EL[immune].n+" " if immune else "") + NAMES[pc]
+		caption = (tr(Rules.EL[immune].n)+" " if immune else "") + tr(NAMES[pc])
 		detail = FALL.get(pc,"")
-	size = Vector2(174,48 + (26 if weak or immune else 0))
+	size = Vector2(card_width(174,44),48 + (26 if weak or immune else 0))
 	paths.clear()
 	if pc == "knight" and not boss:
-		size = Vector2(186,76 if weak or immune else 58)
+		size = Vector2(card_width(186,54),76 if weak or immune else 58)
 		set_source(game,game.screen_dir(cell,Vector2.DOWN),false)
 	queue_redraw()
+
+func text_w(s: String, px := 11) -> float:
+	return font.get_string_size(tr(s),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+
+# 맨 아래 줄 폭: 약점 그림 (순환) 면역 그림
+func traits_width() -> float:
+	var w := 0.0
+	if weak: w += text_w("약점")+26 + (text_w("순환")+4 if cycling else 0.0)
+	if immune: w += text_w("면역")+26 + (10 if weak else 0)
+	return w
+
+# 글이 길면(영어) 정보판을 글에 맞춰 넓힘
+func card_width(base: int, cut: int) -> int:
+	var texts := [text_w(caption,13),text_w(detail),traits_width()]
+	if pc == "knight" and not boss:
+		texts.append_array([text_w("공격이 오는 쪽으로 끌기"),text_w("타격할 칸 없음"),text_w(tr("쓰러질 때 타격 %d칸") % 8)])
+	return maxi(base,cut+16+ceili(texts.max()))
 
 func set_source(game, dir: int, dragged := true) -> void:
 	if boss or pc != "knight": return
@@ -58,7 +75,7 @@ func set_source(game, dir: int, dragged := true) -> void:
 		var count := 0
 		for path in paths:
 			if path.inside and path.stop == Vector2i.ZERO: count += 1
-		detail = "쓰러질 때 타격 %d칸" % count if count else "타격할 칸 없음"
+		detail = tr("쓰러질 때 타격 %d칸") % count if count else "타격할 칸 없음"
 	queue_redraw()
 
 func at(game, offset: Vector2i) -> Vector2:
@@ -188,12 +205,18 @@ func _draw():
 	if weak or immune:
 		var y := h-19
 		box(cut+6,y-13,w-cut-12,1,"704137")
-		var x := mid-30 if weak and immune else mid
+		var x := roundi(mid-traits_width()/2)
 		if weak:
-			if cycling: x-=16
-			txt(x-12,y+5,"약점","ffdd98")
-			element(x+3,y-10,weak)
-			if cycling: txt(x+43,y+5,"순환","fff0d3")
+			x = tag(x,y,"약점","ffdd98")
+			element(x,y-10,weak)
+			x += 22
+			if cycling: x = tag(x+4,y,"순환","fff0d3")
+			x += 10
 		if immune:
-			txt(mid+16,y+5,"면역","fff0d3")
-			element(mid+31,y-10,immune)
+			x = tag(x,y,"면역","fff0d3")
+			element(x,y-10,immune)
+
+# 글을 왼쪽부터 쓰고 다음 그림이 놓일 자리를 돌려줌
+func tag(x:int,y:int,s:String,c:String) -> int:
+	draw_string(font,Vector2(x,y+5),tr(s),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color(c))
+	return x+ceili(text_w(s))+4

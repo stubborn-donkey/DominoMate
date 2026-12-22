@@ -58,7 +58,7 @@ func show_result(result):
 	notices.clear()
 	age = -1
 	for k in result.bonus:
-		notices.append([k,"코인 +%d" % result.bonus[k]])
+		notices.append([k,tr("코인 +%d") % result.bonus[k]])
 	if result.pearl: notices.append(["pearl","체력 +1"])
 	if result.shield: notices.append(["shield","피해 -1"])
 	if result.revive: notices.append(["feather","부활"])
@@ -108,7 +108,7 @@ func _process(delta):
 			b.accessibility_name = Passive.info(keys[i]).n
 	close.visible = picked >= 0
 	close.position = Vector2(0,bottom)
-	close.size = Vector2(minf(219,vp.x-100),game.DOCK_H)
+	close.size = Vector2(minf(bar_width(),vp.x-100),game.DOCK_H)
 	queue_redraw()
 
 func box(x,y,w,h,c):
@@ -119,7 +119,14 @@ func shine(p,c):
 	box(p.x,p.y-2,1,5,c)
 
 func label(x,y,s,c):
+	s=tr(s)
 	draw_string(game.font_bold,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color(c))
+
+# 설명 줄 폭: 기본 219, 글이 길면(영어) 글에 맞춰 넓힘
+func bar_width() -> float:
+	if picked < 0 or picked >= keys.size(): return 219.0
+	var effect: String = tr(game.RELIC_EFFECT[keys[picked]]).replace("\n"," ")
+	return maxf(219,39+game.font_bold.get_string_size(effect,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x+26)
 
 func plate(x,y,w,h,c):
 	box(x,y,w,h,"180f1c")
@@ -168,13 +175,13 @@ func _draw():
 		var status=""
 		if key in ["book","hourglass"]:
 			var n := Passive.turns_left(game.run,key)
-			status = " · %d판 후" % n if n else (" · 무료" if Passive.ready(game.run,key) else " · 사용함")
+			status = tr(" · %d판 후") % n if n else tr(" · 무료" if Passive.ready(game.run,key) else " · 사용함")
 		elif Passive.spent(game.run,key,game.lap()):
-			status = " · 사용함"
+			status = tr(" · 사용함")
 		plate(0,bottom,close.size.x,38,"f6b962")
 		icon(key,Vector2(19,bottom+18),23)
-		label(39,bottom+15,Passive.info(key).n+status,"ffb164")
-		label(39,bottom+30,game.RELIC_EFFECT[key].replace("\n"," "),"fff3da")
+		label(39,bottom+15,tr(Passive.info(key).n)+status,"ffb164")
+		label(39,bottom+30,tr(game.RELIC_EFFECT[key]).replace("\n"," "),"fff3da")
 		label(close.size.x-19,bottom+23,"×","e0aa7f")
 	if flight<0 or landing<0 or landing>=keys.size() or game.cam_man!=null: return
 	if flight<24:

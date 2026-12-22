@@ -20,7 +20,7 @@ func setup(game, data: Dictionary, cost: Dictionary):
 	font = game.font_bold
 	heart = game.icon_big("heart")
 	coin = game.icon_big("coin2")
-	stage_label = "%d단계" % data.stage
+	stage_label = tr("%d단계") % data.stage
 	life = "%d / %d" % [data.hp,data.max_hp]
 	wallet = str(data.coins)
 	for key in data.relics:
@@ -35,7 +35,7 @@ func setup(game, data: Dictionary, cost: Dictionary):
 			if cost.free:
 				notice = "재도전  ·  모래시계 사용으로 무료"
 			elif cost.coins > 0:
-				notice = "재도전  ·  %d코인 차감 후 %d코인" % [cost.coins,data.coins-cost.coins]
+				notice = tr("재도전  ·  %d코인 차감 후 %d코인") % [cost.coins,data.coins-cost.coins]
 			else:
 				notice = "재도전  ·  코인 차감 없음"
 		_:
@@ -71,7 +71,7 @@ func _draw():
 	MenuArt.frame(self)
 	txt(160,26,"새 도전 시작" if confirm else "진행 중인 도전","ffe6ae",14)
 	if confirm:
-		txt(160,74,stage_label+" 기록을 삭제할까요?","ffce63",16)
+		txt(160,74,tr("%s 기록을 삭제할까요?") % stage_label,"ffce63",16)
 		txt(160,104,"새로 시작하면 지금까지 모은 코인과","fff3da",12)
 		txt(160,123,"유물을 되돌릴 수 없어요.","fff3da",12)
 		return

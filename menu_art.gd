@@ -47,11 +47,11 @@ static func heading(c, font, title):
 		rect(c,x+1,1,8,19,"b36935")
 		rect(c,x+2,1,2,19,"ffcf67")
 		rivet(c,x+5,10)
-	c.draw_string(font,Vector2(0,15),title,HORIZONTAL_ALIGNMENT_CENTER,w,11,Color("ffe5a2"))
+	c.draw_string(font,Vector2(0,15),Rules.tl(title),HORIZONTAL_ALIGNMENT_CENTER,w,11,Color("ffe5a2"))
 
 static func medals(c, font, tray):
 	var w = int(c.size.x)
-	var labels = ["모두 처치", "첫 도전", "%d개 이하" % tray.goal_count]
+	var labels = [Rules.tl("모두 처치"), Rules.tl("첫 도전"), Rules.tl("%d개 이하") % tray.goal_count]
 	rect(c,0,0,w,78,"170f1a")
 	rect(c,1,1,w-2,75,"311d28")
 	for i in 3:
@@ -67,9 +67,9 @@ static func medals(c, font, tray):
 		tray.star(0,1,"a85724" if done else "241522","a85724" if done else "241522",c)
 		tray.star(0,0,"ffbf36" if done else "3f2934","fff09a" if done else "a78068",c)
 		c.draw_set_transform(Vector2.ZERO)
-		c.draw_string(font,Vector2(x-32,49),"획득 불가" if missed else labels[i],HORIZONTAL_ALIGNMENT_CENTER,64,11,Color("ff9880" if missed else "fff0d3"))
+		c.draw_string(font,Vector2(x-32,49),Rules.tl("획득 불가") if missed else labels[i],HORIZONTAL_ALIGNMENT_CENTER,64,11,Color("ff9880" if missed else "fff0d3"))
 	rect(c,6,55,w-12,1,"784134")
-	c.draw_string(font,Vector2(0,70),"현재 배치  %d / %d개" % [tray.placed,tray.goal_count],HORIZONTAL_ALIGNMENT_CENTER,w,11,Color("ff9780" if tray.placed>tray.goal_count else "ffcf79"))
+	c.draw_string(font,Vector2(0,70),Rules.tl("현재 배치  %d / %d개") % [tray.placed,tray.goal_count],HORIZONTAL_ALIGNMENT_CENTER,w,11,Color("ff9780" if tray.placed>tray.goal_count else "ffcf79"))
 
 static func notice(c: Control):
 	var w := int(c.size.x)

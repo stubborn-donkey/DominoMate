@@ -35,9 +35,9 @@ func setup_round(game, settlement: Dictionary) -> void:
 		load_portraits()
 	if clear:
 		var effects := PackedStringArray()
-		if outcome.pearl: effects.append("진주")
-		if heal: effects.append("회복 +%d"%heal)
-		if not outcome.special.is_empty(): effects.append("특수 회수")
+		if outcome.pearl: effects.append(tr("진주"))
+		if heal: effects.append(tr("회복 +%d") %heal)
+		if not outcome.special.is_empty(): effects.append(tr("특수 회수"))
 		note = " · ".join(effects) if not effects.is_empty() else "전멸 보너스 2코인"
 	var retryable: bool = not clear and g.can_retry()
 	add_action(action,17,175,89 if retryable else 178,false,accept_round)
@@ -45,7 +45,7 @@ func setup_round(game, settlement: Dictionary) -> void:
 		var cost: int = g.retry_price()
 		var retry = add_action("무료 재도전" if cost==0 else "재도전       ",107,175,88,true,retry_round)
 		if cost:
-			retry.accessibility_name = "재도전 코인 %d"%cost
+			retry.accessibility_name = tr("재도전 코인 %d") %cost
 			retry.draw.connect(func():
 				retry.draw_texture(g.icon_tex("coin2"),Vector2(52,11))
 				retry.draw_string(g.font,Vector2(68,22),str(cost),HORIZONTAL_ALIGNMENT_LEFT,16,12,Color("ffe69c")))
@@ -86,14 +86,14 @@ func _draw():
 	frame(t+LAND-.5 if clear else t,clear)
 	if clear:
 		box(24,76,164,60,"1b1323da")
-		label("처치  %d / %d"%[g.kills,g.map.enemies.size()],90,12,"ffedcb")
+		label(tr("처치  %d / %d") %[g.kills,g.map.enemies.size()],90,12,"ffedcb")
 		draw_health(96)
 		label(note,129,12,"ffdb84")
 	else:
 		box(24,49,164,41,"1b132359")
 		box(24,90,164,46,"1b1323ed")
 		remaining(t,88,48,1.45)
-		label("남은 기물 %d개"%standing.size(),106,14,"ffedcb")
+		label(tr("남은 기물 %d개") %standing.size(),106,14,"ffedcb")
 		draw_health(114)
 	box(106,144,1,20,"694e53")
 	var coin = g.icon_tex("coin2")
@@ -103,7 +103,7 @@ func _draw():
 	if outcome.gain:
 		var offset: int = g.font.get_string_size(wallet,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 		draw_string(g.font,Vector2(45+offset,159),"(+%d)"%outcome.gain,HORIZONTAL_ALIGNMENT_LEFT,40,12,Color("e0bd91"))
-	draw_string(g.font,Vector2(109,159),"+%d점"%points,HORIZONTAL_ALIGNMENT_CENTER,77,14,Color("86eed6"))
+	draw_string(g.font,Vector2(109,159),tr("+%d점") %points,HORIZONTAL_ALIGNMENT_CENTER,77,14,Color("86eed6"))
 	for i in mini(4,outcome.gain):
 		var u := (t-.18-i*.075)/.39
 		if u>0 and u<1:

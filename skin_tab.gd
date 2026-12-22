@@ -55,7 +55,8 @@ func _draw():
 					var ink := color if mark == "o" else Color("fffbd6")
 					if mark == "#": ink = Color("160f21")
 					box(x-5+j,9+i,1,1,ink if selected else ink.lerp(Color("635863"),.2))
-	txt(m+12,19,caption,"fff9dc" if selected else "dacec5",12)
+	var spill := maxf(0,font.get_string_size(tr(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x-36)/2
+	txt(m+12+spill,19,caption,"fff9dc" if selected else "dacec5",12)
 	if unread:
 		bevel(w-16,4,11,13,"ad3727",2)
 		box(w-12,6,2,5,"fff7be")
