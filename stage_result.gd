@@ -23,6 +23,8 @@ var boss: bool
 var heading: String
 var caption: String
 var detail: String
+var placed_count: int
+var goal_count: int
 var inspecting := false
 const PanelArt = preload("res://result_art.gd")
 var panel := PanelArt.new()
@@ -70,7 +72,9 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	var kind: String = level.get("kind", "")
 	boss = not failed and kind in ["mid", "boss"]
 	start_camera = {focus = board.center_now, pitch = board.pitch, yaw = board.yaw, size = board.size}
-	detail = tr("배치 %d개  /  목표 %d개") % [used, game.par()]
+	placed_count = used
+	goal_count = game.par()
+	detail = tr("배치 %d개  /  목표 %d개") % [used, goal_count]
 	if failed:
 		heading = ""
 		survivors = alive

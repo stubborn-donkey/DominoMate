@@ -300,4 +300,37 @@ func _draw():
 			perfect_stamp(t)
 		else:
 			trophies(t)
-	label(result.detail,159,12,"ffdfa7")
+	if result.failed or result.earned == 7:
+		label(result.detail,159,12,"ffdfa7")
+	else:
+		stage_summary()
+
+# 별 칸과 같은 누적 기록을 사용한다. 배치 수만 이번 판 기준이다.
+func stage_summary() -> void:
+	var missing_first: bool = (result.record & 2) == 0
+	var missing_goal: bool = (result.record & 4) == 0
+	var ratio := "%d/%d" % [result.placed_count, result.goal_count]
+	var font: Font = result.game.font_bold
+	var numbers := font.get_string_size(ratio, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var hint := tr("첫 도전") if missing_first else ""
+	var hint_width := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var width := numbers + 16 + (17 if missing_goal else 0)
+	if missing_first:
+		width += 45 + hint_width
+	var x := roundf((W-width)*.5)
+	var empty_star: Texture2D = result.game.icon_tex("star_e")
+	if missing_goal:
+		draw_texture(empty_star,Vector2(x,148))
+		x += 17
+	box(x,145,11,18,"120d20")
+	box(x+1,146,9,16,"c39e65")
+	box(x+1,146,8,14,"fff1bb")
+	box(x+3,149,4,3,"3a2330")
+	box(x+1,154,8,1,"765030")
+	x += 16
+	draw_string(font,Vector2(x,159),ratio,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffb49a" if missing_goal else "ffdf99"))
+	if missing_first:
+		x += numbers + 13
+		box(x,146,1,17,"694756")
+		draw_texture(empty_star,Vector2(x+13,148))
+		draw_string(font,Vector2(x+32,159),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffb49a"))
