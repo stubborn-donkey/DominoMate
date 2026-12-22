@@ -1269,9 +1269,9 @@ func end_level() -> void:
 		log_first_clear()
 	write_save()
 	ui()
-	open_stage_result([], used, got)
+	open_stage_result([], used, got, before0 == 0)
 
-func open_stage_result(alive: Array, used: int, earned: int) -> void:
+func open_stage_result(alive: Array, used: int, earned: int, first_clear := false) -> void:
 	side_open = false
 	say("")
 	dock.hide()
@@ -1282,6 +1282,8 @@ func open_stage_result(alive: Array, used: int, earned: int) -> void:
 	stage_result = preload("res://stage_result.gd").new()
 	ui_root.add_child(stage_result)
 	stage_result.begin(self, alive, used, earned, result_beat)
+	if alive.is_empty() and level == Rules.theme_levels("mix")[-1]:
+		stage_result.start_ending(first_clear)
 
 func close_stage_result() -> void:
 	if stage_result == null:
@@ -3959,7 +3961,8 @@ func _process(delta: float) -> void:
 	if lv_board and title_sel.visible:
 		lv_board.queue_redraw()
 	# 배경음악: 로고 화면엔 없음, 메뉴 화면은 메뉴 곡, 판 위에선 게임 곡
-	sfx.music("" if (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
+	var ending: bool = stage_result != null and stage_result.in_ending()
+	sfx.music("" if ending or (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
 	if map.is_empty():
 		return
 	if stage_result != null:

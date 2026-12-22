@@ -30,6 +30,32 @@ var actions := Control.new()
 var inspect_btn: Button
 var replay_btn: Button
 var has_list := false
+const PalaceEnding = preload("res://palace_ending.gd")
+var ending: PalaceEnding
+
+func start_ending(first_clear: bool) -> void:
+	if failed or not boss or target.is_empty():
+		return
+	var body = board.en_nodes[game.map.enemies.find(target)]
+	if not body.has_meta("worn"):
+		return
+	ending = PalaceEnding.new()
+	add_child(ending)
+	ending.begin(self, body.get_meta("worn"), not first_clear)
+
+func in_ending() -> bool:
+	return ending != null and ending.frame < PalaceEnding.REVEAL
+
+func finish_ending() -> void:
+	ending.hide()
+	ending.queue_free()
+	ending = null
+
+func skip_ending() -> void:
+	if ending.skippable:
+		finish_ending()
+		t = maxf(t, .69)
+		advance(0.0)
 
 func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	game = owner_game
@@ -113,6 +139,9 @@ func toggle_board() -> void:
 	advance(0.0)
 
 func back() -> void:
+	if ending != null:
+		skip_ending()
+		return
 	if inspecting: toggle_board()
 	elif not failed and t < READY: advance(3.0)
 	else: leave(show_list)
@@ -120,6 +149,10 @@ func back() -> void:
 func handle_event(event: InputEvent) -> bool:
 	if event.is_action_pressed("ui_cancel"):
 		back()
+		return true
+	if ending != null:
+		if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or event.is_action_pressed("ui_accept"):
+			skip_ending()
 		return true
 	if failed or t >= READY:
 		return false
@@ -136,6 +169,14 @@ static func star_time(i: int) -> float:
 	return 1.15 + i * 0.17
 
 func advance(delta: float) -> void:
+	if ending != null:
+		ending.tick(delta)
+		if in_ending():
+			return
+		if t == 0.0:
+			t = .69
+		if ending.frame >= PalaceEnding.END:
+			finish_ending()
 	if delta > 0.0 and t >= 4.0 and size == last_size:
 		return
 	last_size = size

@@ -1737,3 +1737,6 @@ msgstr "%d → %d"
 
 msgid "스테이지 별 기록은 그대로 유지"
 msgstr "Stage stars stay unchanged"
+
+msgid "왕궁에 아침이 돌아왔다"
+msgstr "Dawn returns to the palace"
