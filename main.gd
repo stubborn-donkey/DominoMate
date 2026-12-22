@@ -769,8 +769,22 @@ func par() -> int:
 		n += t.size()
 	return n
 
+# 결과창이나 다른 앱이 손을 뗀 이벤트를 받아도 이전 판의 카메라 조작을 이어가지 않는다.
+func clear_board_input() -> void:
+	rdrag = null
+	down = null
+	drag_dir = null
+	hover = null
+	inspect_e = null
+	gesture = null
+	gesture_lock = false
+	touches.clear()
+	if is_instance_valid(board) and board.is_node_ready():
+		board.set_ghost(null, 0, null)
+
 # 맵을 화면에 올리고 배치를 시작
 func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void:
+	clear_board_input()
 	close_stage_result()
 	cam_man = null
 	kills = 0
@@ -795,6 +809,7 @@ func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void
 	ui()
 
 func reset_stage() -> void:
+	clear_board_input()
 	sfx.play("retry")
 	close_stage_result()
 	map = snap.map.duplicate(true)
@@ -1007,6 +1022,7 @@ func record_skin_kills(hits: Array) -> void:
 				skin_kills[key] += 1
 
 func replay() -> void:
+	clear_board_input()
 	close_stage_result()
 	if pre_push.is_empty():
 		return
@@ -1280,6 +1296,7 @@ func end_level() -> void:
 	open_stage_result([], used, got, before0 == 0)
 
 func open_stage_result(alive: Array, used: int, earned: int, first_clear := false) -> void:
+	clear_board_input()
 	side_open = false
 	say("")
 	dock.hide()
@@ -1407,6 +1424,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		back_pressed()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		clear_board_input()
 		play_away = true
 		if visit_on:
 			save_play_time()
@@ -4547,6 +4565,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if gesture_lock:
 					return
 				if phase == "place":
+					rdrag = null
 					down = {c = board.cell_at(ev.position), p = ev.position, t = clock}
 					drag_dir = null
 					hover = down.c

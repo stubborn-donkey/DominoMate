@@ -1225,7 +1225,7 @@ func debris(pos: Vector3, body: Color, el: String, tier: int) -> void:
 		parts.append([ec[1], 0.04, 6, 3.0, 2.6, true])
 		# 번쩍 고리: 납작한 빛 판이 커지며 사라짐
 		var ring := glow_box(fxn, Vector3(0.3, 0.01, 0.3), pos, Color(ec[0], 0.8))
-		var rt := create_tween()
+		var rt := ring.create_tween()
 		rt.tween_property(ring, "scale", Vector3(5, 1, 5), 0.25)
 		rt.parallel().tween_method(func(a: float): (ring.material_override as StandardMaterial3D).albedo_color.a = a, 0.8, 0.0, 0.25)
 		rt.tween_callback(ring.queue_free)
@@ -1239,7 +1239,7 @@ func debris(pos: Vector3, body: Color, el: String, tier: int) -> void:
 			var ang := randf() * TAU
 			var v: Vector3 = Vector3(cos(ang), 0, sin(ang)) * randf_range(0.3, 1.0) * pt[3] + Vector3(0, randf_range(0.5, 1.0) * pt[4], 0)
 			var life := randf_range(0.35, 0.6)
-			var tw := create_tween()
+			var tw := b.create_tween()
 			tw.tween_method(func(t: float):
 				b.position = pos + v * t + Vector3(0, -4.9 * t * t, 0)
 				b.position.y = maxf(b.position.y, 0.03)

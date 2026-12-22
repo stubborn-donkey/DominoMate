@@ -246,7 +246,8 @@ func advance(delta: float) -> void:
 		var move := smoothstep(0.,.64,t) if failed else slide
 		board.off.x = 110.0 * board.size / size.y * move
 	board.apply_camera(size)
-	board.update_frame(beat, t < 3.5, game.clock / 1000.0)
+	# 연출이 끝나면 기본 판과 같은 최종 시각으로 문·스위치·탄 장작 상태를 유지한다.
+	board.update_frame(beat if t < 3.5 else 1e9, t < 3.5, game.clock / 1000.0)
 	if failed and not inspecting:
 		counterattack(prev)
 	queue_redraw()
