@@ -1696,6 +1696,8 @@ static func gen_level(i: int) -> Dictionary:
 	randomize()
 	return r
 
+# 이만큼 시도했으면 그때까지 나온 맵 가운데 고름 (폰 웹에서 화면이 오래 멈추지 않게)
+const GEN_ENOUGH := 1500
 # 여러 장 만들어 보고 가장 어려운 맵 (못 만들면 null)
 static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int):
 	var want := mini(4 + lap * 4, 24)
@@ -1711,7 +1713,7 @@ static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, 
 			best = r
 			best_sc = sc
 		got += 1
-		if got >= want:
+		if got >= want or a >= GEN_ENOUGH:
 			break
 	return best
 
@@ -1770,6 +1772,10 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 			sub.append({k = "n", el = "", id = -100 - j2, virtual = true})
 			j2 += 1
 		var c := need_cfg(cfg0, n)
+		# 속성 도미노가 하나도 없으면 약점을 못 찔러 줄마다 1씩만 깎임. 보스 최소 체력을 줄 수에 맞춰 줌
+		#  (안 맞추면 맵이 절대 안 만들어져서, 몇 초 동안 멈춘 뒤 보스 없는 판이 나옴)
+		if c.get("boss", false) and lap > 0 and not sub.any(func(p): return p.el != ""):
+			c.bhp_min = mini(c.bhp_min, c.boss_lines)
 		var r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
 		if r != null:
 			# 정답의 도미노 번호를 골라 둔 목록 번호 → 실제 가방 번호로 바꿈
