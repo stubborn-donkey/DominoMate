@@ -14,6 +14,13 @@ var _players := []
 # 이름 → 파일. 파일 출처는 sfx/CREDITS.md
 #  배열로 여러 개 넣으면 틀 때마다 그중 하나를 골라요 (매번 똑같은 소리면 기계 같아서)
 const SOUNDS := {
+	"heart_break": preload("res://sfx/heart_break.ogg"),
+	"heart_heal": preload("res://sfx/heart_heal.ogg"),
+	"shield": preload("res://sfx/shield.ogg"),
+	"turn": preload("res://sfx/turn.ogg"),
+	"recall": preload("res://sfx/recall.ogg"),
+	"retry": preload("res://sfx/retry.ogg"),
+	"hint": preload("res://sfx/hint.ogg"),
 	"domino": [preload("res://sfx/domino_1.ogg"), preload("res://sfx/domino_2.ogg"), preload("res://sfx/domino_3.ogg"),
 		preload("res://sfx/domino_4.ogg"), preload("res://sfx/domino_5.ogg")],   # 도미노 '딸깍' (착지·버튼·체스판 뒤집기)
 	"place": preload("res://sfx/place.ogg"),               # 도미노 세우기 '톡'
@@ -56,7 +63,38 @@ const GAP := {"domino": 40, "enemy_hit": 60, "enemy_crack": 60, "fire": 250, "el
 var _last := {}
 var _spl := []   # 녹음 파일용 플레이어 묶음
 
+# 장착음에는 클릭도 포함된다. 연속 선택 시 이전 잔향을 끊는다.
+const SKIN_SOUNDS := {
+	none = [
+		preload("res://sfx/skin_none_0.ogg"),
+		preload("res://sfx/skin_none_1.ogg"),
+		preload("res://sfx/skin_none_2.ogg")
+	],
+	fire = [
+		preload("res://sfx/skin_fire_0.ogg"),
+		preload("res://sfx/skin_fire_1.ogg"),
+		preload("res://sfx/skin_fire_2.ogg")
+	],
+	water = [
+		preload("res://sfx/skin_water_0.ogg"),
+		preload("res://sfx/skin_water_1.ogg"),
+		preload("res://sfx/skin_water_2.ogg")
+	],
+	elec = [
+		preload("res://sfx/skin_elec_0.ogg"),
+		preload("res://sfx/skin_elec_1.ogg"),
+		preload("res://sfx/skin_elec_2.ogg")
+	],
+}
+var _equip := AudioStreamPlayer.new()
+
+func equip_skin(key: String, tier: int) -> void:
+	if mute: return
+	_equip.stream = SKIN_SOUNDS[key][tier]
+	_equip.play()
+
 func _ready() -> void:
+	add_child(_equip)
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		add_child(p)

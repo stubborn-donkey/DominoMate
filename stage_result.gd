@@ -93,6 +93,8 @@ func plain(text: String, cb: Callable) -> Button:
 func action(text: String, cb: Callable, primary := false) -> void:
 	var index := actions.get_child_count()
 	var btn: Button = game.menu_btn(text, not primary, func(): leave(cb), actions)
+	if cb == game.retry:
+		btn.set_meta("action_sfx", true)
 	var full := primary or (not failed and index == 0 and not has_list)
 	btn.position = Vector2(17 if full else 17+index*92, 173 if primary else 217)
 	btn.size = Vector2(178 if full else 86, 39 if primary else 34)

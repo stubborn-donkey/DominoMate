@@ -35,3 +35,33 @@ Pixabay 콘텐츠 라이선스: 상업용 무료, 출처 표기 의무 없음(�
 
 안 쓰는 원본: Universfield - Fast Body Fall Impact (352725), Heavy Object Falling (291096) — 도미노·폰 소리를 더 맞는 걸로 바꿈.
 효과음은 모노 44.1kHz, 크기 -16 LUFS(짧은 건 최고점 -3dB), 배경음악은 스테레오 -18 LUFS.
+
+## 도미노 조작 효과음
+
+| 게임 파일 | Pixabay 원본 | 편집 |
+|---|---|---|
+| turn.ogg | Chisper · [UI Click Wooden](https://pixabay.com/sound-effects/film-special-effects-ui-click-wooden-634791/) | 첫 0.12초, 회전 방향에 따라 음높이 변경 |
+| recall.ogg | Chisper · UI Click Wooden + freesound_community · trung gach a (96162) | 첫 0.13초를 1.29배로 재생하고 33ms 뒤 배치음을 1.42배로 합성 |
+| retry.ogg | PebblesPengu1 · [Clack](https://pixabay.com/sound-effects/film-special-effects-clack-334399/) | 0.47초부터 0.21초, 133ms 간격으로 두 번째 음을 낮춰 합성 |
+| hint.ogg | u_scysdwddsp · Wood Effect (254997) + u_vfd6lcdzng · Ting Sound (197759) | 기존 knock과 ting을 67ms 간격으로 합성 |
+
+[Pixabay 콘텐츠 라이선스](https://pixabay.com/service/license-summary/) 적용. 새 원본 두 개는 시안 제작용으로만 사용하고 게임에는 편집된 Ogg 파일을 넣었다.
+
+## 도전 결과 효과음
+
+| 게임 파일 | Pixabay 원본 | 편집 |
+|---|---|---|
+| heart_break.ogg | floraphonic · Bone Break 3 (218510) | 기존 enemy_crack의 첫 0.32초를 1.12배로 재생 |
+| heart_heal.ogg | u_vfd6lcdzng · Ting Sound (197759) | 기존 ting의 0.03초부터 0.38초와 0.49초를 각각 0.92배, 1.23배로 재생해 67ms 간격으로 합성 |
+| shield.ogg | SectionSound · [Shield Block Shortsword](https://pixabay.com/sound-effects/film-special-effects-shield-block-shortsword-143940/) | 첫 0.36초를 0.89배로 재생 |
+
+[Pixabay 콘텐츠 라이선스](https://pixabay.com/service/license-summary/) 적용. 게임에는 B안의 편집된 효과음을 사용한다.
+
+## 스킨 장착음
+
+skin_{none,fire,water,elec}_{0,1,2}.ogg는 각 속성의 기본·중간·최고 단계별 편집본이다. [Pixabay 콘텐츠 라이선스](https://pixabay.com/service/license-summary/) 음원을 편집하고 기포와 전기 방전 질감을 직접 합성했다.
+
+- 공통 타격과 장식음은 앞서 기록한 UI Click Wooden, Clack, Ting Sound와 KoiRoylers의 [Gear Click](https://pixabay.com/sound-effects/film-special-effects-gear-click-351962/)을 사용했다.
+- 무속성은 photos_의 [Metal Clink](https://pixabay.com/sound-effects/film-special-effects-metal-clink-415813/), 불은 Crackling Fire와 Universfield의 [Magic Twinkle](https://pixabay.com/sound-effects/film-special-effects-magic-twinkle-244951/)을 사용했다.
+- 물은 freesound_community의 [Water Drip](https://pixabay.com/sound-effects/film-special-effects-water-drip-45622/), Universfield의 [Water Drop](https://pixabay.com/sound-effects/nature-water-drop-131023/), Large Underwater Explosion을 사용했다.
+- 전기는 Elemental Spell Impact Electric과 합성된 스파크를 사용했다.

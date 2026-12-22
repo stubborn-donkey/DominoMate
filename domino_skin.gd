@@ -1,6 +1,7 @@
 # 1칸 도미노. 속성별 3단계 각인을 양면에 붙이고 재질은 공유한다.
 extends RefCounted
 
+const Legacy = preload("res://royal_legacy.gd")
 const ELEMENTS := ["","fire","water","elec"]
 static var faces := {}
 const GLYPHS=[
@@ -66,8 +67,9 @@ static func build(tilt: Node3D, element: String, t: int, color: Color, thickness
 	var e := ELEMENTS.find(element)
 	r.scale = Vector3(width / 0.9, 1.0, thickness / 0.32)
 	var hull=[[-.37,0],[.37,0],[.45,.08],[.45,1.32],[.37,1.4],[-.37,1.4],[-.45,1.32],[-.45,.08]]
-	Pieces._part(r,Pieces.extrude(hull,.16),color,Vector3.ZERO,Vector3.ZERO)
-	var m=relic.face(e) if t==2 else face_material(e,t)
+	var royal := t == 3 and element == ""
+	Pieces._part(r,Pieces.extrude(hull,.16),Legacy.OBSIDIAN if royal else color,Vector3.ZERO,Vector3.ZERO)
+	var m=Legacy.face("") if royal else relic.face(e) if t==2 else face_material(e,t)
 	for side in [-1,1]:
 		var q=MeshInstance3D.new()
 		q.mesh=QuadMesh.new()
@@ -80,5 +82,7 @@ static func build(tilt: Node3D, element: String, t: int, color: Color, thickness
 		if t==1:
 			box(r,GOLD,.30*side,1.397,0,.116,.023,.33)
 			box(r,GOLD,.446*side,.88,0,.027,.09,.324)
-	if t==2:
+	if royal:
+		Legacy.trim(r)
+	elif t==2:
 		relic.apply(r,e)

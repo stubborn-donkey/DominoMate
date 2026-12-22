@@ -41,6 +41,7 @@ func _init():
 	for i in 500:
 		var options=game.capsule_options()
 		assert(options.size()==4 and not options.any(func(o):return o.has("relic")))
+	game.piece_info.free()  # 화면 트리에 붙지 않은 테스트용 컨트롤
 	game.free()
 	print("PASS: 12 icons, 6 slots, legacy saves, preview vs commit, lap limits, recovery, revival, economy, special pieces, free actions")
 	quit()

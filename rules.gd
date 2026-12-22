@@ -84,7 +84,7 @@ const LEVELS := [
 	{n = "얽힌 성", th = "normal", map = ["o.......#..p", "#....#.rs.bo", ".....p..o...", "....P....#.D", ".....#.Oo...", "......o....p", "p..O.r.#..#.", "........n...", ".o#........."], hand = ["n", "n", "n", "n", "n", "n", "n", "big"], sol = "10,7,4 11,2,2,b 11,4,2 11,6,3 4,3,7 6,1,0 6,6,4 9,7,4", tip = "길은 하나뿐"},
 	{n = "성문지기", th = "normal", kind = "mid", bhp = 2, map = [".obO...n...", ".p.#.......", ".........bo", "P....#.#..b", "......o.n..", "#....O#.p..", "...o..B....", ".o........p"], hand = ["n", "n", "n", "n", "n", "n", "n", "n", "n"], sol = "0,2,7 0,3,6 10,4,3 7,5,3 7,6,4 8,3,2 9,1,2 9,5,4 9,6,1", tip = "중간보스! 두 번 맞아야 쓰러짐, 길은 하나뿐"},
 	{n = "성채의 왕", th = "normal", kind = "boss", bhp = 3, map = ["....D........", "...o..B....ps", "...#....bo...", "..b..Ob...#..", "........b.o..", ".............", "..o#.......r.", "....#...#.b..", "....o.....P.o"], hand = ["n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "big"], sol = "6,2,6 7,1,4 7,4,5 8,3,6 9,1,0 9,5,5 9,6,6 10,1,0 10,8,6 1,2,6 1,1,7 2,0,0 3,0,0,b 5,0,1", tip = "보스! 킹은 세 번 맞아야 쓰러짐"},
-	# ----- 테마2 연못 · 테마3 공장 · 테마4 용암 · 테마5 종합 (속성 말 포함, 정답이 하나뿐인 판) -----
+	# ----- 테마2 연못 · 테마3 공장 · 테마4 용암 · 테마5 왕궁 (속성 말 포함, 정답이 하나뿐인 판) -----
 	{n = "물가", th = "pond", elements = {"7,4": "elec", "9,6": "fire", "10,4": "elec", "9,1": "elec", "2,1": "fire", "0,0": "elec"}, map = ["p....o.....", "..n.....rb.", "p#...#...o.", "~......~P.n", "p~.~~~.b..p", "....o......", "...~.#...b#", "........~#."], hand = ["n", "n", "n", "n", "n", "n:water"], sol = "10,5,6 2,4,4 6,4,4,w 7,5,1 8,3,3 8,6,0", tip = "물 도미노만 물을 건넘"},
 	{n = "건너기", th = "pond", elements = {"3,1": "elec", "3,4": "elec", "4,6": "fire", "5,3": "fire", "4,2": "elec", "9,3": "fire", "8,4": "fire", "9,4": "elec"}, map = ["....P.~....", "~..n.......", "....po.o.#.", "....br...p.", ".~.b...#bp.", "....b.~....", "....p....~~", "~.....~...."], hand = ["n", "n", "n", "n", "n", "n:water"], sol = "1,2,2 1,3,1 2,4,0 4,0,3,w 5,5,0 7,5,7", tip = "물 연쇄로 건너편 치기"},
 	{n = "젖은 길", th = "pond", elements = {"3,4": "water", "0,7": "elec", "8,6": "elec", "10,7": "fire", "9,0": "fire"}, map = ["...#o~...p.", ".......#...", "...P..~...~", "...p~.....~", "...n.~.....", "...........", "..p...~pn..", "b.........n"], hand = ["n", "n", "n", "n", "n", "n:water", "n:water"], sol = "1,7,4 10,1,5,w 10,4,6 10,5,6 3,2,2 4,6,0 5,6,0,w", tip = "물 도미노 자리 고르기"},
@@ -127,7 +127,7 @@ const LEVELS := [
 	{n = "저주받은 왕", th = "boss", tm = "mix", kind = "boss", bhp = 2, bweak = "fire", elements = {"2,0": "elec", "8,3": "water", "7,2": "water", "7,4": "elec", "6,2": "elec", "1,2": "elec"}, map = ["%.p^^^.^.BP", "%.^p.^^..%.", ".p....rb.%.", "..~..~..b%.", ".......p...", ".o.#......o", ".......~..#"], hand = ["n", "n", "n", "n", "n:fire"], sol = "1,0,4 1,1,0 10,0,3,f 6,0,4 7,1,5", tip = "보스! 불에 맞아야 쓰러짐"},
 ]
 
-const TNAME := {tutorial = "튜토리얼", normal = "노말", pond = "연못", elec = "공장", lava = "용암", mix = "종합", boss = "보스"}
+const TNAME := {tutorial = "튜토리얼", normal = "노말", pond = "연못", elec = "공장", lava = "용암", mix = "왕궁", boss = "보스"}
 const THE := {pond = "water", elec = "elec", lava = "fire"}     # 테마 속성
 const TFOE := {pond = "flame", elec = "iron", lava = "ice"}     # 테마 적
 # 장식 지형: 빈 칸에 덩어리로 깔림 [지형, 크기]
@@ -859,7 +859,9 @@ class Sim:
 				var e: Dictionary = m.enemies[h.e]
 				if not e.has("hits"):
 					e.hits = []
-				e.hits.append({t = h.t, dmg = h.dmg, el = h.el})
+				# 같은 시각에 여러 번 맞아도 체력을 소진한 타격 하나만 처치로 표시한다.
+				h.kill = false
+				e.hits.append(h)
 				if e.type == "?":
 					continue
 				if e.has("cyc"):
@@ -869,6 +871,7 @@ class Sim:
 				if e.hp <= 0 and not e.get("dead", false):
 					e.dead = true
 					e.deadT = h.t
+					h.kill = true
 			for ef in out.efalls:
 				var e: Dictionary = m.enemies[ef.e]
 				e.fdir = D8.find(ef.v) if ef.v != null else -1

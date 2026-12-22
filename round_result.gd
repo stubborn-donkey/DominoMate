@@ -1,6 +1,7 @@
 extends "res://result_art.gd"
 
 const Score = preload("res://challenge_score.gd")
+const HEART_HEAL_START := 0.26
 const HEART_BREAK_START := 0.85
 const HEART_STEP := 0.075
 const HEART_BREAK_DURATION := 0.33
@@ -39,11 +40,14 @@ func setup_round(game, settlement: Dictionary) -> void:
 		if heal: effects.append(tr("회복 +%d") %heal)
 		if not outcome.special.is_empty(): effects.append(tr("특수 회수"))
 		note = " · ".join(effects) if not effects.is_empty() else "전멸 보너스 2코인"
+	if g.wins_challenge_star():
+		note = tr("도전 별 +1  ·  보유 %d개") % (g.challenge_stars + 1)
 	var retryable: bool = not clear and g.can_retry()
 	add_action(action,17,175,89 if retryable else 178,false,accept_round)
 	if retryable:
 		var cost: int = g.retry_price()
 		var retry = add_action("무료 재도전" if cost==0 else "재도전       ",107,175,88,true,retry_round)
+		retry.set_meta("action_sfx", true)
 		if cost:
 			retry.accessibility_name = tr("재도전 코인 %d") %cost
 			retry.draw.connect(func():
@@ -72,7 +76,13 @@ func inspect_board():
 
 func _process(dt):
 	if not is_visible_in_tree(): return
+	var previous := t
 	t += dt
+	# 여러 하트가 연달아 바뀌어도 첫 변화에만 소리를 낸다.
+	if final_hp < g.hp and previous < HEART_BREAK_START and t >= HEART_BREAK_START:
+		g.sfx.play("heart_break")
+	elif final_hp > g.hp and previous < HEART_HEAL_START and t >= HEART_HEAL_START:
+		g.sfx.play("heart_heal")
 	var gain := roundi(outcome.gain*smoothstep(.35,.85,t))
 	if gain != last_gain:
 		g.sfx.play("coin",-10.0,1.0+.2*t)
@@ -115,7 +125,7 @@ func draw_health(y:int):
 	for i in g.max_hp:
 		var p := Vector2(roundf(97+(i-(g.max_hp-1)*.5)*spacing),y)
 		# 코인 합산이 끝난 뒤 오른쪽 하트부터 깨진다. 회복 시점은 유지한다.
-		var age: float = t - .26 - abs(i-g.hp)*HEART_STEP
+		var age: float = t - HEART_HEAL_START - abs(i-g.hp)*HEART_STEP
 		if final_hp < g.hp:
 			age = t - HEART_BREAK_START - (g.hp-1-i)*HEART_STEP
 		if i < (g.hp if age<0 else final_hp):

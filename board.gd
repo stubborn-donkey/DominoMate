@@ -1036,7 +1036,7 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 		chain.tier = skn
 		pivot.add_child(chain)
 		pivot.set_meta("chain_fx", chain)
-		if skn == 2:
+		if skn >= 2:
 			pivot.set_meta("skin_fx", chain)
 	elif skn >= 2 and ghost_alpha >= 1.0:
 		var fx := DominoFX.new()
@@ -1948,7 +1948,7 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 			for h in e.hits:
 				var dt2: float = at - h.t
 				if dt2 >= 0 and dt2 < 0.45:
-					var killing: bool = e.get("dead", false) and e.deadT == h.t
+					var killing: bool = h.get("kill", false)
 					var amp := 0.15 if killing else (0.4 if h.dmg else 0.15)   # 쓰러지는 한 방은 납작해지지 않게
 					sq = maxf(sq, amp * (1.0 - dt2 / 0.45) * cos(dt2 * 22.0 if not killing else 0.0))
 		s.scale = boss_size(e) * Vector3(1 + sq * 0.6, maxf(0.3, 1 - sq), 1 + sq * 0.6)

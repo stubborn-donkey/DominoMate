@@ -1662,3 +1662,78 @@ msgstr "First Mix"
 
 msgid "물, 전선, 용암마다 맞는 도미노 고르기"
 msgstr "Pick the right domino for water, wires and lava"
+
+msgid "도전 별"
+msgstr "Stars"
+
+msgid "도전 별 저장 실패"
+msgstr "Could not save Challenge Stars"
+
+msgid "별이 붙은 말을 포함해 모두 처치하면 도전 별 +1"
+msgstr "Defeat all pieces including the marked one for a Challenge Star"
+
+msgid "%s 완료 %d/%d"
+msgstr "%s cleared %d/%d"
+
+msgid "저장 실패 · 도전 별 사용 취소"
+msgstr "Save failed. No stars spent."
+
+msgid "장착 저장 실패"
+msgstr "Could not save equipped skin"
+
+msgid "도전 별 +1  ·  보유 %d개"
+msgstr "Star +1  ·  Balance %d"
+
+msgid "왕궁"
+msgstr "Palace"
+
+msgid "%d마리 남음"
+msgstr "%d left"
+
+msgid "처치 완료"
+msgstr "Defeated"
+
+msgid "미처치"
+msgstr "Alive"
+
+msgid "도전 별 %d개로 해금"
+msgstr "Unlock for %d ★"
+
+msgid "보스 처치 필요"
+msgstr "Defeat the boss"
+
+msgid "도전 별 %d개 부족"
+msgstr "Need %d more ★"
+
+msgid "별 수집 완료"
+msgstr "All stars earned"
+
+msgid "바로 장착"
+msgstr "Equip now"
+
+msgid "해금"
+msgstr "Unlock"
+
+msgid "스킨 해금 완료"
+msgstr "Skin unlocked"
+
+msgid "%s 해금"
+msgstr "Unlock %s"
+
+msgid "%s 별  %d / %d"
+msgstr "%s stars  %d / %d"
+
+msgid "도전 별 사용"
+msgstr "Star cost"
+
+msgid "%d개"
+msgstr "%d"
+
+msgid "보유량"
+msgstr "Balance"
+
+msgid "%d개 → %d개"
+msgstr "%d → %d"
+
+msgid "스테이지 별 기록은 그대로 유지"
+msgstr "Stage stars stay unchanged"

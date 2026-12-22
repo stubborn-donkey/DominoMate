@@ -131,11 +131,11 @@ func draw_score() -> void:
 func draw_stats() -> void:
 	line("이번 도전",228,84,96)
 	line("이전 최고",329,84,85,"ffce65",HORIZONTAL_ALIGNMENT_RIGHT)
-	var rows = [["도달 단계",g.stage,previous.stage],["최고 연쇄",g.run.chain,previous.chain],["처치한 적",g.run.kills,previous.kills],["모은 코인",g.run.coins,-1],["보스 격파",g.run.bosses,-1],["다시 하기",g.run.retries,-1],["힌트 사용",g.run.hints,-1]]
+	var rows = [["도달 단계",g.stage,previous.stage],["최고 연쇄",g.run.chain,previous.chain],["처치한 적",g.run.kills,previous.kills],["모은 코인",g.run.coins,-1],["보스 격파",g.run.bosses,-1],["다시 하기",g.run.retries,-1],["힌트 사용",g.run.hints,-1],["도전 별",g.run.get("stars",0),-1]]
 	for i in rows.size():
-		var y := 105+i*21
+		var y := 103+i*18
 		var row = rows[i]
-		if i%2==0: box(220,y-14,201,20,"342b3e")
+		if i%2==0: box(220,y-14,201,18,"342b3e")
 		line(row[0],228,y,78)
 		line(str(row[1]),295,y,43,"ffd066",HORIZONTAL_ALIGNMENT_RIGHT,14)
 		line(str(row[2]) if row[2]>=0 else "-",341,y,71,"b4a6bd",HORIZONTAL_ALIGNMENT_RIGHT)

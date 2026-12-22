@@ -50,7 +50,7 @@ static func outcome(owned: Dictionary, run: Dictionary, lap: int, hp: int, maxim
 			continue
 		kills += 1
 		for h in e.get("hits", []):
-			if h.t == e.deadT and h.el == "water" and h.dmg > 0:
+			if h.get("kill", h.t == e.deadT) and h.el == "water" and h.dmg > 0:
 				water = true
 	for d in board.doms:
 		if not d.get("fell", false): continue

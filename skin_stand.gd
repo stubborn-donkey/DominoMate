@@ -5,18 +5,19 @@ var view: SubViewportContainer
 var info: Dictionary
 var title: String
 var tint: Color
-var goals: Array
+var locked: bool
+var lock: Control
 var equipped: bool
 var fresh: bool
 var elapsed := 0.0
 
-func setup(board, key, tier, label, progress, worn, newly_open):
+func setup(board, key, tier, label, is_locked, worn, newly_open):
 	title = label
-	goals = progress
+	locked = is_locked
 	equipped = worn
 	fresh = newly_open
 	var el: String = "" if key == "none" else key
-	tint = Color(TINT[el])
+	tint = Color("b488ff") if tier == 3 else Color(TINT[el])
 	info = {x = tier, dir = 0, fallEl = el, p = {k = "n", el = el, id = -1, skin = tier}}
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -26,23 +27,24 @@ func setup(board, key, tier, label, progress, worn, newly_open):
 	view.position = Vector2(2, 3)
 	view.size = Vector2(132, 114)
 	add_child(view)
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(view.size)
-	viewport.own_world_3d = true
-	viewport.transparent_bg = true
-	view.add_child(viewport)
-	var camera := Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 2.65
-	viewport.add_child(camera)
-	camera.look_at_from_position(Vector3(0, 1.95, 3), Vector3(0, .88, 0))
-	var root := Node3D.new()
-	viewport.add_child(root)
-	piece = board.make_domino(root, info.p, false)
-	piece.rotation.y = 1.24
-	if not goals.is_empty() or fresh:
-		view.self_modulate = Color.BLACK
-		var lock := Control.new()
+	if not locked:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(view.size)
+		viewport.own_world_3d = true
+		viewport.transparent_bg = true
+		view.add_child(viewport)
+		var camera := Camera3D.new()
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.size = 2.65
+		viewport.add_child(camera)
+		camera.look_at_from_position(Vector3(0, 1.95, 3), Vector3(0, .88, 0))
+		var root := Node3D.new()
+		viewport.add_child(root)
+		piece = board.make_domino(root, info.p, false)
+		piece.rotation.y = 1.24
+	if locked or fresh:
+		view.hide()
+		lock = Control.new()
 		lock.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(lock)
 		lock.draw.connect(func():
@@ -59,14 +61,17 @@ func setup(board, key, tier, label, progress, worn, newly_open):
 			tw.tween_interval(.36)
 			tw.tween_property(lock, "position:y", -8, .12)
 			tw.tween_callback(lock.hide)
-			tw.tween_property(view, "self_modulate", Color.WHITE, .23)
-	visibility_changed.connect(func(): set_process(is_visible_in_tree()))
+			tw.tween_callback(view.show)
+			tw.tween_property(view, "self_modulate", Color.WHITE, .23).from(Color.BLACK)
+	set_process(not locked and is_visible_in_tree())
+	visibility_changed.connect(func(): set_process(not locked and is_visible_in_tree()))
 
 func replay():
-	if goals.is_empty():
+	if not locked:
 		elapsed = .8
 
 func _process(delta):
+	if locked: return
 	elapsed += delta
 	var beat := (fmod(elapsed, 5.4) - 1.45) * 1.6 if equipped else -1.
 	var tilt := piece.get_node("tilt") as Node3D
@@ -80,21 +85,15 @@ func _process(delta):
 		piece.get_meta("chain_fx").update(info, tilt, beat, elapsed)
 	queue_redraw()
 
-func meter(goal, y):
-	txt(68, y, "%s  %d/%d" % goal, "f2dfc6", 10)
-	box(13, y+4, 110, 4, "110e17")
-	box(14, y+5, 108, 2, "524155")
-	box(14, y+5, round(108.*goal[1]/maxi(goal[2],1)), 2, tint)
-
 func _draw():
-	var active := goals.is_empty()
+	var active := not locked
 	var gold := Color("ffce58")
 	var edge := gold if equipped else Color("765342")
 	bevel(0,0,136,174,edge,3)
 	bevel(2,2,132,170,"221a28",2)
-	var base := Color("191522")
+	var base := Color("191522") if active else Color("090710")
 	for i in 9:
-		box(4,4+i*12,128,12,base.lerp(tint,(i+1)*(.025 if active else .012)))
+		box(4,4+i*12,128,12,base.lerp(tint,(i+1)*(.025 if active else 0.)))
 	for s in 2:
 		var x := 5+119*s
 		box(x,7,7,98,"402e3a")
@@ -105,7 +104,7 @@ func _draw():
 		for j in 5:
 			box(12+j*5 if s==0 else 119-j*5,24-j*5,5,2,"79503d")
 	var rank: int = info.p.skin
-	for i in range([0,6,12][rank]):
+	for i in range([0,6,12,14][rank] if active else 0):
 		var p := fmod(elapsed*.42+i*.317,1.)
 		var x := 19+(i*37)%99
 		var y := roundi(94-70*p)
@@ -116,8 +115,8 @@ func _draw():
 			box(round(pt.x)-2,round(pt.y),5,1,gold)
 			box(round(pt.x),round(pt.y)-2,1,5,gold)
 	# 돌로 쌓은 단과 체스판 상판
-	var trim := Color(["807987","b9abb0","efaa46"][rank])
-	var slab := Color(["49404e","514459","754137"][rank])
+	var trim := Color(["807987","b9abb0","efaa46","e6defe"][rank])
+	var slab := Color(["49404e","514459","754137","502872"][rank])
 	for i in 2:
 		var w := 90+i*12
 		var y := 99+i*7
@@ -137,7 +136,7 @@ func _draw():
 			box(x-3,97,6,2,"fff0c7")
 			box(x-1,101,2,3,"52313a")
 		box(34,100,68,1,tint if active else trim)
-	if rank == 2:
+	if rank >= 2:
 		for s in [-1,1]:
 			for j in 3:
 				box(68+s*(10+j*5)-3,104-j,6,2,trim)
@@ -154,10 +153,3 @@ func _draw():
 		bevel(14,142,108,24,"ffc453" if equipped else "935032",2)
 		box(16,142,104,2,"ffe793" if equipped else "d69152")
 		txt(68,158,"장착 중" if equipped else "장착","402021" if equipped else "fff4d7")
-	elif goals.size()==1:
-		txt(68,133,"해금 조건","d5b794")
-		meter(goals[0],152)
-	else:
-		meter(goals[0],128)
-		txt(68,147,"또는","bb9b83",10)
-		meter(goals[1],160)

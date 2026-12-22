@@ -91,7 +91,11 @@ func _process(delta):
 		if game.phase != "place": flight = -1
 	if game.phase != "result": notices.clear()
 	if age >= 0 and not game.paused:
+		var previous := age
 		age += delta*30
+		# 앞선 유물 알림을 기다린 뒤 방패가 실제로 표시된 시점에 맞춘다.
+		if active == "shield" and previous < 5 and age >= 5:
+			game.sfx.play("shield")
 		if age >= 34: age = -1
 	if age < 0 and not notices.is_empty():
 		var item = notices.pop_front()

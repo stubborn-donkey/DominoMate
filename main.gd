@@ -105,6 +105,7 @@ const LV_H := 116
 const LV_GAP := 8
 const LV_PER := 4          # 한 쪽에 보이는 칸 수
 var title_info: Label
+var title_progress_icon: TextureRect
 
 # ----- 노드 -----
 var board: Board
@@ -332,7 +333,7 @@ func buy_hint() -> void:
 	tele.log_event("hint", tele_level({coins = coins, n = hint_list.size(), cost = cost}))
 	save_run("stage")
 	show_hint()
-	sfx.play("click", -4.0)
+	sfx.play("hint")
 	var piece: Dictionary = map.sol[nxt[0]][nxt[1]].p
 	say(tr("힌트   ·   ") + Rules.pname(piece))
 	ui()
@@ -411,6 +412,9 @@ func resume_run(d: Dictionary = {}) -> void:
 	coins = d.coins
 	relics = d.relics
 	run = ChallengeScore.restore(d.run)
+	if not run.has("star_id"): run.star_id = str(Time.get_unix_time_from_system(), "-", randi())
+	if run.star_id == last_star_run:
+		run.stars = last_star_count
 	uid = d.uid
 	hand = d.hand.duplicate(true)
 	map = d.map.duplicate(true)
@@ -446,6 +450,7 @@ func new_run() -> void:
 	clear_run_save()
 	mode = "challenge"
 	run = ChallengeScore.new_run()
+	run.star_id = str(Time.get_unix_time_from_system(), "-", randi())
 	title.visible = false
 	screen = ""
 	hp = 5
@@ -487,6 +492,35 @@ func sel_p():
 			return p
 	return null
 
+# 표식은 맵과 함께 저장하여 다시하기와 이어하기에서 다시 추첨하지 않는다.
+func mark_challenge_star() -> void:
+	if run.practice or run.get("stars", 0) >= 2 or map.enemies.is_empty(): return
+	if run.get("star_roll_stage", 0) == stage:
+		if run.get("star_roll", false): map.enemies.pick_random()["star_target"] = true
+		return
+	run.star_roll_stage = stage
+	var chance := 0.005 if stage <= 8 else minf(0.25, 0.05 + (stage-9)*0.01)
+	run.star_roll = randf() < chance
+	if run.star_roll:
+		map.enemies.pick_random()["star_target"] = true
+
+func wins_challenge_star() -> bool:
+	if mode != "challenge" or run.practice or run.get("stars", 0) >= 2: return false
+	var id: String = run.get("star_id", "")
+	if id.is_empty() or (id == last_star_run and stage <= last_star_stage): return false
+	return kills == map.enemies.size() and map.enemies.any(func(e): return e.get("star_target", false) and e.get("dead", false))
+
+func award_challenge_star() -> void:
+	if not wins_challenge_star(): return
+	var id: String = run.star_id
+	last_star_run = id
+	last_star_stage = stage
+	last_star_count = run.get("stars", 0) + 1
+	run.stars = last_star_count
+	challenge_stars += 1
+	stars_earned += 1
+	if write_save() != OK: say("도전 별 저장 실패")
+
 func start_stage() -> void:
 	tele_visit_end("next")
 	var note := ""
@@ -515,6 +549,7 @@ func start_stage() -> void:
 	# 필요 도미노 수는 스테이지 번호로 정함 (가방 + 지금 코인으로 살 수 있는 수를 넘지 않게)
 	var need := Rules.need_for(stage, th, hand, coins, COST)
 	map = Rules.gen(slot(), hand, relics, lap(), need)
+	mark_challenge_star()
 	var bs = null
 	for e in map.enemies:
 		if e.type == "boss":
@@ -754,10 +789,13 @@ func begin_map(text: String, saved_hints: Array = []) -> void:
 	board.build_trail([])
 	board.show_solution(false)
 	snap_camera()
+	if mode == "challenge" and map.enemies.any(func(e): return e.get("star_target", false)):
+		text = "별이 붙은 말을 포함해 모두 처치하면 도전 별 +1"
 	say(text)
 	ui()
 
 func reset_stage() -> void:
+	sfx.play("retry")
 	close_stage_result()
 	map = snap.map.duplicate(true)
 	hand = snap.hand.duplicate(true)
@@ -816,6 +854,7 @@ func dom_at(x: int, y: int):
 
 func take_back(d: Dictionary) -> void:
 	map.doms.erase(d)
+	sfx.play("recall")
 	hand.append(d.p)
 	sort_hand()
 	sel_key = pk(d.p)
@@ -845,14 +884,14 @@ func click_cell(x: int, y: int, dir) -> void:
 	if d and d.get("fixed", false):
 		return deny(x, y, "회색 도미노는 고정, 옮기기·돌리기 불가")
 	if d:
-		if typeof(dir) == TYPE_STRING:
-			d.dir = (d.dir + 1) % 8
-			set_dir(d.dir)
-		elif dir != null:
-			d.dir = dir
-			set_dir(dir)
-		else:
+		if dir == null:
 			take_back(d)
+			return
+		var next_dir: int = (d.dir + 1) % 8 if typeof(dir) == TYPE_STRING else dir
+		if next_dir != d.dir:
+			d.dir = next_dir
+			sfx.play("turn", 0.0, 1.055 if next_dir % 2 == 0 else 1.0)
+		set_dir(next_dir)
 		return
 	if typeof(dir) == TYPE_STRING:
 		return
@@ -950,8 +989,17 @@ func try_push() -> void:
 	board.show_solution(false)
 	phase = "anim"
 	run_chain(ds, false)
+	record_skin_kills(anim.hits)
 	say("")   # 밀 때는 안내 글 없음
 	ui()
+
+# 실제 밀기 한 번당 한 번만 기록한다. 낙사는 전체 처치에만 포함한다.
+func record_skin_kills(hits: Array) -> void:
+	for hit in hits:
+		if hit.kill:
+			var key := skey(hit.el)
+			if skin_kills.has(key):
+				skin_kills[key] += 1
 
 func replay() -> void:
 	close_stage_result()
@@ -991,7 +1039,7 @@ func run_chain(ds: Array, slow: bool) -> void:
 	var brk_ev := []   # 말이 부서지는 순간 (소리용)
 	for h in o.hits:
 		var e: Dictionary = map.enemies[h.e]
-		if e.get("dead", false) and e.deadT == h.t:
+		if h.kill:
 			# '쾅!'은 말이 쓰러져 다음 칸을 친 뒤 부서지는 때에 맞춤
 			var brk: float = e.get("brk", h.t + Board.BREAK_T)
 			var off: Vector2 = board.slide_off(e, brk)
@@ -1006,8 +1054,7 @@ func run_chain(ds: Array, slow: bool) -> void:
 		ev.append({t = f.t, k = "fall", f = f, n = i + 1})
 		ev.append({t = f.t + 1, k = "land", f = f, n = i + 1})
 	for h in o.hits:
-		var e: Dictionary = map.enemies[h.e]
-		ev.append({t = h.t, k = "hit", h = h, kill = e.get("dead", false) and e.deadT == h.t})
+		ev.append({t = h.t, k = "hit", h = h, kill = h.kill})
 	if relics.has("shock"):
 		for line in o.lines:
 			if line.k == "shock" and line.x1 != line.x2 and line.y1 != line.y2:
@@ -1092,9 +1139,6 @@ func fire_event(e: Dictionary, now: float) -> void:
 				"water":
 					sfx.play("water", -5.0)
 			buzz(70 if e.kill else 25, 1.0 if e.kill else 0.5)   # 처치는 크게
-			if e.kill:   # 스킨 '강화' 조건: 속성별 처치 수 (판이 끝날 때 저장)
-				var sk := skey(e.h.get("el", ""))
-				skin_kills[sk] += 1
 			if e.h.dmg:
 				anim.stop = now + (140 if e.kill else 80)   # 히트스톱: 맞는 순간 잠깐 멈춤
 		"break":
@@ -1147,6 +1191,7 @@ func settle(result: Dictionary) -> void:
 	if phase != "result": return
 	visit_on = false
 	phase = "between"
+	award_challenge_star()
 	var left: int = result.loss
 	var gain: int = result.gain
 	RelicRules.commit(run,result,lap())
@@ -1282,7 +1327,8 @@ func _btn_down(b: Control) -> void:
 	b.pivot_offset = b.size / 2
 	var tw := b.create_tween()
 	tw.tween_property(b, "scale", Vector2(0.9, 0.9), 0.05)
-	sfx.play("click", -4.0, randf_range(0.97, 1.03))   # 버튼 딸깍
+	if not b.has_meta("action_sfx"):
+		sfx.play("click", -4.0, randf_range(0.97, 1.03))
 	buzz(8, 0.3)
 
 func _btn_up(b: Control) -> void:
@@ -1377,6 +1423,9 @@ func back_pressed() -> void:
 		return
 	if help.visible:
 		help.hide()
+		return
+	if skin_dialog:
+		close_skin_dialog()
 		return
 	if skins_box and skins_box.visible:
 		skins_box.visible = false
@@ -1498,11 +1547,22 @@ func load_save() -> void:
 		var old := int(cf.get_value("skin_seen", k, 0))
 		var mask := int(old == 1 or (old == 2 and skin_kills[k] >= SKIN_KILLS)) | (2 if old == 2 else 0)
 		skin_seen[k] = int(cf.get_value("skin_seen_bits", k, mask))
+	challenge_stars = maxi(0, cf.get_value("skins", "wallet", 0))
+	stars_earned = maxi(challenge_stars, cf.get_value("skins", "earned", 0))
+	last_star_run = cf.get_value("skins", "star_run", "")
+	last_star_stage = cf.get_value("skins", "star_stage", 0)
+	last_star_count = cf.get_value("skins", "star_count", 0)
+	final_skins = cf.get_value("skins", "final", {})
+	if not cf.has_section_key("skins", "final") and not cf.get_value("dev", "skins_all", false):
+		for k in SKIN_KEYS:
+			var score := theme_star_count(SKIN_THEME[k])
+			if skin_eq[k] == 2 or (skin_seen[k] & 2) or best.stage >= 18 or score.x == score.y:
+				final_skins[k] = true
 	skin_reveals = cf.get_value("skins", "pending", {})
 	skin_dev_all = bool(cf.get_value("dev", "skins_all", false))
 	apply_volume()
 
-func write_save() -> void:
+func write_save() -> Error:
 	var cf := ConfigFile.new()
 	for k in stars:
 		if stars[k] != 0:
@@ -1525,9 +1585,15 @@ func write_save() -> void:
 		cf.set_value("skin_eq", k, skin_eq[k])
 		cf.set_value("skin_seen_bits", k, skin_seen[k])
 	cf.set_value("skins", "pending", skin_reveals)
+	cf.set_value("skins", "wallet", challenge_stars)
+	cf.set_value("skins", "earned", stars_earned)
+	cf.set_value("skins", "final", final_skins)
+	cf.set_value("skins", "star_run", last_star_run)
+	cf.set_value("skins", "star_stage", last_star_stage)
+	cf.set_value("skins", "star_count", last_star_count)
 	if skin_dev_all:
 		cf.set_value("dev", "skins_all", true)
-	SafeFile.write(SAVE_PATH, cf.encode_to_text().to_utf8_buffer(), true)
+	return OK if SafeFile.write(SAVE_PATH, cf.encode_to_text().to_utf8_buffer(), true) else ERR_CANT_CREATE
 
 func preview_on() -> bool:
 	if dev_on:
@@ -1607,11 +1673,9 @@ func show_screen(n: String) -> void:
 # 모드 칸의 내 기록: 스테이지 = 모은 별 / 전체 별, 도전 = 최고 도달 STAGE
 func refresh_modes() -> void:
 	if mode_rec.has("stage"):
-		var got := 0
-		for k in stars:
-			got += star_n(int(stars[k]))
+		var score := collection_stars()
 		mode_rec.stage[0].texture = icon_tex("star")
-		mode_rec.stage[1].text = tr("별 %d / %d") % [got, Rules.LEVELS.size() * 3]
+		mode_rec.stage[1].text = tr("별 %d / %d") % [score.x, score.y]
 	if mode_rec.has("challenge"):
 		mode_rec.challenge[0].texture = icon_tex("flag")
 		var has_rec: bool = best.stage > 0
@@ -1731,6 +1795,7 @@ func open_dev() -> void:
 		say("꾸밈 전부 열림"), r3)
 	mk_btn("꾸밈 처음 상태로", func():
 		skin_dev_all = false
+		final_skins.clear()
 		skin_reveals.clear()
 		for k in SKIN_KEYS:
 			skin_kills[k] = 0
@@ -1802,7 +1867,6 @@ func refresh_levels() -> void:
 	for c in lv_board.get_children():
 		if c != lv_token and c != title_grid:
 			c.queue_free()
-	var total := 0
 	var ls: Array = Rules.theme_levels(cur_theme)
 	title_head.text = Rules.TNAME[cur_theme]
 	# 뱀 모양 길: 윗줄 왼→오, 아랫줄 오→왼 (끝 칸이 보스)
@@ -1819,7 +1883,6 @@ func refresh_levels() -> void:
 		var i: int = ls[k]
 		var L: Dictionary = Rules.LEVELS[i]
 		var m: int = stars.get(i, 0)
-		total += star_n(m)
 		var ok := unlocked(i)
 		if ok and (m & 1) == 0 and lv_cur < 0:
 			lv_cur = k
@@ -1874,7 +1937,9 @@ func refresh_levels() -> void:
 	title_head.add_theme_font_size_override("font_size",head_size(title_head.text))
 	lv_token.visible = false   # 사용자 요청: 판 위 내 말 표시 뺌 (다음 판은 열린 칸으로 보임)
 	lv_board.queue_redraw()
-	title_info.text = "%d / %d" % [total, n * 3]
+	var score := theme_progress(cur_theme)
+	title_progress_icon.texture = icon_tex("check" if cur_theme == "tutorial" else "star")
+	title_info.text = "%d / %d" % [score.x, score.y]
 	lv_dots.text = ""
 
 # 내 말: 지난번 칸에서 지금 칸까지 한 칸씩 폴짝폴짝 이동한 뒤, 제자리에서 살짝 들썩임
@@ -2284,18 +2349,17 @@ func refresh_themes() -> void:
 	for c in themes_grid.get_children():
 		themes_grid.remove_child(c)
 		c.queue_free()
-	var total := 0
 	var highlighted := false
 	for k in Rules.THEME_ORDER.size():
 		var th: String = Rules.THEME_ORDER[k]
-		var score := theme_star_count(th)
-		total += score.x
+		var score := theme_progress(th)
 		var open := theme_open(th)
 		var current := open and not highlighted and not cleared(Rules.theme_levels(th)[-1])
 		highlighted = highlighted or current
 		var card := mk_btn("",select_theme.bind(th),themes_grid)
 		card.custom_minimum_size = Vector2(144,98)
-		card.accessibility_name = tr("%s 별 %d/%d") % [tr(Rules.TNAME[th]),score.x,score.y] if open else tr("%s 잠김") % tr(Rules.TNAME[th])
+		var progress_label := tr("%s 완료 %d/%d" if th == "tutorial" else "%s 별 %d/%d")
+		card.accessibility_name = progress_label % [tr(Rules.TNAME[th]), score.x, score.y] if open else tr("%s 잠김") % tr(Rules.TNAME[th])
 		var rim := GOLD if current else (WOOD if open else STONE_D)
 		card.add_theme_stylebox_override("normal",pix_box(rim))
 		card.add_theme_stylebox_override("hover",pix_box(GOLD_H if open else STONE_H))
@@ -2307,7 +2371,8 @@ func refresh_themes() -> void:
 		art.draw.connect(draw_theme.bind(art,k,open,current,score))
 		card.add_child(art)
 		theme_art.append(art)
-	theme_total.text = "%d / %d" % [total,Rules.LEVELS.size()*3]
+	var total := collection_stars()
+	theme_total.text = "%d / %d" % [total.x, total.y]
 
 func draw_theme(art: Control, k: int, open: bool, current: bool, score: Vector2i) -> void:
 	var th: String = Rules.THEME_ORDER[k]
@@ -2319,7 +2384,7 @@ func draw_theme(art: Control, k: int, open: bool, current: bool, score: Vector2i
 	var name_: String = Rules.TNAME[th]
 	art.draw_string(font_bold,Vector2(12,86),tr(name_),HORIZONTAL_ALIGNMENT_LEFT,-1,12,ink)
 	if open:
-		art.draw_texture(icon_tex("star"),Vector2(74,75))
+		art.draw_texture(icon_tex("check" if th == "tutorial" else "star"),Vector2(74,75))
 		art.draw_string(font_bold,Vector2(90,86),"%d/%d"%[score.x,score.y],HORIZONTAL_ALIGNMENT_RIGHT,44,12,ink)
 	else:
 		art.draw_texture(icon_x("lock",2),Vector2(112,72))
@@ -3018,14 +3083,13 @@ func refresh_settings(changed: Button = null) -> void:
 #  도미노 꾸밈(스킨): 속성마다 따로 3단계 (사용자 결정 12-15)
 #   0 기본 = 처음부터
 #   1 강화 = 그 속성 도미노로 적 30마리 처치
-#   2 최종 = 스테이지 모드 그 속성 테마 판 별 전부(무속성=노말, 불=용암, 물=연못, 전기=공장)
-#            또는 도전 모드 STAGE 18 도달
+#   2 최종 = 누적 50처치 + 해당 테마 왕 + 테마 별 (부족분은 도전 별로 보충)
 #   얻은 단계 중 하나를 골라 끼움 → 내 도미노 모양이 바뀜 (그림: art/skins, tools/skins/make_skins.py)
 # =====================================================================
 const SKIN_KEYS := ["none", "fire", "water", "elec"]
 const SKIN_THEME := {none = "normal", fire = "lava", water = "pond", elec = "elec"}
 const SKIN_KILLS := 30
-const SKIN_STAGE := 18
+const FINAL_KILLS := 50
 # 단계 이름 (속성마다 다름)
 const SKIN_NAMES := {none = ["석판", "금장", "왕관"], fire = ["불씨", "화염", "업화"], water = ["물방울", "물결", "심해"], elec = ["섬광", "번개", "뇌전"]}
 var skin_kills := {none = 0, fire = 0, water = 0, elec = 0}
@@ -3034,32 +3098,106 @@ var skin_seen := {none = 0, fire = 0, water = 0, elec = 0}   # 단계별 알림 
 var skins_box: Control
 var skins_tab := "none"
 var skin_reveals := {}
+var final_skins := {}
+var challenge_stars := 0
+var stars_earned := 0
+var skin_dialog: Control
+var last_star_run := ""
+var last_star_stage := 0
+var last_star_count := 0
 const SkinStand = preload("res://skin_stand.gd")
 
 func skey(el: String) -> String:
 	return "none" if el == "" else el
 
 # 테마의 별: [얻은 수, 전체 수]
+# 튜토리얼 별은 판별 기록에만 남기고 테마 진행도는 완료한 판 수로 표시한다.
+func theme_progress(th: String) -> Vector2i:
+	if th == "tutorial":
+		var levels := Rules.theme_levels(th)
+		return Vector2i(levels.filter(cleared).size(), levels.size())
+	return theme_star_count(th)
+
+func collection_stars() -> Vector2i:
+	var total := Vector2i.ZERO
+	for th in Rules.THEME_ORDER:
+		total += theme_star_count(th)
+	return total
+
 func theme_star_count(th: String) -> Vector2i:
+	if th == "tutorial":
+		return Vector2i.ZERO
 	var got := 0
 	var ls: Array = Rules.theme_levels(th)
 	for i in ls:
-		var b: int = int(stars.get(i, 0))
-		got += (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1)
+		got += star_n(int(stars.get(i, 0)))
 	return Vector2i(got, ls.size() * 3)
 
 var skin_dev_all := false   # 개발자: 꾸밈 전부 열기 (저장됨)
+func final_ready(k: String) -> bool:
+	return skin_kills[k] >= FINAL_KILLS and cleared(Rules.theme_levels(SKIN_THEME[k])[-1])
+
+func skin_price(k: String) -> int:
+	var score := theme_star_count(SKIN_THEME[k])
+	return ceili(maxi(0, score.y - score.x) / 2.0)
+
 func skin_open(k: String, tier: int) -> bool:
-	if skin_dev_all:
-		return true
-	match tier:
-		0:
-			return true
-		1:
-			return skin_kills[k] >= SKIN_KILLS
-		_:
-			var sc := theme_star_count(SKIN_THEME[k])
-			return (sc.y > 0 and sc.x >= sc.y) or best.stage >= SKIN_STAGE
+	if tier == 0: return true
+	if tier == 1: return skin_dev_all or skin_kills[k] >= SKIN_KILLS
+	return tier == 2 and (skin_dev_all or final_skins.has(k) or (final_ready(k) and skin_price(k) == 0))
+
+func can_buy_skin(k: String, price: int) -> bool:
+	return not skin_open(k, 2) and final_ready(k) and price > 0 and price == skin_price(k) and price <= challenge_stars
+
+func buy_skin(k: String, price: int) -> bool:
+	if not can_buy_skin(k, price): return false
+	challenge_stars -= price
+	final_skins[k] = true
+	var old: int = skin_seen[k]
+	skin_seen[k] |= 2
+	if write_save() == OK: return true
+	challenge_stars += price
+	final_skins.erase(k)
+	skin_seen[k] = old
+	say("저장 실패 · 도전 별 사용 취소")
+	return false
+
+func close_skin_dialog() -> void:
+	if skin_dialog:
+		skin_dialog.hide()
+		skin_dialog.queue_free()
+		skin_dialog = null
+
+func show_skin_dialog(k: String, reveal: bool) -> void:
+	var price := skin_price(k)
+	if skin_dialog or (not reveal and not can_buy_skin(k, price)): return
+	skin_dialog = dim_layer()
+	var layer := skin_dialog
+	var panel := preload("res://skin_unlock_panel.gd").new()
+	layer.get_child(1).add_child(panel)
+	var accept := func():
+		if skin_dialog != layer: return
+		close_skin_dialog()
+		if reveal:
+			equip_skin(k, 2)
+		elif buy_skin(k, price):
+			refresh_skins()
+			sfx.play("ting")
+			show_skin_dialog(k, true)
+	panel.setup(self, k, 2, SKIN_NAMES[k][2], theme_star_count(SKIN_THEME[k]), challenge_stars, reveal, accept, close_skin_dialog)
+	layer.show()
+
+func equip_skin(k: String, tier: int) -> void:
+	if not skin_open(k, tier): return
+	var previous: int = skin_eq[k]
+	skin_eq[k] = tier
+	board.skin_eq = skin_eq
+	if write_save() != OK:
+		skin_eq[k] = previous
+		say("장착 저장 실패")
+		return
+	sfx.equip_skin(k, tier)
+	refresh_skins()
 
 # 새로 열린 단계가 있으면 한 번만 알림
 func check_skin_unlocks() -> void:
@@ -3093,11 +3231,17 @@ func refresh_skins(animate_tab := false) -> void:
 	var t := shadow_label("도미노 꾸미기", Color("#facb42"))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	var owned := 0
-	for element in SKIN_KEYS:
-		for tier in 3:
-			owned += int(skin_open(element, tier))
-	head.add_child(res_label(tr("수집  %d / 12  ") % owned, Color("#f8e5bd")))
+	var badge := Control.new()
+	badge.custom_minimum_size = Vector2(101,22)
+	head.add_child(badge)
+	badge.draw.connect(func():
+		badge.draw_rect(Rect2(0,1,96,21),Color("181020"))
+		badge.draw_rect(Rect2(1,2,94,1),Color("705485"))
+		badge.draw_texture(icon_tex("star"),Vector2(6,5))
+		badge.draw_rect(Rect2(10,10,5,5),Color("803dc2"))
+		badge.draw_rect(Rect2(11,10,2,2),Color("fff3ff"))
+		badge.draw_string(font,Vector2(25,16),tr("도전 별"),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("eed8ff"))
+		badge.draw_string(font_bold,Vector2(61,16),str(challenge_stars),HORIZONTAL_ALIGNMENT_RIGHT,30,12,Color("ffe293")))
 	icon_btn("close", func(): skins_box.visible = false, head)
 	# 속성 탭
 	var tabs := HBoxContainer.new()
@@ -3130,17 +3274,10 @@ func refresh_skins(animate_tab := false) -> void:
 	var revealed := false
 	for tier in 3:
 		var unlocked := skin_open(k, tier)
-		var goals := []
-		if not unlocked:
-			if tier == 1:
-				var element: String = Rules.EL["" if k == "none" else k].n
-				goals.append([tr("%s으로 처치" if k == "none" else "%s로 처치") % tr(element), skin_kills[k], SKIN_KILLS])
-			else:
-				var sc := theme_star_count(theme_key)
-				goals.append([tr("%s 별") % tr(Rules.TNAME[theme_key]), sc.x, sc.y])
-				goals.append([tr("도전 단계"), best.stage, SKIN_STAGE])
 		var card := Button.new()
 		card.flat = true
+		if skin_eq[k] != tier:
+			card.set_meta("action_sfx", true)
 		card.disabled = not unlocked
 		card.focus_mode = Control.FOCUS_NONE
 		card.custom_minimum_size = Vector2(136, 174)
@@ -3150,18 +3287,20 @@ func refresh_skins(animate_tab := false) -> void:
 		card.add_child(stand)
 		var fresh := unlocked and skin_reveals.erase(k+str(tier))
 		revealed = revealed or fresh
-		stand.setup(board, k, tier, SKIN_NAMES[k][tier], goals, skin_eq[k] == tier, fresh)
-		card.pressed.connect(func():
-			if not skin_open(k, tier):
-				return
-			if skin_eq[k] == tier:
-				stand.replay()
-				return
-			skin_eq[k] = tier
-			board.skin_eq = skin_eq
-			write_save()
-			sfx.play("get_item", -6.0)
-			refresh_skins())
+		stand.setup(board, k, tier, SKIN_NAMES[k][tier], not unlocked, skin_eq[k] == tier, fresh)
+		if not unlocked:
+			var info := preload("res://skin_goal.gd").new()
+			card.add_child(info)
+			var boss := cleared(Rules.theme_levels(theme_key)[-1])
+			var payable := tier == 2 and can_buy_skin(k, skin_price(k))
+			info.setup(stand, theme_key, skin_kills[k], SKIN_KILLS if tier == 1 else FINAL_KILLS, theme_star_count(theme_key), boss, challenge_stars, skin_price(k), payable)
+			if payable:
+				card.disabled = false
+				card.pressed.connect(show_skin_dialog.bind(k, false))
+		else:
+			card.pressed.connect(func():
+				if skin_eq[k] == tier: stand.replay()
+				else: equip_skin(k, tier))
 	if revealed:
 		write_save()
 
@@ -3382,10 +3521,9 @@ func build_title() -> void:
 	foot.offset_right = -14
 	foot.offset_bottom = 37
 	foot.alignment = BoxContainer.ALIGNMENT_END
-	var fst := TextureRect.new()
-	fst.texture = icon_tex("star")
-	fst.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	foot.add_child(fst)
+	title_progress_icon = TextureRect.new()
+	title_progress_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	foot.add_child(title_progress_icon)
 	foot.add_theme_constant_override("separation", 4)
 	title_info = shadow_label("", Color("#e5cfa1"))
 	title_info.add_theme_color_override("font_color",Color("#fff1cc"))
@@ -3862,7 +4000,7 @@ func _process(delta: float) -> void:
 					sh = maxf(sh, 1.5 * (1 - (at - L) / 0.3))
 		for h in anim.hits:
 			if at >= h.t and at < h.t + 0.4:
-				var kl: bool = map.enemies[h.e].get("dead", false) and map.enemies[h.e].deadT == h.t
+				var kl: bool = h.kill
 				sh = maxf(sh, (9.0 if kl else (5.0 if h.dmg else 2.0)) * (1 - (at - h.t) / 0.4))
 	board.shake = sh
 	update_layout(delta, at, animating)
@@ -4220,6 +4358,8 @@ func _draw_overlay() -> void:
 			for unit in map.enemies:
 				if e.x==unit.x and e.y-unit.y in [1,2]:
 					top.x-=19
+		if e.get("star_target", false):
+			overlay.draw_texture(icon_tex("star"), top + Vector2(-8,-21))
 		var n: int = e.max
 		var pw := 6.0 if n <= 4 else 4.0
 		for i in n:
@@ -4738,6 +4878,7 @@ const ICONS := {
 	lock = ["..ooooo..", ".oszzzso.", ".os...so.", ".os...so.", "ooooooooo", "oyyyyyyyo", "oyyyoyyyo", "oyyyoyyyo", "odddddddo", "ooooooooo"],   # 자물쇠 (잠긴 테마): 쇠 고리 + 금 몸통
 	arrow_l = ["...o....", "..ozo...", ".ozzoooo", "ozzzzzzo", ".ozzoooo", "..ozo...", "...o...."],   # 뒤로 가기 (글꼴 ← 대신)
 	stud = [".ooo.", "olyyo", "oyyyo", "oyydo", ".ooo."],   # 금 징 (칸 제목 앞)
+	check = [".........oo..", "........ozzo.", ".......ozaao.", "......ozaao..", ".oo..ozaao...", "ozzoozaao....", "oazzzaao.....", ".oaaaao......", "..oaao.......", "...oo........"],
 	flag = ["oo.......", "osffffo..", "osfffffo.", "osffffo..", "osoooo...", "os.......", "os.......", "oo......."],
 }
 const RelicArt = preload("res://relic_art.gd")
@@ -5332,6 +5473,8 @@ func build_side() -> void:
 	tool_btns.hint = side_action("", func():
 		side_open = false
 		buy_hint(), actions)
+	tool_btns.retry.set_meta("action_sfx", true)
+	tool_btns.hint.set_meta("action_sfx", true)
 	price_action(tool_btns.retry, "다시 하기", RETRY_COST)
 	price_action(tool_btns.hint, "힌트", HINT_COST)
 	tool_btns.hint.accessibility_name = tr("힌트 %d코인") % HINT_COST

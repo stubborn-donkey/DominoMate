@@ -25,12 +25,15 @@ var surface = preload("res://domino_surface.gd").new()
 var reaction := ""
 
 var active := false
+const Legacy = preload("res://royal_legacy.gd")
 
 func update(d, tilt, t, now):
+	if tier == 3:
+		Legacy.attune(tilt.get_child(0), d.get("fallEl", "") if t >= 0 else "")
 	if not active and placed_at < 0 and (t < 0 or t >= 2.8):
 		return
 	active = t >= 0 and t < 2.8
-	surface.update(tilt.get_child(0), d.get("fallEl", ""), t, tier, d.x)
+	surface.update(tilt.get_child(0), d.get("fallEl", ""), t, mini(tier,2), d.x)
 	if t < 0:
 		if halo: halo.hide()
 		if plume: plume.hide()
@@ -50,7 +53,9 @@ func play(d,tilt,t,steam,shock):
 		hide()
 		return
 	prepare()
-	if tier==2 and multimesh.instance_count<160: multimesh.instance_count=160
+	var capacity := 224 if tier == 3 else 160
+	if tier >= 2 and multimesh.instance_count < capacity:
+		multimesh.instance_count = capacity
 	used=0
 	var el=d.get("fallEl",d.p.el)
 	var col=TONES[el]
@@ -66,10 +71,13 @@ func play(d,tilt,t,steam,shock):
 			spark(Vector3(.14*sin(5*j),1.45+.76*q+.15*sin(j),(.17+q*.44)*cos(j*7)),.13*(1-q),Color("#e5efff"),false)
 	if shock and t<.63:
 		bolt(Vector3(0,.18,-.63),Vector3(0,1.56,.42),seed,1-t/.63)
-	var final=tier==2
+	var final=tier>=2
 	var hit=1.0 if d.get("lean",false) else 1.25
 	var hot=Color("fff3a3") if el=="" else col[1]
 	var main=Color("ffac19") if el=="" else col[0]
+	if tier == 3 and el == "":
+		main = Color("ac70ff")
+		hot = Color("ffdf84")
 	if tier==0:
 		if el=="" and t>.55 and t<1.18:
 			for sign_ in [-1,1]:
@@ -84,6 +92,15 @@ func play(d,tilt,t,steam,shock):
 		finish_batch()
 		visible=used>0
 		return
+	if tier == 3 and t > .48 and t < hit:
+		# 넘어지는 윗모서리를 따라 백금색 잔상을 겹친다.
+		var sweep := smoothstep(.48, hit, t)
+		for side in [-1, 1]:
+			for j in 3:
+				var tip: Vector3 = tr * Vector3(-.26, h - j*.23, side*.44)
+				var wing := Vector3(-.25, .27, side*(.38-.08*j)) * sweep
+				segment(tip, tip+wing, .067-.011*j, hot if j == 0 else main)
+				segment(tip+wing, tip+wing*1.32, .043, WHITE)
 	if t>.4 and t<hit:
 		var u=(t-.4)/(hit-.4)
 		for s in [-1,1]:
@@ -105,6 +122,8 @@ func play(d,tilt,t,steam,shock):
 	if u>=0 and u<1.36:
 		var x=minf(h,Board.reach_of(d.p.k,d.dir)-.35)
 		var pos=Vector3(x,sqrt(maxf(0,h*h-x*x)),0) if d.get("lean",false) else Vector3(h,.1,0)
+		if tier == 3:
+			royal_impact(edge, u, main, hot, el == "")
 		if final and u<.82:shine(edge,el,u/.82)
 		var fade=1.-smoothstep(.33,1.,u)
 		var out=1.-pow(1.-u,3.)
@@ -240,3 +259,34 @@ func ignite(edge,q,index):
 	plume.position=edge+Vector3(-.17,.69,0)
 	plume.material_override.set_shader_parameter("age",q)
 	plume.show()
+
+# 보석의 충격파가 지면을 따라 퍼지고 왕관의 꼭짓점이 파편으로 흩어진다.
+func royal_impact(edge: Vector3, u: float, primary: Color, light: Color, neutral: bool) -> void:
+	var gold := Color("ffce54")
+	var center := Vector3(edge.x*.64, .16, 0)
+	var grow := 1.0 - pow(1.0 - minf(u*1.45,1.0), 3.0)
+	var fade := 1.0 - smoothstep(.36, .92, u)
+	if u < .92:
+		var radius := .31 + .82*grow
+		for i in 16:
+			var a := TAU*i/16.
+			var b := a + TAU/16.
+			var start := center + Vector3(cos(a),0,sin(a))*radius
+			var end := center + Vector3(cos(b),0,sin(b))*radius
+			segment(start,end,.074*fade, gold if i%4==0 else primary)
+	# 팔각 왕관은 바닥에 닿을 때만 보이고 다음 칸까지 남지 않는다.
+	for i in 8:
+		var angle := TAU*i/8.
+		var ray := Vector3(cos(angle),0,sin(angle))
+		var direction := ray.rotated(Vector3.UP,PI/8.)
+		var h := (.98 if i%2==0 else .65) * (1.0 if neutral else .81)
+		var peak := center + ray*(.33+.49*grow) + Vector3.UP*h*grow
+		if u < .92:
+			for side in [-1,1]:
+				var foot := center + ray.rotated(Vector3.UP,side*PI/8.)*(.29+.32*grow) + Vector3.UP*.23*grow
+				segment(foot,peak,.071*fade, gold if neutral else light)
+			spark(peak,.115*fade,WHITE,true)
+		if u > .22:
+			var q := (u-.22)/1.14
+			var shard := peak + direction*.36*q + Vector3.UP*(.75*q-1.24*q*q)
+			segment(shard,shard+ray*.067+Vector3.UP*.09,.09*(1.-q),gold if i%2 else primary)
