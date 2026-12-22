@@ -83,6 +83,10 @@ var themes_grid: GridContainer
 var theme_art: Array[Control] = []
 var theme_frame := 0
 var theme_total: Label
+var theme_heading: Label
+var pending_theme := ""
+const ThemeReveal = preload("res://theme_reveal.gd")
+var theme_reveal: ThemeReveal
 var cur_theme := "normal"  # 스테이지 고르기에서 보고 있는 테마
 var title_head: Label
 var flash_rect: ColorRect
@@ -1260,6 +1264,10 @@ func end_level() -> void:
 	if used <= pr:
 		got |= 4
 	var before: int = stars.get(level, 0)
+	if before0 == 0 and level + 1 < Rules.LEVELS.size():
+		var following := Rules.group_of(level + 1)
+		if following != Rules.group_of(level) and not theme_open(following):
+			pending_theme = following
 	stars[level] = before | got
 	if visit_on and not attempt_done:
 		record.stars = maxi(record.stars,star_n(got))
@@ -1411,6 +1419,9 @@ const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
+	if theme_reveal:
+		theme_reveal.finish()
+		return
 	if resume_panel:
 		resume_panel.back()
 		return
@@ -1646,6 +1657,8 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	if theme_reveal:
+		theme_reveal.finish()
 	tele_visit_end("menu")
 	close_stage_result()
 	anim = null
@@ -1787,6 +1800,7 @@ func open_dev() -> void:
 		dev_refresh_screen()
 		say("스테이지 모두 열림"), r2)
 	mk_btn("스테이지 초기화", func():
+		pending_theme = ""
 		stars.clear()
 		fails.clear()
 		lv_stats.clear()
@@ -2355,6 +2369,8 @@ func select_theme(th: String) -> void:
 	show_modal(tr("%s 잠김") % tr(Rules.TNAME[th]), tr("%s %d단계 클리어 시 해금") % [tr(Rules.TNAME[prev_theme]), count], [["확인",close_modal]], ["lock"])
 
 func refresh_themes() -> void:
+	if theme_reveal:
+		theme_reveal.finish()
 	theme_art.clear()
 	for c in themes_grid.get_children():
 		themes_grid.remove_child(c)
@@ -2383,6 +2399,11 @@ func refresh_themes() -> void:
 		theme_art.append(art)
 	var total := collection_stars()
 	theme_total.text = "%d / %d" % [total.x, total.y]
+	if pending_theme != "" and theme_open(pending_theme):
+		theme_reveal = ThemeReveal.new()
+		themes_box.add_child(theme_reveal)
+		theme_reveal.begin(self, pending_theme)
+		pending_theme = ""
 
 func draw_theme(art: Control, k: int, open: bool, current: bool, score: Vector2i) -> void:
 	var th: String = Rules.THEME_ORDER[k]
@@ -3468,7 +3489,7 @@ func build_title() -> void:
 	themes_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.add_child(themes_box)
 	selection_backdrop(themes_box)
-	selection_header(themes_box,"테마 선택","모드 선택","modes")
+	theme_heading = selection_header(themes_box,"테마 선택","모드 선택","modes")
 	var totals := HBoxContainer.new()
 	totals.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	totals.offset_left = -94
@@ -4650,6 +4671,11 @@ func scroll_drag(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _input(ev: InputEvent) -> void:
+	if theme_reveal:
+		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("ui_accept") or (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):
+			theme_reveal.finish()
+		get_viewport().set_input_as_handled()
+		return
 	# 말 정보를 보다가 보관함 위에서 손을 떼도 배치나 버튼 입력으로 넘기지 않는다.
 	if inspect_e != null and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
 		inspect_e = null

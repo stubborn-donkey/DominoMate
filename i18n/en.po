@@ -1740,3 +1740,6 @@ msgstr "Stage stars stay unchanged"
 
 msgid "왕궁에 아침이 돌아왔다"
 msgstr "Dawn returns to the palace"
+
+msgid "%s 개방"
+msgstr "%s unlocked"

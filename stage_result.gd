@@ -100,9 +100,12 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 		action("재도전", game.retry, true)
 	else:
 		action("재도전", game.retry)
-		action("다음 스테이지" if more else "스테이지 목록", func():
-			if more: game.enter_stage(next)
-			else: game.show_title(true), true)
+		if more:
+			action("다음 스테이지", func(): game.enter_stage(next), true)
+		elif game.pending_theme != "":
+			action("테마 선택", func(): game.show_screen("themes"), true)
+		else:
+			action("스테이지 목록", show_list, true)
 	inspect_btn = plain("판 보기", toggle_board)
 	replay_btn = plain("리플레이", func(): leave(game.replay))
 	advance(0.0)
