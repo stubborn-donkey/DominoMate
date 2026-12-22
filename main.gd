@@ -7,6 +7,7 @@ extends Node
 const STEP := 560.0    # 연쇄 1박자 = 0.56초
 const COST := 4        # 블럭 더 뽑기 값
 const HINT_COST := 2   # 도전 모드 힌트 값 (코인): 정답의 첫 도미노 하나를 보여 줌
+const SafeFile = preload("res://safe_file.gd")
 const RUN_PATH := "user://run.save"   # 도전 모드 중간 저장 (앱을 꺼도 이어하기)
 const RETRY_COST := 3  # 도전 모드 다시 하기 값 (코인). 체력은 판이 끝날 때 남은 적만큼만 줄어요
 const NAV_BTN := Vector2(92, 26)   # 화면 위 이동 버튼(← 처음 화면 · ← 모드 고르기 · ← 테마 고르기) 공통 크기
@@ -244,6 +245,8 @@ func _ready() -> void:
 				unlock_dev()
 			if a == "--skins":   # 시험용: 도미노 꾸미기 화면 열기
 				open_skins()
+			if a == "--credits":   # 시험용: 만든 사람들 창 열기
+				open_credits()
 			if a == "--settings":   # 시험용: 설정 창 열기
 				open_settings()
 			if a.begins_with("--guide="):   # 시험용: 가이드 N번 탭 열기
@@ -277,9 +280,7 @@ func save_run(kind: String) -> void:
 	var between := kind == "between"
 	var d := {kind = kind, stage = stage, hp = hp, max_hp = max_hp, coins = coins, relics = relics, run = run, uid = uid,
 		hint = hint_list, map = map if between else snap.map, hand = hand if between else snap.hand}
-	var f := FileAccess.open(RUN_PATH, FileAccess.WRITE)
-	if f:
-		f.store_var(d)
+	SafeFile.write(RUN_PATH, var_to_bytes(d))
 
 # ----- 힌트 (도전 모드만, 코인 HINT_COST개): 정답 도미노를 하나씩 반투명하게 보여 줌 -----
 #  이미 맞게 놓은 칸은 건너뛰고 다음 정답 칸을 보여 줌. 한 번 산 힌트는 다시 하기·이어하기에도 남음
@@ -349,8 +350,11 @@ const ResumePanel = preload("res://resume_panel.gd")
 var resume_panel: ResumePanel
 
 func read_run_save() -> Dictionary:
-	var f := FileAccess.open(RUN_PATH, FileAccess.READ)
-	var d = f.get_var() if f else null
+	var r := SafeFile.read(RUN_PATH)
+	var d = null
+	if r.ok:
+		# 예전 파일은 내용 앞에 길이 4바이트가 더 있음
+		d = bytes_to_var(r.body.slice(4) if r.old else r.body)
 	if not d is Dictionary or not d.has_all(["kind","stage","hp","max_hp","coins","relics","run","uid","hand","map"]):
 		return {}
 	if d.kind not in ["pushed","stage","between"] or not d.relics is Dictionary or not d.run is Dictionary:
@@ -1377,6 +1381,9 @@ func back_pressed() -> void:
 	if skins_box and skins_box.visible:
 		skins_box.visible = false
 		return
+	if credits_box and credits_box.visible:
+		credits_box.hide()
+		return
 	if settings and settings.visible:
 		settings.visible = false
 		return
@@ -1457,9 +1464,14 @@ func leave_run_result(restart: bool) -> void:
 # ----- 저장 (기기 안에 별 기록을 남김. 웹에서는 브라우저 저장소) -----
 const SAVE_PATH := "user://save.cfg"
 # 별은 판 이름표(예: normal_3)로 저장해서, 판 순서가 바뀌어도 기록이 섞이지 않아요
-func load_save() -> void:
+func read_save() -> ConfigFile:
+	var r := SafeFile.read(SAVE_PATH)
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) != OK:
+	return cf if r.ok and cf.parse(r.body.get_string_from_utf8()) == OK else null
+
+func load_save() -> void:
+	var cf := read_save()
+	if cf == null:
 		return
 	for i in Rules.LEVELS.size():
 		stars[i] = int(cf.get_value("stars2", Rules.level_id(i), 0))
@@ -1515,7 +1527,7 @@ func write_save() -> void:
 	cf.set_value("skins", "pending", skin_reveals)
 	if skin_dev_all:
 		cf.set_value("dev", "skins_all", true)
-	cf.save(SAVE_PATH)
+	SafeFile.write(SAVE_PATH, cf.encode_to_text().to_utf8_buffer(), true)
 
 func preview_on() -> bool:
 	if dev_on:
@@ -1537,7 +1549,10 @@ func theme_open(th: String) -> bool:
 	if k <= 0:
 		return true
 	var prev: Array = Rules.theme_levels(Rules.THEME_ORDER[k - 1])
-	return prev.size() > 0 and cleared(prev[-1])
+	if prev.size() > 0 and cleared(prev[-1]):
+		return true
+	# 앞 테마에 판이 새로 늘어나도 이미 깨 본 테마는 다시 잠그지 않음
+	return Rules.theme_levels(th).any(cleared)
 
 # 판이 열렸는지: 테마가 열렸고, 같은 테마의 앞 판을 깼으면
 func unlocked(i: int) -> bool:
@@ -1794,7 +1809,7 @@ func refresh_levels() -> void:
 	var n := ls.size()
 	lv_pos = [Vector2(50,32),Vector2(131,59),Vector2(211,38),Vector2(295,65),Vector2(382,42),Vector2(390,137),Vector2(304,147),Vector2(218,134),Vector2(137,148),Vector2(55,144)]
 	match cur_theme:
-		"tutorial": lv_pos=[Vector2(55,44),Vector2(162,55),Vector2(266,39),Vector2(375,59),Vector2(373,144),Vector2(265,134),Vector2(159,148),Vector2(54,142)]
+		"tutorial": lv_pos=[Vector2(55,44),Vector2(136,55),Vector2(218,40),Vector2(300,55),Vector2(384,46),Vector2(396,142),Vector2(328,133),Vector2(260,146),Vector2(192,134),Vector2(124,146),Vector2(54,142)]
 		"normal": lv_pos=[Vector2(50,33),Vector2(132,43),Vector2(214,43),Vector2(296,43),Vector2(380,43),Vector2(380,140),Vector2(296,140),Vector2(214,140),Vector2(137,147),Vector2(55,147)]
 		"elec": lv_pos=[Vector2(54,33),Vector2(138,48),Vector2(218,48),Vector2(296,48),Vector2(381,33),Vector2(381,144),Vector2(297,144),Vector2(214,144),Vector2(135,144),Vector2(55,147)]
 		"lava": lv_pos=[Vector2(54,33),Vector2(134,57),Vector2(211,34),Vector2(301,52),Vector2(388,39),Vector2(382,142),Vector2(298,132),Vector2(215,150),Vector2(136,140),Vector2(55,147)]
@@ -2161,8 +2176,8 @@ func roads():
 		var p:Vector2=lv_pos[k]
 		var done=k<lv_cur or lv_cur<0
 		var focus=k==lv_cur
-		var w=56 if k>7 else 48
-		if k>=8:
+		var w=56 if k>7 and cur_theme!="tutorial" else 48
+		if k>=8 and cur_theme!="tutorial":   # 테마 9·10번째 칸은 보스 (튜토리얼은 보스 없음)
 			var king := k==9
 			var w2 := 56 if king else 48
 			if focus:
@@ -2197,7 +2212,7 @@ func lv_draw() -> void:
 	if cur_theme=="pond": pond_scene()
 	else: landscape()
 	roads()
-	if lv_cur >= 8:
+	if lv_cur >= 8 and cur_theme != "tutorial":
 		var p:Vector2 = lv_pos[lv_cur]
 		var py:float = p.y- (44 if lv_cur==9 else 39) + roundf(sin(clock/270.0))
 		for j in 4:
@@ -2811,8 +2826,9 @@ var lang := "ko"
 var title_sub: Label
 
 func load_lang() -> void:
-	var cf := ConfigFile.new()
-	cf.load(SAVE_PATH)
+	var cf := read_save()
+	if cf == null:
+		cf = ConfigFile.new()
 	lang = cf.get_value("settings", "lang", "ko" if OS.get_locale_language() == "ko" else "en")
 	for a in OS.get_cmdline_user_args():   # 시험용: -- --lang=en
 		if a.begins_with("--lang="):
@@ -2834,6 +2850,18 @@ func redraw_all(n: Node) -> void:
 		n.queue_redraw()
 	for c in n.get_children():
 		redraw_all(c)
+
+const Credits = preload("res://credits.gd")
+var credits_box: Control
+
+func open_credits() -> void:
+	if credits_box == null:
+		credits_box = dim_layer()
+		var view := Credits.new()
+		credits_box.get_child(1).add_child(view)
+		view.setup(self, func(): credits_box.hide())
+	credits_box.move_to_front()
+	credits_box.show()
 
 func open_settings() -> void:
 	if settings == null:
@@ -2928,9 +2956,17 @@ func build_settings() -> void:
 	pp.add_theme_font_size_override("font_size", 12)
 	for st in ["font_color", "font_hover_color", "font_pressed_color"]:
 		pp.add_theme_color_override(st, Color("#b9a27a") if st == "font_color" else Color("#ffe3a0"))
-	pp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pp.pressed.connect(func(): OS.shell_open(PRIVACY_URL))
-	v.add_child(pp)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 20)
+	v.add_child(foot)
+	foot.add_child(pp)
+	var cr: Button = pp.duplicate(0)
+	cr.text = "만든 사람들"
+	cr.accessibility_name = "만든 사람들 열기"
+	cr.pressed.connect(open_credits)
+	foot.add_child(cr)
 
 func set_row(parent: Node, label: String) -> HBoxContainer:
 	var r := HBoxContainer.new()

@@ -1617,3 +1617,42 @@ msgstr "Stage List"
 
 msgid "결과 보기"
 msgstr "View Result"
+
+msgid "첫 물"
+msgstr "First Water"
+
+msgid "첫 전기"
+msgstr "First Spark"
+
+msgid "첫 불"
+msgstr "First Fire"
+
+msgid "물 도미노만 물을 건넘, 불 말은 물에 약함"
+msgstr "Only water crosses water; fire pieces are weak to it"
+
+msgid "전기는 전선을 타고 이어진 말을 모두 침"
+msgstr "Electricity runs along wires and hits every linked piece"
+
+msgid "불 도미노는 용암을 건너고 장작을 태움"
+msgstr "Fire dominoes cross lava and burn firewood"
+
+msgid "만든 사람들"
+msgstr "Credits"
+
+msgid "만든 사람들 열기"
+msgstr "Open credits"
+
+msgid "라이선스"
+msgstr "Licenses"
+
+msgid "소리"
+msgstr "Sounds"
+
+msgid "글꼴"
+msgstr "Font"
+
+msgid "게임 엔진"
+msgstr "Game Engine"
+
+msgid "엔진에 포함된 부품"
+msgstr "Engine Components"
