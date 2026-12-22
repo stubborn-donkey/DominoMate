@@ -1809,7 +1809,7 @@ func refresh_levels() -> void:
 	var n := ls.size()
 	lv_pos = [Vector2(50,32),Vector2(131,59),Vector2(211,38),Vector2(295,65),Vector2(382,42),Vector2(390,137),Vector2(304,147),Vector2(218,134),Vector2(137,148),Vector2(55,144)]
 	match cur_theme:
-		"tutorial": lv_pos=[Vector2(55,44),Vector2(136,55),Vector2(218,40),Vector2(300,55),Vector2(384,46),Vector2(396,142),Vector2(328,133),Vector2(260,146),Vector2(192,134),Vector2(124,146),Vector2(54,142)]
+		"tutorial": lv_pos=[Vector2(55,44),Vector2(121,55),Vector2(187,40),Vector2(253,55),Vector2(319,42),Vector2(385,50),Vector2(396,142),Vector2(328,133),Vector2(260,146),Vector2(192,134),Vector2(124,146),Vector2(54,142)]
 		"normal": lv_pos=[Vector2(50,33),Vector2(132,43),Vector2(214,43),Vector2(296,43),Vector2(380,43),Vector2(380,140),Vector2(296,140),Vector2(214,140),Vector2(137,147),Vector2(55,147)]
 		"elec": lv_pos=[Vector2(54,33),Vector2(138,48),Vector2(218,48),Vector2(296,48),Vector2(381,33),Vector2(381,144),Vector2(297,144),Vector2(214,144),Vector2(135,144),Vector2(55,147)]
 		"lava": lv_pos=[Vector2(54,33),Vector2(134,57),Vector2(211,34),Vector2(301,52),Vector2(388,39),Vector2(382,142),Vector2(298,132),Vector2(215,150),Vector2(136,140),Vector2(55,147)]
