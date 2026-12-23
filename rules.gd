@@ -914,6 +914,10 @@ class Gen:
 	var n_door := 0
 	var n_ball := 0
 	var link_pc := {}   # 연쇄 중간에 놓인 말 자리 → 말 모양
+	# 길을 만드는 동안에는 바뀐 칸만 적어 두고, 길이 다 이어진 뒤에 판 전체를 만듦 (대부분 중간에 실패해서 아주 많이 아낌)
+	var ground := {}    # 칸 번호 → 지형
+	var starts := []    # 밀기 칸 번호
+	var mirrors := {}   # 반사벽 칸 번호 → 기울기
 
 	func key(x: int, y: int) -> int:
 		return y * W + x
@@ -935,7 +939,7 @@ class Gen:
 		res[key(p.x, p.y)] = true
 
 	func setc(p: Vector2i, t: String) -> void:
-		cells[key(p.x, p.y)].t = t
+		ground[key(p.x, p.y)] = t
 
 	# 테마 지형을 정답 길에 끼워 넣기. t=도미노가 칠 칸, f=앞, s=옆
 	# 성공하면 {c=다음 위치, d=새 방향}, "stop"이면 그 줄 끝, null이면 실패(보통 길로)
@@ -1096,12 +1100,285 @@ class Gen:
 				if inb(x + dv.x, y + dv.y) and not res.has(key(x + dv.x, y + dv.y)):
 					fr.append(key(x + dv.x, y + dv.y))
 
+	# 밀기 칸에서 시작하는 줄 하나 만들기. 성공하면 도미노 목록, 막히면 null
+	func line(ti: int, nb: int, avail: Array, pre: float, exact: bool):
+		var aim = boss if ti < nb else null   # 이 줄이 노리는 보스 (없으면 보통 줄)
+		var left: int = cfg.ch - ti - 1
+		var max_s: int = avail.size() - left
+		var steps: int = cfg.len[0] + Rules.R(cfg.len[1] - cfg.len[0] + 1)
+		steps = mini(steps, int(floor(max_s / (1.0 - pre))))
+		# 정확히 맞추기(도전 모드 필요 개수): 마지막 줄은 남은 도미노를 다 쓸 때까지 이어 감
+		var last_line: bool = exact and ti == cfg.ch - 1
+		if last_line:
+			steps = 99
+		if exact and avail.size() <= left:
+			return null   # 남은 줄마다 내 도미노가 하나씩은 있어야 함
+		if steps < 1:
+			return null
+		var sp := Vector2i.ZERO
+		var tries := 0
+		while true:
+			sp = Vector2i(Rules.R(W), Rules.R(H))
+			tries += 1
+			var bad := not is_free(sp) or (boss != null and absi(sp.x - boss.x) + absi(sp.y - boss.y) < 3)
+			if not bad or tries >= 60:
+				break
+		if not is_free(sp):
+			return null
+		rs(sp)
+		starts.append(key(sp.x, sp.y))
+		var c := sp
+		var d := Rules.R(4) * 2
+		var hit_boss := false
+		var prev_k := ""
+		var cel := ""
+		var turn := []
+		var i := 0
+		var hf := -1   # 이 칸의 도미노가 맞게 될 방향 (-1 = 아무 방향이나: 밀기 칸)
+		while i < steps and not hit_boss:
+			if last_line and avail.is_empty():
+				break   # 마지막 도미노까지 다 놓음
+			var fx: bool = i > 0 and prev_k != "split" and pre > 0 and randf() < pre
+			if last_line and avail.size() <= 1:
+				fx = false   # 마지막 한 개는 내 도미노로 끝냄
+			if fx:
+				if hf >= 0:
+					d = hf
+			elif aim != null:
+				var o := [0, 1, 2, 3, 4, 5, 6, 7]
+				if hf >= 0:
+					o = o.filter(func(a): return Rules.dir_diff(a, hf) <= 1)
+				o.shuffle()
+				var bd := func(a): return maxi(absi(c.x + D8[a].x - boss.x), absi(c.y + D8[a].y - boss.y))
+				o.sort_custom(func(a, b): return bd.call(a) < bd.call(b))
+				d = o[0] if randf() < 0.8 else o[1]
+			elif hf >= 0:
+				# 꺾기: 맞는 방향에서 45도까지만 (등을 맞아야 넘어지니까)
+				d = hf
+				if randf() < 0.45:
+					d = (hf + (1 if randf() < 0.5 else 7)) % 8
+			var pi := -1
+			var p: Dictionary
+			if fx:
+				# 모든 테마에서 기본형 위주로 뽑고, 실제 경로와 정답은 아래에서 검증한다.
+				var roll := randf()
+				p = FIXP if roll < 0.6 else (FIXB if roll < 0.8 else FIXS)
+			else:
+				if avail.is_empty():
+					return null
+				pi = avail.pop_back()
+				p = hand[pi]
+			turn.append({x = c.x, y = c.y, pi = pi, dir = d, fixed = fx, fp = p})
+			prev_k = p.k
+			if p.el != "":
+				cel = "" if (cel == "fire" and p.el == "water") or (cel == "water" and p.el == "fire") else p.el
+			# 정확히 맞추기 모드: 가려는 칸이 막혔으면 넘어질 수 있는 다른 방향(맞는 방향에서 45도까지)으로 틀어 봄
+			#  (줄이 길어지면 벽·맵 끝에 부딪혀 실패하는 일이 많아서)
+			if exact and aim == null and not fits(p.k, c, d):
+				var alts := [0, 1, 2, 3, 4, 5, 6, 7].filter(func(a): return a != d and (hf < 0 or Rules.dir_diff(a, hf) <= 1))
+				alts.shuffle()
+				for a in alts:
+					if fits(p.k, c, a):
+						d = a
+						turn[-1].dir = d
+						break
+			var f: Vector2i = D8[d]
+			var s := Vector2i(-f.y, f.x)
+			var last := i == steps - 1 or (last_line and avail.is_empty())
+			if p.k == "n":
+				var t := c + f
+				if isb(t):
+					hit_boss = true
+					break
+				if not is_free(t):
+					return null
+				# 연쇄 중간의 말: 맞아서 쓰러지며 말 모양대로 다음 칸을 침
+				if not last and boss == null and randf() < cfg.get("link", 0.3):
+					var r2 = link_step(t, d, i, steps)
+					if typeof(r2) == TYPE_STRING and r2 == "stop":
+						break
+					if typeof(r2) == TYPE_DICTIONARY:
+						c = r2.c
+						hf = r2.hf
+						d = hf
+						i += 1
+						continue
+				if not last and aim == null and d % 2 == 0 and cel != "" and THE.get(cfg.th, "") == cel and randf() < cfg.get("sp", 0.0):
+					var r = themed(t, f, s, i, steps)
+					if typeof(r) == TYPE_STRING and r == "stop":
+						break
+					if typeof(r) == TYPE_DICTIONARY:
+						c = r.c
+						hf = d
+						if r.has("d") and r.d >= 0:
+							d = r.d
+							hf = r.d
+						i += 1
+						continue
+				if not last and aim == null and cfg.get("ball", 0.0) > 0 and randf() < cfg.get("ball", 0.0):
+					var L := 2 + Rules.R(3)
+					var ok := true
+					for j in range(1, L + 2):
+						if not is_free(t + f * j):
+							ok = false
+					# 반사벽: 구슬이 굴러가다 비스듬한 벽에 맞고 90도 꺾임
+					var mp := Vector2i(-99, -99)
+					var nv := f
+					var L2 := 0
+					if ok and d % 2 == 0 and randf() < cfg.get("mir", 0.0):
+						mp = t + f * (L + 1)
+						nv = s * (1 if randf() < 0.5 else -1)
+						L2 = 1 + Rules.R(3)
+						if not is_free(mp):
+							mp = Vector2i(-99, -99)
+						else:
+							for j in range(1, L2 + 2):
+								if not is_free(mp + nv * j):
+									mp = Vector2i(-99, -99)
+									break
+						if mp.x == -99:
+							nv = f
+					if ok:
+						balls.append({x = t.x, y = t.y})
+						n_ball += 1
+						rs(t)
+						for j in range(1, L + 1):
+							rs(t + f * j)
+						# 버튼: 구슬이 굴러 지나가는 칸에 (지나가면 눌려서 문이 열림)
+						if sw_line < 0 and aim == null and randf() < cfg.get("door", 0.0):
+							setc(t + f * (1 + Rules.R(L)), "sw")
+							sw_line = ti
+						var z := t + f * (L + 1)
+						if mp.x != -99:
+							setc(mp, "mir")
+							mirrors[key(mp.x, mp.y)] = 0 if Rules.reflect(f, 0) == nv else 1
+							rs(mp)
+							n_mir += 1
+							for j in range(1, L2 + 1):
+								rs(mp + nv * j)
+							z = mp + nv * (L2 + 1)
+						if randf() < 0.4 or i >= steps - 2:
+							ph(z)
+							break
+						rs(z)
+						c = z
+						hf = D8.find(nv)
+						d = hf
+						i += 1
+						continue
+				if last:
+					if aim != null:
+						return null
+					if cfg.th == "elec" and cel == "elec" and randf() < 0.7:
+						puddle(t)
+					else:
+						ph(t)
+				else:
+					rs(t)
+					c = t
+					hf = d
+			elif p.k == "big":
+				var a := c + f
+				var b := c + f * 2
+				if isb(a) or isb(b):
+					var o := b if isb(a) else a
+					if inb(o.x, o.y):
+						if not is_free(o):
+							return null
+						if randf() < 0.5:
+							ph(o)
+						else:
+							rs(o)
+					hit_boss = true
+					break
+				if not is_free(a) or not is_free(b):
+					return null
+				if last:
+					if aim != null:
+						return null
+					ph(a)
+					ph(b)
+				else:
+					var r := randf()
+					if sw_line == ti and n_door == 0 and d % 2 == 0 and randf() < 0.7:
+						# 문: 버튼을 지난 뒤, 2칸 도미노가 열린 문 칸을 넘어 다음 칸을 침
+						setc(a, "door")
+						rs(a)
+						n_door += 1
+					elif r < 0.45:
+						setc(a, "hole")
+						rs(a)
+					elif r < 0.75:
+						ph(a)
+					else:
+						rs(a)
+					rs(b)
+					c = b
+					hf = d
+			else:
+				var b1: Vector2i = c + D8[(d + 1) % 8]
+				var b2: Vector2i = c + D8[(d + 7) % 8]
+				if isb(b1) or isb(b2):
+					var o := b2 if isb(b1) else b1
+					if inb(o.x, o.y):
+						if not is_free(o):
+							return null
+						ph(o)
+					hit_boss = true
+					break
+				if not is_free(b1) or not is_free(b2):
+					return null
+				if last:
+					if aim != null:
+						return null
+					ph(b1)
+					ph(b2)
+				else:
+					var e1 := b1
+					var n1 := b2
+					if randf() >= 0.5:
+						e1 = b2
+						n1 = b1
+					if randf() < 0.7:
+						ph(e1)
+					else:
+						rs(e1)
+					rs(n1)
+					hf = D8.find(n1 - c)
+					c = n1
+			i += 1
+		if aim != null and not hit_boss:
+			return null
+		return turn
+
+	# 줄이 막히면 판을 처음부터 다시 만들지 않고, 그 줄을 놓기 전으로 되돌려 그 줄만 다시 해 봄
+	func line_or_retry(ti: int, nb: int, avail: Array, pre: float, exact: bool):
+		var tries: int = cfg.get("line_tries", 1)
+		if tries <= 1:
+			return line(ti, nb, avail, pre, exact)
+		var old := [res.duplicate(), phs.duplicate(), balls.duplicate(), link_pc.duplicate(), ground.duplicate(), starts.duplicate(), mirrors.duplicate(), avail.duplicate()]
+		var nums := [n_mir, sw_line, n_door, n_ball]
+		for a in tries:
+			var turn = line(ti, nb, avail, pre, exact)
+			if turn != null:
+				return turn
+			res = old[0].duplicate()
+			phs = old[1].duplicate()
+			balls = old[2].duplicate()
+			link_pc = old[3].duplicate()
+			ground = old[4].duplicate()
+			starts = old[5].duplicate()
+			mirrors = old[6].duplicate()
+			avail.assign(old[7])
+			n_mir = nums[0]
+			sw_line = nums[1]
+			n_door = nums[2]
+			n_ball = nums[3]
+		return null
+
 	func try_gen(strict: bool):
 		W = cfg.W
 		H = cfg.H
-		cells = []
-		for i in W * H:
-			cells.append({t = "f", push = false})
 		var sol := []
 		var avail := []
 		for i in hand.size():
@@ -1124,254 +1401,17 @@ class Gen:
 		# 보스판: 앞의 boss_lines 줄만 보스로 가고, 나머지 줄은 졸개를 쳐요
 		var nb: int = cfg.get("boss_lines", cfg.ch)
 		for ti in cfg.ch:
-			var aim = boss if ti < nb else null   # 이 줄이 노리는 보스 (없으면 보통 줄)
-			var left: int = cfg.ch - ti - 1
-			var max_s: int = avail.size() - left
-			var steps: int = cfg.len[0] + Rules.R(cfg.len[1] - cfg.len[0] + 1)
-			steps = mini(steps, int(floor(max_s / (1.0 - pre))))
-			# 정확히 맞추기(도전 모드 필요 개수): 마지막 줄은 남은 도미노를 다 쓸 때까지 이어 감
-			var last_line: bool = exact and ti == cfg.ch - 1
-			if last_line:
-				steps = 99
-			if exact and avail.size() <= left:
-				return null   # 남은 줄마다 내 도미노가 하나씩은 있어야 함
-			if steps < 1:
-				return null
-			var sp := Vector2i.ZERO
-			var tries := 0
-			while true:
-				sp = Vector2i(Rules.R(W), Rules.R(H))
-				tries += 1
-				var bad := not is_free(sp) or (boss != null and absi(sp.x - boss.x) + absi(sp.y - boss.y) < 3)
-				if not bad or tries >= 60:
-					break
-			if not is_free(sp):
-				return null
-			rs(sp)
-			cells[key(sp.x, sp.y)].push = true
-			var c := sp
-			var d := Rules.R(4) * 2
-			var hit_boss := false
-			var prev_k := ""
-			var cel := ""
-			var turn := []
-			var i := 0
-			var hf := -1   # 이 칸의 도미노가 맞게 될 방향 (-1 = 아무 방향이나: 밀기 칸)
-			while i < steps and not hit_boss:
-				if last_line and avail.is_empty():
-					break   # 마지막 도미노까지 다 놓음
-				var fx: bool = i > 0 and prev_k != "split" and pre > 0 and randf() < pre
-				if last_line and avail.size() <= 1:
-					fx = false   # 마지막 한 개는 내 도미노로 끝냄
-				if fx:
-					if hf >= 0:
-						d = hf
-				elif aim != null:
-					var o := [0, 1, 2, 3, 4, 5, 6, 7]
-					if hf >= 0:
-						o = o.filter(func(a): return Rules.dir_diff(a, hf) <= 1)
-					o.shuffle()
-					var bd := func(a): return maxi(absi(c.x + D8[a].x - boss.x), absi(c.y + D8[a].y - boss.y))
-					o.sort_custom(func(a, b): return bd.call(a) < bd.call(b))
-					d = o[0] if randf() < 0.8 else o[1]
-				elif hf >= 0:
-					# 꺾기: 맞는 방향에서 45도까지만 (등을 맞아야 넘어지니까)
-					d = hf
-					if randf() < 0.45:
-						d = (hf + (1 if randf() < 0.5 else 7)) % 8
-				var pi := -1
-				var p: Dictionary
-				if fx:
-					# 모든 테마에서 기본형 위주로 뽑고, 실제 경로와 정답은 아래에서 검증한다.
-					var roll := randf()
-					p = FIXP if roll < 0.6 else (FIXB if roll < 0.8 else FIXS)
-				else:
-					if avail.is_empty():
-						return null
-					pi = avail.pop_back()
-					p = hand[pi]
-				turn.append({x = c.x, y = c.y, pi = pi, dir = d, fixed = fx, fp = p})
-				prev_k = p.k
-				if p.el != "":
-					cel = "" if (cel == "fire" and p.el == "water") or (cel == "water" and p.el == "fire") else p.el
-				# 정확히 맞추기 모드: 가려는 칸이 막혔으면 넘어질 수 있는 다른 방향(맞는 방향에서 45도까지)으로 틀어 봄
-				#  (줄이 길어지면 벽·맵 끝에 부딪혀 실패하는 일이 많아서)
-				if exact and aim == null and not fits(p.k, c, d):
-					var alts := [0, 1, 2, 3, 4, 5, 6, 7].filter(func(a): return a != d and (hf < 0 or Rules.dir_diff(a, hf) <= 1))
-					alts.shuffle()
-					for a in alts:
-						if fits(p.k, c, a):
-							d = a
-							turn[-1].dir = d
-							break
-				var f: Vector2i = D8[d]
-				var s := Vector2i(-f.y, f.x)
-				var last := i == steps - 1 or (last_line and avail.is_empty())
-				if p.k == "n":
-					var t := c + f
-					if isb(t):
-						hit_boss = true
-						break
-					if not is_free(t):
-						return null
-					# 연쇄 중간의 말: 맞아서 쓰러지며 말 모양대로 다음 칸을 침
-					if not last and boss == null and randf() < cfg.get("link", 0.3):
-						var r2 = link_step(t, d, i, steps)
-						if typeof(r2) == TYPE_STRING and r2 == "stop":
-							break
-						if typeof(r2) == TYPE_DICTIONARY:
-							c = r2.c
-							hf = r2.hf
-							d = hf
-							i += 1
-							continue
-					if not last and aim == null and d % 2 == 0 and cel != "" and THE.get(cfg.th, "") == cel and randf() < cfg.get("sp", 0.0):
-						var r = themed(t, f, s, i, steps)
-						if typeof(r) == TYPE_STRING and r == "stop":
-							break
-						if typeof(r) == TYPE_DICTIONARY:
-							c = r.c
-							hf = d
-							if r.has("d") and r.d >= 0:
-								d = r.d
-								hf = r.d
-							i += 1
-							continue
-					if not last and aim == null and cfg.get("ball", 0.0) > 0 and randf() < cfg.get("ball", 0.0):
-						var L := 2 + Rules.R(3)
-						var ok := true
-						for j in range(1, L + 2):
-							if not is_free(t + f * j):
-								ok = false
-						# 반사벽: 구슬이 굴러가다 비스듬한 벽에 맞고 90도 꺾임
-						var mp := Vector2i(-99, -99)
-						var nv := f
-						var L2 := 0
-						if ok and d % 2 == 0 and randf() < cfg.get("mir", 0.0):
-							mp = t + f * (L + 1)
-							nv = s * (1 if randf() < 0.5 else -1)
-							L2 = 1 + Rules.R(3)
-							if not is_free(mp):
-								mp = Vector2i(-99, -99)
-							else:
-								for j in range(1, L2 + 2):
-									if not is_free(mp + nv * j):
-										mp = Vector2i(-99, -99)
-										break
-							if mp.x == -99:
-								nv = f
-						if ok:
-							balls.append({x = t.x, y = t.y})
-							n_ball += 1
-							rs(t)
-							for j in range(1, L + 1):
-								rs(t + f * j)
-							# 버튼: 구슬이 굴러 지나가는 칸에 (지나가면 눌려서 문이 열림)
-							if sw_line < 0 and aim == null and randf() < cfg.get("door", 0.0):
-								setc(t + f * (1 + Rules.R(L)), "sw")
-								sw_line = ti
-							var z := t + f * (L + 1)
-							if mp.x != -99:
-								setc(mp, "mir")
-								cells[key(mp.x, mp.y)].m = 0 if Rules.reflect(f, 0) == nv else 1
-								rs(mp)
-								n_mir += 1
-								for j in range(1, L2 + 1):
-									rs(mp + nv * j)
-								z = mp + nv * (L2 + 1)
-							if randf() < 0.4 or i >= steps - 2:
-								ph(z)
-								break
-							rs(z)
-							c = z
-							hf = D8.find(nv)
-							d = hf
-							i += 1
-							continue
-					if last:
-						if aim != null:
-							return null
-						if cfg.th == "elec" and cel == "elec" and randf() < 0.7:
-							puddle(t)
-						else:
-							ph(t)
-					else:
-						rs(t)
-						c = t
-						hf = d
-				elif p.k == "big":
-					var a := c + f
-					var b := c + f * 2
-					if isb(a) or isb(b):
-						var o := b if isb(a) else a
-						if inb(o.x, o.y):
-							if not is_free(o):
-								return null
-							if randf() < 0.5:
-								ph(o)
-							else:
-								rs(o)
-						hit_boss = true
-						break
-					if not is_free(a) or not is_free(b):
-						return null
-					if last:
-						if aim != null:
-							return null
-						ph(a)
-						ph(b)
-					else:
-						var r := randf()
-						if sw_line == ti and n_door == 0 and d % 2 == 0 and randf() < 0.7:
-							# 문: 버튼을 지난 뒤, 2칸 도미노가 열린 문 칸을 넘어 다음 칸을 침
-							setc(a, "door")
-							rs(a)
-							n_door += 1
-						elif r < 0.45:
-							setc(a, "hole")
-							rs(a)
-						elif r < 0.75:
-							ph(a)
-						else:
-							rs(a)
-						rs(b)
-						c = b
-						hf = d
-				else:
-					var b1: Vector2i = c + D8[(d + 1) % 8]
-					var b2: Vector2i = c + D8[(d + 7) % 8]
-					if isb(b1) or isb(b2):
-						var o := b2 if isb(b1) else b1
-						if inb(o.x, o.y):
-							if not is_free(o):
-								return null
-							ph(o)
-						hit_boss = true
-						break
-					if not is_free(b1) or not is_free(b2):
-						return null
-					if last:
-						if aim != null:
-							return null
-						ph(b1)
-						ph(b2)
-					else:
-						var e1 := b1
-						var n1 := b2
-						if randf() >= 0.5:
-							e1 = b2
-							n1 = b1
-						if randf() < 0.7:
-							ph(e1)
-						else:
-							rs(e1)
-						rs(n1)
-						hf = D8.find(n1 - c)
-						c = n1
-				i += 1
-			if aim != null and not hit_boss:
+			var turn = line_or_retry(ti, nb, avail, pre, exact)
+			if turn == null:
 				return null
 			sol.append(turn)
+		cells = []
+		for i in W * H:
+			cells.append({t = ground.get(i, "f"), push = false})
+		for k in starts:
+			cells[k].push = true
+		for k in mirrors:
+			cells[k].m = mirrors[k]
 		# 스위치만 있고 문이 없으면 스위치를 보통 칸으로 되돌림
 		if sw_line >= 0 and n_door == 0:
 			for c in cells:
@@ -1696,15 +1736,20 @@ static func gen_level(i: int) -> Dictionary:
 	randomize()
 	return r
 
-# 이만큼 시도했으면 그때까지 나온 맵 가운데 고름 (폰 웹에서 화면이 오래 멈추지 않게)
-const GEN_ENOUGH := 1500
+# 막힌 줄만 LINE_TRIES번까지 다시 해 봐서, 처음부터 다시 만들 때보다 같은 시간에 10배쯤 많은 맵이 나옴
+#  그래서 고를 장 수(want)를 다 채우고도 폰 웹에서 화면이 오래 멈추지 않음
+const LINE_TRIES := 10
+const GEN_TRIES := 600
 # 여러 장 만들어 보고 가장 어려운 맵 (못 만들면 null)
 static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int):
 	var want := mini(4 + lap * 4, 24)
+	if cfg.get("boss", false):
+		want *= 2   # 보스 맵은 서로 비슷비슷해서, 더 많이 만들어 봐야 어려운 맵이 나옴
 	var best = null
 	var best_sc := -1
 	var got := 0
-	for a in 6000:
+	cfg.line_tries = LINE_TRIES
+	for a in GEN_TRIES:
 		var r = try_gen(st, cfg, hand, false, relics)
 		if r == null:
 			continue
@@ -1713,7 +1758,7 @@ static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, 
 			best = r
 			best_sc = sc
 		got += 1
-		if got >= want or a >= GEN_ENOUGH:
+		if got >= want:
 			break
 	return best
 
