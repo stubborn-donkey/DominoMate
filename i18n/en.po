@@ -1885,14 +1885,14 @@ msgstr "Free hint"
 msgid "힌트 도전 별 %d개"
 msgstr "Hint, %d challenge star(s)"
 
-msgid "도전 별 %d"
-msgstr "Stars %d"
-
 msgid "도전 모드에서 별 획득"
 msgstr "Earn stars in Challenge"
 
 msgid "건너뛰기"
 msgstr "Skip"
 
-msgid "맞는 도미노만 남김"
-msgstr "Correct dominoes kept"
+msgid "힌트를 쓰면 '첫 도전' 별 획득 불가"
+msgstr "Hints forfeit the First try star"
+
+msgid "힌트 보기"
+msgstr "Show Hint"
