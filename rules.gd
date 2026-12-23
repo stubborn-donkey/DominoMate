@@ -1101,16 +1101,19 @@ class Gen:
 					fr.append(key(x + dv.x, y + dv.y))
 
 	# 밀기 칸에서 시작하는 줄 하나 만들기. 성공하면 도미노 목록, 막히면 null
-	func line(ti: int, nb: int, avail: Array, pre: float, exact: bool):
-		var aim = boss if ti < nb else null   # 이 줄이 노리는 보스 (없으면 보통 줄)
+	func line(ti: int, to_boss: bool, avail: Array, pre: float, exact: bool):
+		var goal = boss if to_boss else null   # 이 줄이 마지막에 쳐야 하는 보스 (없으면 보통 줄)
+		var aim = goal                         # 지금 보스 쪽으로 가는 중인지
+		# 도전 보스판: 보스로 가는 줄도 처음 몇 칸은 돌아다니며 졸개를 침
+		var roam: int = Rules.R(4) if exact and goal != null else 0
 		var left: int = cfg.ch - ti - 1
 		var max_s: int = avail.size() - left
 		var steps: int = cfg.len[0] + Rules.R(cfg.len[1] - cfg.len[0] + 1)
 		steps = mini(steps, int(floor(max_s / (1.0 - pre))))
 		# 정확히 맞추기(도전 모드 필요 개수): 마지막 줄은 남은 도미노를 다 쓸 때까지 이어 감
 		var last_line: bool = exact and ti == cfg.ch - 1
-		if last_line:
-			steps = 99
+		if last_line or (exact and goal != null):
+			steps = 99   # 보스로 가는 줄은 보스를 치면 끝남
 		if exact and avail.size() <= left:
 			return null   # 남은 줄마다 내 도미노가 하나씩은 있어야 함
 		if steps < 1:
@@ -1138,6 +1141,20 @@ class Gen:
 		while i < steps and not hit_boss:
 			if last_line and avail.is_empty():
 				break   # 마지막 도미노까지 다 놓음
+			if exact and goal != null:
+				if avail.size() <= left:
+					return null   # 뒤에 올 줄의 몫까지 쓰게 됨
+				# 마지막 줄은 남은 도미노가 보스까지 갈 만큼만 남았을 때, 다른 줄은 roam칸 뒤에 보스 쪽으로
+				var far := maxi(absi(c.x - boss.x), absi(c.y - boss.y))
+				if last_line:
+					var reach := 0   # 남은 도미노를 곧게 놓으면 갈 수 있는 칸 수
+					for a in avail:
+						reach += 2 if hand[a].k == "big" else 1
+					if reach < far:
+						return null
+					aim = goal if reach <= far + 1 else null
+				else:
+					aim = goal if i >= roam else null
 			var fx: bool = i > 0 and prev_k != "split" and pre > 0 and randf() < pre
 			if last_line and avail.size() <= 1:
 				fx = false   # 마지막 한 개는 내 도미노로 끝냄
@@ -1193,7 +1210,7 @@ class Gen:
 				if not is_free(t):
 					return null
 				# 연쇄 중간의 말: 맞아서 쓰러지며 말 모양대로 다음 칸을 침
-				if not last and boss == null and randf() < cfg.get("link", 0.3):
+				if not last and (boss == null or (exact and aim == null)) and randf() < cfg.get("link", 0.3):
 					var r2 = link_step(t, d, i, steps)
 					if typeof(r2) == TYPE_STRING and r2 == "stop":
 						break
@@ -1347,10 +1364,13 @@ class Gen:
 					hf = D8.find(n1 - c)
 					c = n1
 			i += 1
-		if aim != null and not hit_boss:
+		if goal != null and not hit_boss:
 			return null
+		if last_line and goal != null and not avail.is_empty():
+			return null   # 보스를 너무 일찍 쳐서 도미노가 남음
 		return turn
 
+	const LAST_KING_TRIES := 5   # 마지막 줄이 보스로 갈 때는 이만큼 더 많이 다시 해 봄
 	const EL_KEYS := ["fire", "water", "elec"]
 	# 이 순서로 약점이 바뀔 때 맞은 속성들(els)이 깎는 체력
 	func boss_damage(cyc: Array, els: Array) -> int:
@@ -1360,14 +1380,16 @@ class Gen:
 		return sum
 
 	# 줄이 막히면 판을 처음부터 다시 만들지 않고, 그 줄을 놓기 전으로 되돌려 그 줄만 다시 해 봄
-	func line_or_retry(ti: int, nb: int, avail: Array, pre: float, exact: bool):
+	func line_or_retry(ti: int, to_boss: bool, avail: Array, pre: float, exact: bool):
 		var tries: int = cfg.get("line_tries", 1)
+		if to_boss and ti == cfg.ch - 1:
+			tries *= LAST_KING_TRIES   # 남은 도미노를 딱 다 쓰며 보스에 닿아야 해서 잘 막힘
 		if tries <= 1:
-			return line(ti, nb, avail, pre, exact)
+			return line(ti, to_boss, avail, pre, exact)
 		var old := [res.duplicate(), phs.duplicate(), balls.duplicate(), link_pc.duplicate(), ground.duplicate(), starts.duplicate(), mirrors.duplicate(), avail.duplicate()]
 		var nums := [n_mir, sw_line, n_door, n_ball]
 		for a in tries:
-			var turn = line(ti, nb, avail, pre, exact)
+			var turn = line(ti, to_boss, avail, pre, exact)
 			if turn != null:
 				return turn
 			res = old[0].duplicate()
@@ -1408,8 +1430,16 @@ class Gen:
 			rs(boss)
 		# 보스판: 앞의 boss_lines 줄만 보스로 가고, 나머지 줄은 졸개를 쳐요
 		var nb: int = cfg.get("boss_lines", cfg.ch)
+		var bhp_min: int = cfg.get("bhp_min", 3)
+		var to_boss := []
 		for ti in cfg.ch:
-			var turn = line_or_retry(ti, nb, avail, pre, exact)
+			to_boss.append(ti < nb)
+		# all_king = 모든 줄이 졸병도 치고 보스도 치는 판 (12-23 사용자 결정: 줄마다 역할을 정해 두지 않기)
+		if cfg.get("all_king", false):
+			to_boss.fill(true)
+			bhp_min += cfg.ch - nb
+		for ti in cfg.ch:
+			var turn = line_or_retry(ti, to_boss[ti], avail, pre, exact)
 			if turn == null:
 				return null
 			sol.append(turn)
@@ -1510,7 +1540,7 @@ class Gen:
 				return null
 			if e.get("boss", false) and cfg.th == "normal":
 				# 노말 테마 보스: 속성 없이 맞은 횟수만큼 체력
-				if els.size() < cfg.get("bhp_min", 3):
+				if els.size() < bhp_min:
 					return null
 				real.append({x = e.x, y = e.y, type = "boss", imm = "", weak = "", hp = els.size(), max = els.size(), kind = cfg.get("kind", "boss")})
 				continue
@@ -1529,7 +1559,7 @@ class Gen:
 							if hp2 > bhp:
 								bhp = hp2
 								cyc = alt
-				if bhp < cfg.get("bhp_min", 3):
+				if bhp < bhp_min:
 					return null
 				real.append({x = e.x, y = e.y, type = "boss", imm = "", weak = cyc[0], cyc = cyc, hn = 0, hp = bhp, max = bhp})
 				continue
@@ -1757,14 +1787,15 @@ static func gen_level(i: int) -> Dictionary:
 #  그래서 고를 장 수(want)를 다 채우고도 폰 웹에서 화면이 오래 멈추지 않음
 const LINE_TRIES := 10
 const GEN_TRIES := 200
+const BOSS_EASY := 16   # 보스판의 어려움 점수가 정답 도미노 수 + 이 값보다 낮으면 쉬운 판으로 봄
 # 여러 장 만들어 보고 가장 어려운 맵 (못 만들면 null)
-static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int):
+static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int, tries := GEN_TRIES):
 	var want := mini(8 + lap * 8, 32)   # 시작점을 3개로 줄여도 쉬워지지 않게 넉넉히 만들어 보고 고름
 	var best = null
 	var best_sc := -1
 	var got := 0
 	cfg.line_tries = LINE_TRIES
-	for a in GEN_TRIES:
+	for a in tries:
 		var r = try_gen(st, cfg, hand, false, relics)
 		if r == null:
 			continue
@@ -1838,7 +1869,22 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 				if p.el != "":
 					els[p.el] = true
 			c.bhp_min = c.boss_lines + mini(els.size(), 2 if lap > 0 else 1)
-		var r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
+		var r = null
+		# 보스판 절반은 세 줄이 모두 보스까지 감. 잘 안 만들어지는 가방이면 아래의 보통 방식(보스로 가는 줄은 boss_lines개)으로
+		if c.has("boss_lines") and c.boss_lines < c.ch and randf() < 0.5:
+			var k := c.duplicate(true)
+			k.all_king = true
+			@warning_ignore("integer_division")
+			r = gen_best(st, k, sub, relics, lap, GEN_TRIES * 2 / 5) if lap > 0 else _gen_first(st, k, sub, relics, 500)
+			if lap == 0 and r != null and r.enemies.size() < 3:
+				r = null   # 졸병이 거의 없으면 심심하니 보통 방식으로
+		if r == null:
+			r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
+		elif lap > 0 and hard_score(r) < n + BOSS_EASY:   # 졸병이 너무 적은 쉬운 판이면 보통 방식도 만들어 보고 어려운 쪽
+			@warning_ignore("integer_division")
+			var r2 = gen_best(st, c, sub, relics, lap, GEN_TRIES / 2)
+			if r2 != null and hard_score(r2) > hard_score(r):
+				r = r2
 		if r != null:
 			# 정답의 도미노 번호를 골라 둔 목록 번호 → 실제 가방 번호로 바꿈
 			for t in r.sol:
@@ -1883,8 +1929,8 @@ static func need_cfg(cfg0: Dictionary, n: int) -> Dictionary:
 		c.len = cfg0.len.duplicate()   # 보스로 가는 줄은 보스에 닿을 때까지 가야 하니 원래 길이
 	return c
 
-static func _gen_first(st: int, cfg: Dictionary, hand: Array, relics: Dictionary):
-	for a in 30000:
+static func _gen_first(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, tries := 30000):
+	for a in tries:
 		var r = try_gen(st, cfg, hand, false, relics)
 		if r != null:
 			return r
