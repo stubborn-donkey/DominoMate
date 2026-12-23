@@ -1879,8 +1879,20 @@ msgstr "Setting the board"
 msgid "%d / %d개  ·  %d개 회수 필요"
 msgstr "%d / %d  ·  Remove %d"
 
-msgid "힌트 받고 재도전"
-msgstr "Retry with Hint"
+msgid "힌트 무료"
+msgstr "Free hint"
+
+msgid "힌트 도전 별 %d개"
+msgstr "Hint, %d challenge star(s)"
+
+msgid "도전 별 %d"
+msgstr "Stars %d"
+
+msgid "도전 모드에서 별 획득"
+msgstr "Earn stars in Challenge"
 
 msgid "건너뛰기"
 msgstr "Skip"
+
+msgid "맞는 도미노만 남김"
+msgstr "Correct dominoes kept"

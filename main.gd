@@ -315,7 +315,8 @@ var active_hint := []
 # 스테이지 모드에서 막혔을 때: 실패가 쌓이면 결과 화면에 무료 힌트, 더 쌓이면 건너뛰기가 나옴
 const STAGE_HINT_FAILS := 2
 const STAGE_SKIP_FAILS := 4
-var stage_hints := {}   # 판 번호 → 지금까지 본 힌트 (앱을 켠 동안 유지)
+const STAGE_HINT_STARS := 1   # 판마다 첫 힌트는 무료, 두 번째부터 내는 도전 별
+var stage_hints := {}   # 판 번호 → 지금까지 본 힌트 (저장됨)
 var skipped := {}       # 판 번호 → 깨지 않고 건너뜀 (별은 없고 다음 판만 열림)
 
 func hint_matches(s: Dictionary) -> bool:
@@ -336,28 +337,64 @@ func update_hints() -> void:
 				key = pk(s.p)
 	dock.mark_hint(key)
 
-# 아직 안 보여 줬고 맞게 놓지도 않은 첫 정답 칸 [줄 번호, 몇째]. 없으면 null
+# 다음에 보여 줄 정답 칸 [줄 번호, 몇째]. 없으면 null (스테이지·도전 모드 공통)
+#  이미 보여 준 칸과 지금 맞게 놓은 칸은 빼고, 바로 앞 시도에서 맞혔던 칸은 다른 칸이 없을 때만 줌
 func next_hint() -> Variant:
+	var known: Variant = null
 	for ti in map.sol.size():
 		for si in map.sol[ti].size():
-			if not hint_list.has([ti, si]) and not hint_matches(map.sol[ti][si]):
+			var s: Dictionary = map.sol[ti][si]
+			if hint_list.has([ti, si]) or hint_matches(s):
+				continue
+			if not was_right(s, pre_push.get("doms", [])):
 				return [ti, si]
-	return null
+			if known == null:
+				known = [ti, si]
+	return known
 
 func stage_hint_ready() -> bool:
-	return mode == "stage" and not cleared(level) and lv_stat(level).fails >= STAGE_HINT_FAILS and hint_list.size() < par()
+	return mode == "stage" and not cleared(level) and lv_stat(level).fails >= STAGE_HINT_FAILS and hint_left()
+
+# 방금 민 배치에서 못 맞혔고 힌트로도 안 본 정답 칸이 남아 있는지
+func hint_left() -> bool:
+	for ti in map.sol.size():
+		for si in map.sol[ti].size():
+			if not hint_list.has([ti, si]) and not was_right(map.sol[ti][si], pre_push.get("doms", [])):
+				return true
+	return false
+
+func was_right(s: Dictionary, tried: Array) -> bool:
+	return tried.any(func(d): return not d.get("fixed", false) and d.x == s.x and d.y == s.y and d.dir == s.dir and pk(d.p) == pk(s.p))
 
 func stage_skip_ready() -> bool:
 	return mode == "stage" and not passed(level) and lv_stat(level).fails >= STAGE_SKIP_FAILS and level + 1 < Rules.LEVELS.size()
 
-# 힌트 하나를 더 받고 처음부터 다시
+func stage_hint_price() -> int:
+	return 0 if hint_list.is_empty() else STAGE_HINT_STARS
+
+func can_pay_stage_hint() -> bool:
+	return challenge_stars >= stage_hint_price()
+
+# 힌트 하나를 더 받고 다시: 방금 민 배치에서 정답과 맞는 도미노는 그대로 두고, 나머지 자리에서 힌트를 줌
 func retry_with_hint() -> void:
-	retry()
-	var nxt: Variant = next_hint()
-	if nxt == null:
+	if not can_pay_stage_hint():
 		return
+	var tried: Array = pre_push.get("doms", [])
+	retry()
+	keep_right_dominoes(tried)
+	var nxt: Variant = next_hint()
+	if nxt == null:   # 남은 자리가 모두 맞음 (정답에 없는 도미노만 치우면 되는 경우). 별은 쓰지 않음
+		say("맞는 도미노만 남김")
+		return ui()
+	var price := stage_hint_price()
 	hint_list.append(nxt)
 	stage_hints[level] = hint_list
+	challenge_stars -= price
+	if write_save() != OK:   # 저장이 안 되면 별도 힌트도 없던 일로
+		challenge_stars += price
+		hint_list.pop_back()
+		say("저장 실패 · 도전 별 사용 취소")
+		return ui()
 	record.hints = int(record.get("hints", 0)) + 1
 	show_hint()
 	sfx.play("hint")
@@ -365,6 +402,20 @@ func retry_with_hint() -> void:
 	say(tr("힌트   ·   ") + Rules.pname(piece))
 	ui()
 	dock.reveal_hint(pk(piece))
+
+func keep_right_dominoes(tried: Array) -> void:
+	for line in map.sol:
+		for s in line:
+			if not was_right(s, tried):
+				continue
+			var k := hand.find_custom(func(p): return pk(p) == pk(s.p))
+			if k < 0 or dom_at(s.x, s.y) != null:
+				continue
+			map.doms.append({x = s.x, y = s.y, dir = s.dir, p = hand[k]})
+			hand.remove_at(k)
+	board.build_dynamic()
+	settle_board()
+	checkpoint_stage()
 
 func skip_stage(point: Vector2) -> void:
 	var next := level + 1
@@ -756,7 +807,9 @@ func start_level(i: int) -> void:
 	if L.has("lesson"): map.lesson = L.lesson
 	if L.has("mechanic"): map.mechanic = L.mechanic
 	if cur_theme == "tutorial": set_dir(0)
-	begin_map("", stage_hints.get(i, []))
+	# 판이 새로 만들어져 정답 줄 수가 달라졌으면 없는 칸의 힌트는 버림
+	var seen_hints: Array = stage_hints.get(i, []).filter(func(h): return h[0] < map.sol.size() and h[1] < map.sol[h[0]].size())
+	begin_map("", seen_hints)
 	if not hint_list.is_empty():
 		show_hint()
 		ui()
@@ -940,6 +993,7 @@ func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void
 	tele_try_start()
 	try_ms = elapsed_ms
 	hint_list = saved_hints
+	pre_push = {}   # 앞 판에서 민 배치가 이 판의 힌트에 섞이지 않게
 	board.sol_only = []
 	save_run("stage")
 	board.build_terrain(map)
@@ -1750,6 +1804,9 @@ func load_save() -> void:
 			fails[i] = true
 		if cf.get_value("skipped", Rules.level_id(i), false):
 			skipped[i] = true
+		var seen = cf.get_value("stage_hints", Rules.level_id(i), [])
+		if seen is Array and not seen.is_empty():
+			stage_hints[i] = seen
 	for k in best:
 		best[k] = int(cf.get_value("best", k, 0))
 	for i in Rules.LEVELS.size():
@@ -1803,6 +1860,9 @@ func write_save() -> Error:
 			cf.set_value("stars2", Rules.level_id(k), stars[k])
 	for k in fails:
 		cf.set_value("fails", Rules.level_id(k), true)
+	for k in stage_hints:
+		if not stage_hints[k].is_empty():
+			cf.set_value("stage_hints", Rules.level_id(k), stage_hints[k])
 	for k in skipped:
 		cf.set_value("skipped", Rules.level_id(k), true)
 	for k in best:
@@ -4452,7 +4512,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 		var spare := maxf(0, vp.x - book.custom_minimum_size.x)
 		var shift := clampf(roundf((left - right) / 2.0), -floorf(spare / 2), floorf(spare / 2))
 		center.position.x = shift
-	hud_t = lerpf(hud_t, 0.0 if animating else 1.0, 1.0 - exp(-delta * 10.0))   # 메뉴 버튼은 결과 중에도 보임
+	hud_t = lerpf(hud_t, 0.0 if animating or res_panel.visible else 1.0, 1.0 - exp(-delta * 10.0))   # 결과 중에는 메뉴 안의 단추가 듣지 않아서 메뉴 버튼도 숨김 (12-24 사용자)
 	hud.position = Vector2(left, 2 - 38 * (1.0 - hud_t))
 	hud.visible = not title.visible and hud_t > 0.01
 	# 메뉴는 왼쪽에서 나와 덮음 (판은 그대로 보임)
@@ -6273,6 +6333,8 @@ func toggle_prev() -> void:
 	ui()
 
 func toggle_side() -> void:
+	if res_panel.visible and not side_open:
+		return   # 결과 창이 떠 있을 때는 뒤로 버튼·B 키로도 열지 않음
 	side_open = not side_open
 	if side_open:
 		side_page(false)
