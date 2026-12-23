@@ -34,7 +34,7 @@ func run() -> void:
 			m.stage = st
 			m.board.yaw = 0.5   # 앞 판에서 카메라를 돌려 둔 상태
 			m.board.apply_camera(Vector2(480, 270))
-			m.start_stage()
+			await m.start_stage()   # 만드는 동안 쉬었다 와도, 판이 나온 순간에 바로 검사
 			check(m, "도전 %d" % st)
 	m.reset_stage()
 	check(m, "다시 하기")
