@@ -80,7 +80,7 @@ WHERE schema = 2 AND name = 'board' AND dev = 0 AND COALESCE(practice, 0) = 0
 
 ## 웹 멈춤 진단 (검증용, v0.1.35에는 미포함)
 
-Firestore의 `events`에서 `name == web_stall`로 찾는다. 평소에는 판 기록만 보내고 진단 이벤트는 Google Analytics에 보내지 않는다. 게임이 켜진 탭의 sessionStorage에 최근 상태와 미확인 진단 하나만 남긴다. 스테이지 저장과 독립적이다.
+Firestore의 `events`에서 `name == web_stall`로 찾는다. 평소에는 판 기록만 보내고 진단 이벤트는 Google Analytics에 보내지 않는다. 게임이 켜진 탭의 sessionStorage에 최근 상태를, localStorage에 아직 못 보낸 진단 하나를 남긴다. 그래서 탭을 닫아도 다음에 게임을 열 때 전송된다. 스테이지 저장과 독립적이다.
 
 | 필드 | 읽는 법 |
 |---|---|

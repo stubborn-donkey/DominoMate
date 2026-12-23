@@ -2,14 +2,16 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const code = require('node:fs').readFileSync(__dirname+'/../docs/stall-watch.js','utf8');
-let now = 1700000000000, stored;
+let now = 1700000000000, stored, kept, dead = 0;
 function load(type = 'navigate') {
     const events = {};
     const window = {addEventListener: (key,fn) => events[key]=fn};
-    const document = {...window,hidden:false,getElementById:()=>window};
+    const document = {...window,hidden:false,getElementById:id=>id==='dead'?null:window,
+        createElement:()=>({style:{},setAttribute(){},append(){}}),body:{append:()=>dead++}};
     const context = {window,document,navigator:{userAgent:'Chrome'},Date:{now:()=>now},
         performance:{now:()=>now,timeOrigin:now,getEntriesByType:()=>[{type}]},
         sessionStorage:{getItem:()=>stored,setItem:(_,s)=>stored=s,removeItem:()=>stored=null},
+        localStorage:{getItem:()=>kept,setItem:(_,s)=>kept=s,removeItem:()=>kept=null},
         setInterval:fn=>events.poll=fn};
     vm.runInNewContext(code,context);
     const api=window.dominoWatch;
@@ -70,4 +72,18 @@ const crash=t.api.take();
 assert.equal(JSON.parse(crash).trace,'null_function.350ms.2736.58612');
 assert(!crash.includes('example'));
 t.api.ack(now-350);
+// A crash report must survive closing the tab, and the player must get a restart button.
+dead=0;
+t=load();
+t.beat();
+t.events.error({message:'Uncaught RuntimeError: unreachable'});
+assert.equal(dead,1);
+t.events.error({message:'Uncaught TypeError: harmless'});
+assert.equal(dead,1);
+stored=null;   // new tab
+t=load();
+assert.equal(JSON.parse(t.api.take()).reason,'runtime_error');
+t.api.ack(now);
+stored=null;
+assert.equal(load().api.take(),'');
 console.log('PASS visible gaps, background, reload recovery, context loss, errors and acknowledgement');
