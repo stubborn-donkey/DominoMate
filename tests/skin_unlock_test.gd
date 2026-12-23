@@ -41,7 +41,7 @@ func _initialize():
 	assert(not g.skin_open("none",3))
 	g.run.star_id = "test"
 	g.mode = "challenge"
-	g.stage = 9
+	g.stage = 10
 	g.map = {enemies=[{star_target=true,dead=true},{dead=false}]}
 	g.kills = 1
 	g.award_challenge_star()
@@ -55,10 +55,24 @@ func _initialize():
 	g.award_challenge_star()
 	g.award_challenge_star()
 	assert(g.challenge_stars == 2 and g.run.stars == 1)
-	for stage in [10,11]:
+	for stage in [11,12]:
 		g.stage = stage
 		g.award_challenge_star()
 	assert(g.challenge_stars == 3 and g.run.stars == 2 and g.stars_earned == 2)
+	# 9단계 보스는 추첨 없이 확정: 졸개가 남아도 보스만 쓰러뜨리면 한 번
+	g.run = {practice=false, stars=0, star_id="boss"}
+	g.stage = 9
+	g.map = {enemies=[{type="boss",dead=true},{type="slime"}]}
+	g.kills = 1
+	g.mark_challenge_star()
+	assert(g.map.enemies[0].get("star_target", false) and not g.map.enemies[1].has("star_target"))
+	g.award_challenge_star()
+	g.award_challenge_star()
+	assert(g.challenge_stars == 4 and g.run.stars == 1)
+	g.run = {practice=false, stars=0, star_id="boss2"}
+	g.map.enemies[0].dead = false
+	g.map.enemies[1].dead = true
+	assert(not g.wins_challenge_star())
 	g.piece_info.free()
 	g.free()
 	print("PASS skin unlock and challenge stars")

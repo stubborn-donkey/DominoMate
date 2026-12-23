@@ -216,6 +216,7 @@ func _ready() -> void:
 	build_ui()
 	set_dir(0)
 	load_save()
+	load_drafts()
 	board.skin_eq = skin_eq
 	# 시험용: 실행할 때 -- --demo 를 붙이면 정답을 놓고 자동으로 밀어 봄
 	if "--demo" in OS.get_cmdline_user_args():
@@ -664,8 +665,14 @@ func sel_p():
 	return null
 
 # 표식은 맵과 함께 저장하여 다시하기와 이어하기에서 다시 추첨하지 않는다.
+const BOSS_STAR_STAGE := 9   # 첫 바퀴 보스를 처치하면 도전 별 1개 확정 (12-24 사용자)
+
 func mark_challenge_star() -> void:
 	if run.practice or run.get("stars", 0) >= 2 or map.enemies.is_empty(): return
+	if stage == BOSS_STAR_STAGE:   # 추첨 없이 보스에게 별 표시
+		for e in map.enemies:
+			if e.type == "boss": e["star_target"] = true
+		return
 	if run.get("star_roll_stage", 0) == stage:
 		if run.get("star_roll", false): map.enemies.pick_random()["star_target"] = true
 		return
@@ -679,6 +686,8 @@ func wins_challenge_star() -> bool:
 	if mode != "challenge" or run.practice or run.get("stars", 0) >= 2: return false
 	var id: String = run.get("star_id", "")
 	if id.is_empty() or (id == last_star_run and stage <= last_star_stage): return false
+	if stage == BOSS_STAR_STAGE:   # 졸개가 남아도 보스만 쓰러뜨리면 받음
+		return map.enemies.any(func(e): return e.type == "boss" and e.get("dead", false))
 	return kills == map.enemies.size() and map.enemies.any(func(e): return e.get("star_target", false) and e.get("dead", false))
 
 func award_challenge_star() -> void:
@@ -827,6 +836,69 @@ func finish_arrival() -> void:
 	dock.show()
 	overlay.queue_redraw()
 
+# ----- 스테이지에서 놓던 배치 저장 -----
+#  도미노를 놓거나 돌리거나 회수할 때마다 기억하고, 손을 멈춘 0.5초 뒤나 앱이 뒤로 갈 때 파일에 씀
+#  판이 끝나거나 다시 하기를 누르면 지움. 별 기록(save.cfg)과는 파일을 따로 둬서 서로 영향을 주지 않음
+const DRAFT_PATH := "user://stage_draft.bin"
+var drafts := {}          # 판 이름표 → {sign = 판 모양, doms = [[x, y, 방향, 종류, 속성], ...]}
+var draft_due := -1.0     # 파일에 쓸 시각 (없으면 -1)
+var draft_sign := 0       # 지금 판의 모양. 업데이트로 판이 바뀌면 옛 배치를 쓰지 않으려고 비교
+
+func load_drafts() -> void:
+	drafts = {}
+	if test_session:
+		return
+	var r := SafeFile.read(DRAFT_PATH)
+	var saved = bytes_to_var(r.body) if r.ok and not r.old else null
+	if saved is Dictionary:
+		drafts = saved
+
+func note_draft() -> void:
+	if mode != "stage" or phase != "place":
+		return
+	var mine := []
+	for d in map.doms:
+		if not d.get("fixed", false):
+			mine.append([d.x, d.y, int(d.dir), d.p.k, d.p.el])
+	if mine.is_empty():
+		drafts.erase(Rules.level_id(level))
+	else:
+		drafts[Rules.level_id(level)] = {sign = draft_sign, doms = mine}
+	draft_due = clock + 500.0
+
+func drop_draft() -> void:
+	if mode == "stage" and drafts.erase(Rules.level_id(level)):
+		draft_due = clock
+
+func flush_drafts() -> void:
+	if draft_due < 0.0:
+		return
+	draft_due = -1.0
+	if not test_session:
+		SafeFile.write(DRAFT_PATH, var_to_bytes(drafts))
+
+# 저장된 배치를 판에 다시 놓음. 가방에 없는 도미노나 겹치는 칸은 건너뜀
+func restore_draft() -> void:
+	draft_sign = str(map.W, map.H, map.cells, map.enemies, map.balls).hash()
+	var saved = drafts.get(Rules.level_id(level))
+	if not saved is Dictionary or saved.get("sign") != draft_sign:
+		return
+	var count := 0
+	for row in saved.doms:
+		var k := hand.find_custom(func(p): return p.k == row[3] and p.el == row[4])
+		if k < 0 or dom_at(row[0], row[1]) != null:
+			continue
+		map.doms.append({x = row[0], y = row[1], dir = row[2], p = hand[k]})
+		hand.remove_at(k)
+		count += 1
+	if count == 0:
+		return
+	first_light_pending = false
+	board.build_dynamic()
+	settle_board()
+	say("놓던 배치 이어하기")
+	ui()
+
 func start_level(i: int) -> void:
 	stall_watch.mark(self,"next_level",Rules.level_id(i))
 	tele_visit_end("menu")
@@ -857,6 +929,7 @@ func start_level(i: int) -> void:
 	# 판이 새로 만들어져 정답 줄 수가 달라졌으면 없는 칸의 힌트는 버림
 	var seen_hints: Array = stage_hints.get(i, []).filter(func(h): return h[0] < map.sol.size() and h[1] < map.sol[h[0]].size())
 	begin_map("", seen_hints)
+	restore_draft()
 	if not hint_list.is_empty():
 		show_hint()
 		ui()
@@ -1050,7 +1123,7 @@ func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void
 	snap_camera()
 	settle_board()
 	if mode == "challenge" and map.enemies.any(func(e): return e.get("star_target", false)):
-		text = "별이 붙은 말을 포함해 모두 처치하면 도전 별 +1"
+		text = "보스를 처치하면 도전 별 +1" if stage == BOSS_STAR_STAGE else "별이 붙은 말을 포함해 모두 처치하면 도전 별 +1"
 	say(text)
 	ui()
 
@@ -1062,6 +1135,7 @@ func settle_board() -> void:
 	overlay.queue_redraw()
 
 func reset_stage() -> void:
+	drop_draft()
 	finish_arrival()
 	clear_board_input()
 	sfx.play("retry")
@@ -1140,6 +1214,7 @@ func take_back(d: Dictionary) -> void:
 	sfx.play("recall")
 	hand.append(d.p)
 	sort_hand()
+	note_draft()
 	sel_key = pk(d.p)
 	say(tr("%s 회수") % Rules.pname(d.p))
 	board.build_dynamic()
@@ -1175,6 +1250,7 @@ func click_cell(x: int, y: int, dir) -> void:
 		var next_dir: int = (d.dir + 1) % 8 if typeof(dir) == TYPE_STRING else dir
 		if next_dir != d.dir:
 			d.dir = next_dir
+			note_draft()
 			play_ready_cue()
 			sfx.play("turn", 0.0, 1.055 if next_dir % 2 == 0 else 1.0)
 		set_dir(next_dir)
@@ -1210,6 +1286,7 @@ func click_cell(x: int, y: int, dir) -> void:
 			set_dir(ad)
 	map.doms.append({x = x, y = y, dir = last_dir, p = p})
 	hand.erase(p)
+	note_draft()
 	say("")
 	sfx.play("place", -5.0, randf_range(0.95, 1.08))
 	play_ready_cue()
@@ -1538,6 +1615,8 @@ func settle(result: Dictionary) -> void:
 #  ★ 전멸  ★ 처음 도전에 바로(첫 클리어 전 실패 없음)  ★ 도미노 목표 개수 이하로 전멸 (가방엔 여유 2개)
 func end_level() -> void:
 	phase = "result"
+	drop_draft()
+	flush_drafts()
 	show_sol = false   # 밀지 않고 끝내도 결과 화면에는 힌트 실루엣을 남기지 않음
 	board.show_solution(false)
 	ui()
@@ -1704,6 +1783,7 @@ func _notification(what: int) -> void:
 		back_pressed()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		clear_board_input()
+		flush_drafts()
 		play_away = true
 		if visit_on:
 			save_play_time()
@@ -2181,6 +2261,8 @@ func open_dev() -> void:
 		fails.clear()
 		skipped.clear()
 		stage_hints.clear()
+		drafts.clear()
+		draft_due = clock
 		lv_stats.clear()
 		write_save()
 		dev_refresh_screen()
@@ -4424,6 +4506,8 @@ func _process(delta: float) -> void:
 	stall_watch.tick(self)
 	clock += delta * 1000.0
 	tick_play_clock(delta)
+	if draft_due >= 0.0 and clock >= draft_due:
+		flush_drafts()
 	update_curtain()
 	if generating: return
 	update_logo()

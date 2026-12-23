@@ -11,6 +11,7 @@ var clear: bool
 var final_hp: int
 var points: int
 var note: String
+var star_won := false
 var t := 0.0
 var last_gain := 0
 
@@ -40,7 +41,8 @@ func setup_round(game, settlement: Dictionary) -> void:
 		if heal: effects.append(tr("회복 +%d") %heal)
 		if not outcome.special.is_empty(): effects.append(tr("특수 회수"))
 		note = " · ".join(effects) if not effects.is_empty() else "전멸 보너스 2코인"
-	if g.wins_challenge_star():
+	star_won = g.wins_challenge_star()
+	if star_won:
 		note = tr("도전 별 +1  ·  보유 %d개") % (g.challenge_stars + 1)
 	var retryable: bool = not clear and g.can_retry()
 	add_action(action,17,175,89 if retryable else 178,false,accept_round)
@@ -103,7 +105,10 @@ func _draw():
 		box(24,49,164,41,"1b132359")
 		box(24,90,164,46,"1b1323ed")
 		remaining(t,88,48,1.45)
-		label(tr("남은 기물 %d개") %standing.size(),106,14,"ffedcb")
+		if star_won:   # 졸개가 남았어도 보스를 잡아 별을 받은 경우
+			label(tr("남은 기물 %d개") %standing.size() + "  ·  " + tr("도전 별 +1"),106,12,"ffdb84")
+		else:
+			label(tr("남은 기물 %d개") %standing.size(),106,14,"ffedcb")
 		draw_health(114)
 	box(106,144,1,20,"694e53")
 	var coin = g.icon_tex("coin2")
