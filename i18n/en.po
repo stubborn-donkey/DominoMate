@@ -1923,3 +1923,24 @@ msgstr "Capsule: %d coins · Pick 1 card"
 
 msgid "도미노 꾸러미 · 체력 회복 · 유물"
 msgstr "Domino pack · Healing · Relic"
+
+msgid "첫 힌트"
+msgstr "First hint"
+
+msgid "추가 힌트"
+msgstr "Another hint"
+
+msgid "무료 힌트 보기"
+msgstr "Show free hint"
+
+msgid "도전 별 %d개 사용"
+msgstr "Use %d Challenge Star"
+
+msgid "보유 도전 별"
+msgstr "Challenge Stars"
+
+msgid "‘첫 도전’ 별 획득 불가"
+msgstr "Lose the First Try star"
+
+msgid "나머지 별 2개는 획득 가능"
+msgstr "You can still earn the other 2 stars"
