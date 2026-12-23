@@ -318,9 +318,70 @@ const STAGE_HINT_STARS := 1   # 판마다 첫 힌트는 무료, 두 번째부터
 var stage_hints := {}   # 판 번호 → 지금까지 본 힌트 (저장됨)
 var skipped := {}       # 판 번호 → 깨지 않고 건너뜀 (별은 없고 다음 판만 열림)
 
+# 이 정답 칸을 맞혔는지. 저장된 정답과 똑같지 않아도, 놓은 도미노로 바꿔서 깨지면 맞힌 것으로 봄
+#  (흰 도미노 자리에 불 도미노를 놓아도 깨지는 판이 많음. 12-24 사용자: 맞게 놓았는데 힌트가 그 칸으로 나옴)
 func hint_matches(s: Dictionary) -> bool:
-	var d = dom_at(s.x,s.y)
-	return d != null and not d.get("fixed",false) and d.dir == s.dir and pk(d.p) == pk(s.p)
+	var d = dom_at(s.x, s.y)
+	if d == null or d.get("fixed", false):
+		return false
+	if d.dir == s.dir and pk(d.p) == pk(s.p):
+		return true
+	return right_cells(map.doms).has(Vector2i(s.x, s.y))
+
+var _right_memo := {}   # 배치 → 맞힌 칸들 (화면을 그릴 때마다 다시 계산하지 않게)
+
+func right_cells(doms: Array) -> Dictionary:
+	var bag := {}   # 가방과 판 위를 합친 종류별 개수
+	for p in hand + map.doms.filter(func(d): return not d.get("fixed", false)).map(func(d): return d.p):
+		bag[pk(p)] = bag.get(pk(p), 0) + 1
+	var memo := str(BoardRecord.layout(doms), bag, relics, map.sol.hash())
+	if _right_memo.has(memo):
+		return _right_memo[memo]
+	var plan := []   # 정답 배치. 놓은 도미노로 하나씩 바꿔 보며 여전히 깨지는지 확인
+	for line in map.sol:
+		for s in line:
+			plan.append({x = s.x, y = s.y, dir = s.dir, p = s.p})
+	var right := {}
+	var swaps := []
+	for i in plan.size():
+		for d in doms:
+			if d.get("fixed", false) or d.x != plan[i].x or d.y != plan[i].y:
+				continue
+			if d.dir == plan[i].dir and pk(d.p) == pk(plan[i].p):
+				right[Vector2i(d.x, d.y)] = true
+			else:
+				swaps.append([i, d])
+	var lacking := plan_lacking(plan, bag)
+	for swap in swaps:
+		var trial := plan.duplicate()
+		var d: Dictionary = swap[1]
+		trial[swap[0]] = {x = d.x, y = d.y, dir = d.dir, p = d.p}
+		# 여기서 쓴 도미노가 다른 칸에 꼭 필요하면 맞힌 것이 아님
+		if plan_lacking(trial, bag) <= lacking and plan_wins(trial):
+			plan = trial
+			right[Vector2i(d.x, d.y)] = true
+	if _right_memo.size() > 60:
+		_right_memo.clear()
+	_right_memo[memo] = right
+	return right
+
+# 이 배치를 만들기에 모자란 도미노 수
+func plan_lacking(plan: Array, bag: Dictionary) -> int:
+	var need := {}
+	for s in plan:
+		need[pk(s.p)] = need.get(pk(s.p), 0) + 1
+	var lacking := 0
+	for k in need:
+		lacking += maxi(0, need[k] - bag.get(k, 0))
+	return lacking
+
+# 복사본에서 밀어 봄. 실제 판과 유물은 그대로
+func plan_wins(plan: Array) -> bool:
+	var trial := map.duplicate(true)
+	trial.doms = trial.doms.filter(func(d): return d.get("fixed", false))
+	trial.doms.append_array(plan.duplicate(true))
+	Rules.simulate(trial, find_push_starts(trial), true, relics.duplicate(true))
+	return trial.enemies.all(func(e): return e.get("dead", false))
 
 func update_hints() -> void:
 	var key := ""
@@ -352,7 +413,7 @@ func next_hint() -> Variant:
 	return known
 
 func was_right(s: Dictionary, tried: Array) -> bool:
-	return tried.any(func(d): return not d.get("fixed", false) and d.x == s.x and d.y == s.y and d.dir == s.dir and pk(d.p) == pk(s.p))
+	return right_cells(tried).has(Vector2i(s.x, s.y))
 
 func stage_skip_ready() -> bool:
 	return mode == "stage" and not passed(level) and lv_stat(level).fails >= STAGE_SKIP_FAILS and level + 1 < Rules.LEVELS.size()
