@@ -514,16 +514,16 @@ func sel_p():
 	return null
 
 # 표식은 맵과 함께 저장하여 다시하기와 이어하기에서 다시 추첨하지 않는다.
-func mark_challenge_star() -> void:
+func mark_challenge_star(dice: Rules.MapRandom) -> void:
 	if run.practice or run.get("stars", 0) >= 2 or map.enemies.is_empty(): return
 	if run.get("star_roll_stage", 0) == stage:
-		if run.get("star_roll", false): map.enemies.pick_random()["star_target"] = true
+		if run.get("star_roll", false): map.enemies[dice.index_of(map.enemies.size())]["star_target"] = true
 		return
 	run.star_roll_stage = stage
 	var chance := 0.005 if stage <= 8 else minf(0.25, 0.05 + (stage-9)*0.01)
-	run.star_roll = randf() < chance
+	run.star_roll = dice.unit() < chance
 	if run.star_roll:
-		map.enemies.pick_random()["star_target"] = true
+		map.enemies[dice.index_of(map.enemies.size())]["star_target"] = true
 
 func wins_challenge_star() -> bool:
 	if mode != "challenge" or run.practice or run.get("stars", 0) >= 2: return false
@@ -542,7 +542,13 @@ func award_challenge_star() -> void:
 	stars_earned += 1
 	if write_save() != OK: say("도전 별 저장 실패")
 
+# 웹에서도 작업 스레드 없이 후보 단위로 양보한다. 한 후보의 검증은 중단하지 않는다.
+const SEARCH_BUDGET_US := 8000
+var generating := false
+var search_started := 0.
+
 func start_stage() -> void:
+	if generating: return
 	stall_watch.mark(self,"next_challenge","c%d" % stage)
 	tele_visit_end("next")
 	var note := ""
@@ -571,10 +577,25 @@ func start_stage() -> void:
 	# 필요 도미노 수는 스테이지 번호로 정함 (가방 + 지금 코인으로 살 수 있는 수를 넘지 않게)
 	var need := Rules.need_for(stage, th, hand, coins, COST)
 	var map_seed := randi()
-	seed(map_seed)
 	stall_watch.mark(self,"generate","c%d" % stage)
-	map = Rules.gen(slot(), hand, relics, lap(), need)
-	mark_challenge_star()
+	var search := Rules.MapSearch.new(slot(), hand, relics, lap(), need, map_seed)
+	var interactive := is_inside_tree() and stage > 1 and not OS.get_cmdline_user_args().has("--demo")
+	if interactive:
+		clear_board_input()
+		generating = true
+		search_started = clock
+		while not search.advance(SEARCH_BUDGET_US):
+			await get_tree().process_frame
+		generating = false
+		if tr_t0 < 0: curtain.hide()
+	else:
+		search.advance(0)
+	if search.result.is_empty():
+		push_error("No challenge board for seed %d" % map_seed)
+		show_screen("modes")
+		return
+	map = search.result
+	mark_challenge_star(search.dice)
 	tele_board_start({need=need,seed=map_seed})
 	var bs = null
 	for e in map.enemies:
@@ -1476,6 +1497,7 @@ const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
+	if generating: return
 	if gate_memory:
 		gate_memory.finish()
 		return
@@ -2664,6 +2686,16 @@ func update_curtain() -> void:
 	curtain.queue_redraw()
 
 func _draw_curtain() -> void:
+	if generating and tr_t0 < 0:
+		curtain.draw_rect(Rect2(Vector2.ZERO,curtain.size),Color("140f21",.78))
+		var center := (curtain.size*.5).round()
+		for i in 3:
+			var lift := maxf(0.,sin((clock-search_started)*.008-i*1.3))
+			var pos := center + Vector2(16*(i-1)-5,-9-roundf(5.*lift))
+			curtain.draw_rect(Rect2(pos,Vector2(10,19)),Color("f6d688"))
+			curtain.draw_rect(Rect2(pos+Vector2(0,9),Vector2(10,1)),TR_DARK)
+			for y in [3,13]: curtain.draw_rect(Rect2(pos+Vector2(4,y),Vector2(2,3)),TR_DARK)
+		return
 	if tr_t0 < 0:
 		return
 	var q := clock - tr_t0
@@ -3929,7 +3961,7 @@ func show_capsules(mode: String, opts: Array) -> void:
 					var boss_alive: bool = is_boss() and map.enemies.any(func(e): return e.type == "boss" and not e.get("dead", false))
 					if not boss_alive:
 						stage += 1
-					start_stage()
+					await start_stage()
 				else:
 					if o.has("relic"):
 						relic_tip = o.relic
@@ -4053,6 +4085,11 @@ func _process(delta: float) -> void:
 	clock += delta * 1000.0
 	tick_play_clock(delta)
 	update_curtain()
+	if generating:
+		if clock - search_started >= 120. and tr_t0 < 0:
+			curtain.show()
+			curtain.queue_redraw()
+		return
 	update_logo()
 	update_title_fx(delta)
 	if themes_grid.is_visible_in_tree():
@@ -4663,7 +4700,7 @@ func _draw_overlay() -> void:
 # 입력 (터치는 마우스처럼 들어와요)
 # =====================================================================
 func _unhandled_input(ev: InputEvent) -> void:
-	if stage_result != null:
+	if generating or stage_result != null or repeated_next_tap(ev):
 		return
 	if side_open and not (ev is InputEventKey and ev.keycode in [KEY_B, KEY_H]):
 		return
@@ -4828,7 +4865,27 @@ func scroll_drag(ev: InputEvent) -> void:
 			sdrag.sc.scroll_vertical = int(sdrag.v0 - dy)
 			get_viewport().set_input_as_handled()
 
+# 다음 버튼을 뗀 위치의 연타만 막는다. 다른 위치를 누르면 즉시 해제한다.
+var next_tap_at := Vector2.ZERO
+var next_tap_until := -1.
+
+func enter_next_stage(i: int, point: Vector2) -> void:
+	next_tap_at = point
+	next_tap_until = clock + 240.
+	enter_stage(i)
+
+func repeated_next_tap(ev: InputEvent) -> bool:
+	if clock >= next_tap_until: return false
+	if not (ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT)): return false
+	if not ev.pressed: return false
+	if ev.position.distance_squared_to(next_tap_at) <= 24.*24.: return true
+	next_tap_until = -1.
+	return false
+
 func _input(ev: InputEvent) -> void:
+	if generating or repeated_next_tap(ev):
+		get_viewport().set_input_as_handled()
+		return
 	var cinematic = gate_memory if gate_memory else story
 	if cinematic != null:
 		get_viewport().set_input_as_handled()
@@ -5708,7 +5765,7 @@ func build_side() -> void:
 		run.practice = true
 		if hand.size() < 12:
 			dev_fill()
-		start_stage()
+		await start_stage()
 		say("개발자 모드: %s로 이동" % stage_name()), dv)
 	wide_btn("도미노 +10, 코인 +20", func():
 		dev_fill()

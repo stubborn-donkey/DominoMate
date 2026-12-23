@@ -4,6 +4,7 @@ extends Control
 const READY := 1.81
 const BITS := [1, 4, 2]
 var game
+var last_pointer := Vector2.INF
 var board: Board
 var target: Dictionary = {}
 var start_camera: Dictionary
@@ -105,7 +106,7 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	else:
 		action("재도전", game.retry)
 		if more:
-			action("다음 스테이지", func(): game.enter_stage(next), true)
+			action("다음 스테이지", func(): game.enter_next_stage(next, last_pointer), true)
 		elif game.pending_theme != "":
 			action("테마 선택", func(): game.show_screen("themes"), true)
 		else:
@@ -154,6 +155,8 @@ func back() -> void:
 	else: leave(show_list)
 
 func handle_event(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		last_pointer = event.position
 	if event.is_action_pressed("ui_cancel"):
 		back()
 		return true

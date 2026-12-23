@@ -903,7 +903,35 @@ const FIXP := {k = "n", el = "", fixed = true}
 const FIXB := {k = "big", el = "", fixed = true}
 const FIXS := {k = "split", el = "", fixed = true}
 
+# 프레임 사이에 효과음 등에서 전역 난수를 써도 같은 시드의 판을 유지한다.
+class MapRandom:
+	var rng: RandomNumberGenerator
+
+	func _init(map_seed := -1):
+		if map_seed >= 0:
+			rng = RandomNumberGenerator.new()
+			rng.seed = map_seed
+
+	func index_of(n: int) -> int:
+		if n <= 0: return 0
+		return (rng.randi() if rng else randi()) % n
+
+	func unit() -> float:
+		# 전역 randf()는 난수 한 개를 단정밀도로 바꾼다. RNG.randf()는 소비 개수가 다르다.
+		return Vector2(rng.randi() / 4294967296.0, 0).x if rng else randf()
+
+	func shuffle(items: Array) -> void:
+		if not rng:
+			items.shuffle()
+			return
+		for i in range(items.size()-1, 0, -1):
+			var j := index_of(i+1)
+			var tmp = items[i]
+			items[i] = items[j]
+			items[j] = tmp
+
 class Gen:
+	var dice: MapRandom
 	var st: int
 	var cfg: Dictionary
 	var hand: Array
@@ -941,36 +969,38 @@ class Gen:
 		res[key(p.x, p.y)] = true
 
 	func setc(p: Vector2i, t: String) -> void:
-		cells[key(p.x, p.y)].t = t
+		var k := key(p.x, p.y)
+		if cells[k] == null: cells[k] = {t = t, push = false}
+		else: cells[k].t = t
 
 	# 테마 지형을 정답 길에 끼워 넣기. t=도미노가 칠 칸, f=앞, s=옆
 	# 성공하면 {c=다음 위치, d=새 방향}, "stop"이면 그 줄 끝, null이면 실패(보통 길로)
 	func themed(t: Vector2i, f: Vector2i, s: Vector2i, i: int, steps: int):
 		var th: String = cfg.th
-		var end := randf() < 0.3 or i >= steps - 2
-		if th == "lava" and randf() < 0.5:
+		var end := dice.unit() < 0.3 or i >= steps - 2
+		if th == "lava" and dice.unit() < 0.5:
 			# 나무더미: 불이 옆으로 번져서 연쇄가 꺾임
-			var sg := 1 if randf() < 0.5 else -1
+			var sg := 1 if dice.unit() < 0.5 else -1
 			var n := t + s * sg
 			if not is_free(n):
 				return null
 			setc(t, "wood")
 			rs(t)
 			var o := t - s * sg
-			if is_free(o) and randf() < 0.6:
+			if is_free(o) and dice.unit() < 0.6:
 				ph(o)
 			if end:
 				ph(n)
 				return "stop"
 			rs(n)
 			return {c = n, d = D8.find(s * sg)}
-		if th == "pond" and randf() < 0.55:
+		if th == "pond" and dice.unit() < 0.55:
 			# 물에 밀리는 적: 뒤가 물이면 빠뜨리고, 뒤에 도미노가 있으면 그걸 넘어뜨림
 			var z := t + f
 			if not is_free(z):
 				return null
 			ph(t)
-			if end or randf() < 0.5:
+			if end or dice.unit() < 0.5:
 				setc(z, "water")
 				rs(z)
 				return "stop"
@@ -978,7 +1008,7 @@ class Gen:
 			return {c = z}
 		if th == "pond" or th == "lava":
 			# 물칸/용암칸 건너기
-			var L := 1 + Rules.R(3)
+			var L := 1 + dice.index_of(3)
 			var z := t + f * L
 			if not is_free(z) or not run_t(t, f, L, "water" if th == "pond" else "lava"):
 				return null
@@ -989,7 +1019,7 @@ class Gen:
 			return {c = z}
 		if th == "elec":
 			# 전선: 끝 칸에 선 것까지 한 번에 전기가 감
-			var L := 3 + Rules.R(3)
+			var L := 3 + dice.index_of(3)
 			if not run_t(t, f, L, "wire"):
 				return null
 			var z := t + f * (L - 1)
@@ -1007,9 +1037,9 @@ class Gen:
 		for k in FOES:
 			if k != "boss" and FOES[k].lv <= lvl and not (FOES[k].pc in pcs):
 				pcs.append(FOES[k].pc)
-		var pc: String = Rules.pick(pcs)
+		var pc: String = pcs[dice.index_of(pcs.size())]
 		var f: Vector2i = D8[d]
-		var end := i >= steps - 2 and randf() < 0.5
+		var end := i >= steps - 2 and dice.unit() < 0.5
 		var outs := []   # 말이 칠 칸들
 		match pc:
 			"pawn":
@@ -1020,7 +1050,7 @@ class Gen:
 				for a in Rules.knight_cells(f):
 					outs.append(t + a)
 			"rook":
-				var L := 1 + Rules.R(3)
+				var L := 1 + dice.index_of(3)
 				for j in range(1, L):
 					if not is_free(t + f * j):
 						return null
@@ -1037,10 +1067,10 @@ class Gen:
 			for o in outs:
 				ph(o)
 			return "stop"
-		var n1: Vector2i = outs[Rules.R(outs.size())]
+		var n1: Vector2i = outs[dice.index_of(outs.size())]
 		for o in outs:
 			if o != n1:
-				if randf() < 0.6:
+				if dice.unit() < 0.6:
 					ph(o)
 				else:
 					rs(o)
@@ -1062,18 +1092,18 @@ class Gen:
 		setc(t, "puddle")
 		ph(t)
 		var fr := [t]
-		var n := 2 + Rules.R(3)
+		var n := 2 + dice.index_of(3)
 		var got := 0
 		while fr.size() > 0 and got < n:
-			var a: Vector2i = fr.pop_at(Rules.R(fr.size()))
+			var a: Vector2i = fr.pop_at(dice.index_of(fr.size()))
 			var ds := DIRS.duplicate()
-			ds.shuffle()
+			dice.shuffle(ds)
 			for dv in ds:
 				var b: Vector2i = a + dv
 				if got < n and is_free(b):
 					setc(b, "puddle")
 					got += 1
-					if randf() < 0.55:
+					if dice.unit() < 0.55:
 						ph(b)
 					else:
 						rs(b)
@@ -1086,11 +1116,11 @@ class Gen:
 				pool.append(k)
 		if pool.is_empty():
 			return
-		pool.shuffle()
+		dice.shuffle(pool)
 		var fr := [pool[0]]
 		var got := 0
 		while fr.size() > 0 and got < n:
-			var k: int = fr.pop_at(Rules.R(fr.size()))
+			var k: int = fr.pop_at(dice.index_of(fr.size()))
 			if res.has(k):
 				continue
 			res[k] = true
@@ -1105,9 +1135,8 @@ class Gen:
 	func try_gen(strict: bool):
 		W = cfg.W
 		H = cfg.H
-		cells = []
-		for i in W * H:
-			cells.append({t = "f", push = false})
+		# 경로가 실패한 후보에는 빈칸 사전을 만들 필요가 없다.
+		cells.resize(W * H)
 		var sol := []
 		var avail := []
 		for i in hand.size():
@@ -1115,7 +1144,7 @@ class Gen:
 			if cfg.th == "normal" and (hand[i].k != "n" or hand[i].el != ""):
 				continue
 			avail.append(i)
-		avail.shuffle()
+		dice.shuffle(avail)
 		var te: String = THE.get(cfg.th, "")
 		if te != "":
 			for j in avail.size():
@@ -1133,7 +1162,7 @@ class Gen:
 			var aim = boss if ti < nb else null   # 이 줄이 노리는 보스 (없으면 보통 줄)
 			var left: int = cfg.ch - ti - 1
 			var max_s: int = avail.size() - left
-			var steps: int = cfg.len[0] + Rules.R(cfg.len[1] - cfg.len[0] + 1)
+			var steps: int = cfg.len[0] + dice.index_of(cfg.len[1] - cfg.len[0] + 1)
 			steps = mini(steps, int(floor(max_s / (1.0 - pre))))
 			# 정확히 맞추기(도전 모드 필요 개수): 마지막 줄은 남은 도미노를 다 쓸 때까지 이어 감
 			var last_line: bool = exact and ti == cfg.ch - 1
@@ -1146,7 +1175,7 @@ class Gen:
 			var sp := Vector2i.ZERO
 			var tries := 0
 			while true:
-				sp = Vector2i(Rules.R(W), Rules.R(H))
+				sp = Vector2i(dice.index_of(W), dice.index_of(H))
 				tries += 1
 				var bad := not is_free(sp) or (boss != null and absi(sp.x - boss.x) + absi(sp.y - boss.y) < 3)
 				if not bad or tries >= 60:
@@ -1154,9 +1183,9 @@ class Gen:
 			if not is_free(sp):
 				return null
 			rs(sp)
-			cells[key(sp.x, sp.y)].push = true
+			cells[key(sp.x, sp.y)] = {t = "f", push = true}
 			var c := sp
-			var d := Rules.R(4) * 2
+			var d := dice.index_of(4) * 2
 			var hit_boss := false
 			var prev_k := ""
 			var cel := ""
@@ -1166,7 +1195,7 @@ class Gen:
 			while i < steps and not hit_boss:
 				if last_line and avail.is_empty():
 					break   # 마지막 도미노까지 다 놓음
-				var fx: bool = i > 0 and prev_k != "split" and pre > 0 and randf() < pre
+				var fx: bool = i > 0 and prev_k != "split" and pre > 0 and dice.unit() < pre
 				if last_line and avail.size() <= 1:
 					fx = false   # 마지막 한 개는 내 도미노로 끝냄
 				if fx:
@@ -1176,20 +1205,20 @@ class Gen:
 					var o := [0, 1, 2, 3, 4, 5, 6, 7]
 					if hf >= 0:
 						o = o.filter(func(a): return Rules.dir_diff(a, hf) <= 1)
-					o.shuffle()
+					dice.shuffle(o)
 					var bd := func(a): return maxi(absi(c.x + D8[a].x - boss.x), absi(c.y + D8[a].y - boss.y))
 					o.sort_custom(func(a, b): return bd.call(a) < bd.call(b))
-					d = o[0] if randf() < 0.8 else o[1]
+					d = o[0] if dice.unit() < 0.8 else o[1]
 				elif hf >= 0:
 					# 꺾기: 맞는 방향에서 45도까지만 (등을 맞아야 넘어지니까)
 					d = hf
-					if randf() < 0.45:
-						d = (hf + (1 if randf() < 0.5 else 7)) % 8
+					if dice.unit() < 0.45:
+						d = (hf + (1 if dice.unit() < 0.5 else 7)) % 8
 				var pi := -1
 				var p: Dictionary
 				if fx:
 					# 모든 테마에서 기본형 위주로 뽑고, 실제 경로와 정답은 아래에서 검증한다.
-					var roll := randf()
+					var roll := dice.unit()
 					p = FIXP if roll < 0.6 else (FIXB if roll < 0.8 else FIXS)
 				else:
 					if avail.is_empty():
@@ -1204,7 +1233,7 @@ class Gen:
 				#  (줄이 길어지면 벽·맵 끝에 부딪혀 실패하는 일이 많아서)
 				if exact and aim == null and not fits(p.k, c, d):
 					var alts := [0, 1, 2, 3, 4, 5, 6, 7].filter(func(a): return a != d and (hf < 0 or Rules.dir_diff(a, hf) <= 1))
-					alts.shuffle()
+					dice.shuffle(alts)
 					for a in alts:
 						if fits(p.k, c, a):
 							d = a
@@ -1221,7 +1250,7 @@ class Gen:
 					if not is_free(t):
 						return null
 					# 연쇄 중간의 말: 맞아서 쓰러지며 말 모양대로 다음 칸을 침
-					if not last and boss == null and randf() < cfg.get("link", 0.3):
+					if not last and boss == null and dice.unit() < cfg.get("link", 0.3):
 						var r2 = link_step(t, d, i, steps)
 						if typeof(r2) == TYPE_STRING and r2 == "stop":
 							break
@@ -1231,7 +1260,7 @@ class Gen:
 							d = hf
 							i += 1
 							continue
-					if not last and aim == null and d % 2 == 0 and cel != "" and THE.get(cfg.th, "") == cel and randf() < cfg.get("sp", 0.0):
+					if not last and aim == null and d % 2 == 0 and cel != "" and THE.get(cfg.th, "") == cel and dice.unit() < cfg.get("sp", 0.0):
 						var r = themed(t, f, s, i, steps)
 						if typeof(r) == TYPE_STRING and r == "stop":
 							break
@@ -1243,8 +1272,8 @@ class Gen:
 								hf = r.d
 							i += 1
 							continue
-					if not last and aim == null and cfg.get("ball", 0.0) > 0 and randf() < cfg.get("ball", 0.0):
-						var L := 2 + Rules.R(3)
+					if not last and aim == null and cfg.get("ball", 0.0) > 0 and dice.unit() < cfg.get("ball", 0.0):
+						var L := 2 + dice.index_of(3)
 						var ok := true
 						for j in range(1, L + 2):
 							if not is_free(t + f * j):
@@ -1253,10 +1282,10 @@ class Gen:
 						var mp := Vector2i(-99, -99)
 						var nv := f
 						var L2 := 0
-						if ok and d % 2 == 0 and randf() < cfg.get("mir", 0.0):
+						if ok and d % 2 == 0 and dice.unit() < cfg.get("mir", 0.0):
 							mp = t + f * (L + 1)
-							nv = s * (1 if randf() < 0.5 else -1)
-							L2 = 1 + Rules.R(3)
+							nv = s * (1 if dice.unit() < 0.5 else -1)
+							L2 = 1 + dice.index_of(3)
 							if not is_free(mp):
 								mp = Vector2i(-99, -99)
 							else:
@@ -1273,8 +1302,8 @@ class Gen:
 							for j in range(1, L + 1):
 								rs(t + f * j)
 							# 버튼: 구슬이 굴러 지나가는 칸에 (지나가면 눌려서 문이 열림)
-							if sw_line < 0 and aim == null and randf() < cfg.get("door", 0.0):
-								setc(t + f * (1 + Rules.R(L)), "sw")
+							if sw_line < 0 and aim == null and dice.unit() < cfg.get("door", 0.0):
+								setc(t + f * (1 + dice.index_of(L)), "sw")
 								sw_line = ti
 							var z := t + f * (L + 1)
 							if mp.x != -99:
@@ -1285,7 +1314,7 @@ class Gen:
 								for j in range(1, L2 + 1):
 									rs(mp + nv * j)
 								z = mp + nv * (L2 + 1)
-							if randf() < 0.4 or i >= steps - 2:
+							if dice.unit() < 0.4 or i >= steps - 2:
 								ph(z)
 								break
 							rs(z)
@@ -1297,7 +1326,7 @@ class Gen:
 					if last:
 						if aim != null:
 							return null
-						if cfg.th == "elec" and cel == "elec" and randf() < 0.7:
+						if cfg.th == "elec" and cel == "elec" and dice.unit() < 0.7:
 							puddle(t)
 						else:
 							ph(t)
@@ -1313,7 +1342,7 @@ class Gen:
 						if inb(o.x, o.y):
 							if not is_free(o):
 								return null
-							if randf() < 0.5:
+							if dice.unit() < 0.5:
 								ph(o)
 							else:
 								rs(o)
@@ -1327,8 +1356,8 @@ class Gen:
 						ph(a)
 						ph(b)
 					else:
-						var r := randf()
-						if sw_line == ti and n_door == 0 and d % 2 == 0 and randf() < 0.7:
+						var r := dice.unit()
+						if sw_line == ti and n_door == 0 and d % 2 == 0 and dice.unit() < 0.7:
 							# 문: 버튼을 지난 뒤, 2칸 도미노가 열린 문 칸을 넘어 다음 칸을 침
 							setc(a, "door")
 							rs(a)
@@ -1364,10 +1393,10 @@ class Gen:
 					else:
 						var e1 := b1
 						var n1 := b2
-						if randf() >= 0.5:
+						if dice.unit() >= 0.5:
 							e1 = b2
 							n1 = b1
-						if randf() < 0.7:
+						if dice.unit() < 0.7:
 							ph(e1)
 						else:
 							rs(e1)
@@ -1381,7 +1410,7 @@ class Gen:
 		# 스위치만 있고 문이 없으면 스위치를 보통 칸으로 되돌림
 		if sw_line >= 0 and n_door == 0:
 			for c in cells:
-				if c.t == "sw":
+				if c != null and c.t == "sw":
 					c.t = "f"
 		# 도전 모드: 정답이 가방 도미노(필요 개수만큼 골라 둔 것)를 하나도 남김없이 써야 함
 		if exact:
@@ -1408,14 +1437,16 @@ class Gen:
 			nsol += t.size()
 		if strict and boss == null and nsol < mini(cfg.len[0] * cfg.ch, int(floor(hand.size() / (1.0 - pre)))):
 			return null
+		for k in cells.size():
+			if cells[k] == null: cells[k] = {t = "f", push = false}
 		# 장식 지형과 장애물 (정답 길은 건드리지 않음)
 		for bl in DECOR.get(cfg.th, []):
-			blob(bl[0], bl[1] + Rules.R(2))
+			blob(bl[0], bl[1] + dice.index_of(2))
 		var free_cells := []
 		for k in W * H:
 			if not res.has(k):
 				free_cells.append(k)
-		free_cells.shuffle()
+		dice.shuffle(free_cells)
 		var n_rock: int = maxi(1, cfg.rocks - 2) if DECOR.has(cfg.th) else cfg.rocks
 		for j in n_rock:
 			if free_cells.is_empty():
@@ -1474,7 +1505,7 @@ class Gen:
 				continue
 			if e.get("boss", false):
 				var cyc := ["fire", "water", "elec"]
-				cyc.shuffle()
+				dice.shuffle(cyc)
 				var bhp := 0
 				for n in els.size():
 					bhp += Rules.dmg_of({type = "boss", imm = "", weak = cyc[n % 3]}, els[n], relics)
@@ -1496,12 +1527,12 @@ class Gen:
 			ok.sort_custom(func(a, b): return FOES[a].lv > FOES[b].lv)
 			var tfoe: String = TFOE.get(cfg.th, "")
 			var k: String
-			if tfoe in ok and randf() < 0.5:
+			if tfoe in ok and dice.unit() < 0.5:
 				k = tfoe
-			elif randf() < 0.35:
+			elif dice.unit() < 0.35:
 				k = ok[0]
 			else:
-				k = Rules.pick(ok)
+				k = ok[dice.index_of(ok.size())]
 			var o0 = e.path[0] if e.has("path") else e
 			real.append({x = o0.x, y = o0.y, type = k, hp = FOES[k].hp, max = FOES[k].hp})
 		# 진짜 적으로 한 번 더 확인 (물에 밀리는 적은 체력에 따라 움직임이 달라질 수 있음)
@@ -1547,8 +1578,9 @@ class Gen:
 		return [all, starts]
 
 
-static func try_gen(st: int, cfg: Dictionary, hand: Array, strict: bool, relics: Dictionary):
+static func try_gen(st: int, cfg: Dictionary, hand: Array, strict: bool, relics: Dictionary, dice: MapRandom = null):
 	var g := Gen.new()
+	g.dice = dice if dice else MapRandom.new()
 	g.st = st
 	g.cfg = cfg
 	g.hand = hand
@@ -1702,25 +1734,6 @@ static func gen_level(i: int) -> Dictionary:
 	randomize()
 	return r
 
-# 여러 장 만들어 보고 가장 어려운 맵 (못 만들면 null)
-static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int):
-	var want := mini(4 + lap * 4, 24)
-	var best = null
-	var best_sc := -1
-	var got := 0
-	for a in 6000:
-		var r = try_gen(st, cfg, hand, false, relics)
-		if r == null:
-			continue
-		var sc := hard_score(r)
-		if sc > best_sc:
-			best = r
-			best_sc = sc
-		got += 1
-		if got >= want:
-			break
-	return best
-
 # ===== 도전 모드 필요 도미노 수 (사용자 결정 12-19) =====
 #  가방이 크든 작든 판마다 "정답에 쓰는 내 도미노 수"는 스테이지 번호로 정해져요.
 #  가방에 남는 도미노는 여유분(실수해도 되는 몫), 모자라면 코인으로 캡슐을 사서 채워야 해요.
@@ -1754,45 +1767,6 @@ static func need_for(stage: int, th: String, hand: Array, coins: int, cost: int)
 	var have := usable_pieces(th, hand).size() + buyable(coins, cost)
 	return clampi(need_curve(stage), 1, maxi(1, have))
 
-# 필요 개수(need)만큼 도미노를 골라 맵 만들기. 가방이 모자라면 모자란 수만큼 "가방에 없는 기본 도미노"를 넣어 만들어요
-#  (그 몫은 판 중에 캡슐을 사서 채워야 깰 수 있음). 잘 안 만들어지면 1개씩 줄여 봄
-static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary, lap: int, need: int):
-	var te: String = THE.get(cfg0.th, "")
-	var pool := usable_pieces(cfg0.th, hand)
-	for n in range(need, maxi(0, need - 3), -1):
-		var sub := []
-		var rest := pool.duplicate()
-		rest.shuffle()
-		# 테마 속성 도미노는 하나 꼭 넣음 (속성 지형을 쓰는 판이 되게)
-		if te != "":
-			for j in rest.size():
-				if rest[j].el == te:
-					sub.append(rest.pop_at(j))
-					break
-		while sub.size() < n and not rest.is_empty():
-			sub.append(rest.pop_back())
-		var j2 := 0
-		while sub.size() < n:   # 모자란 몫: 캡슐에 가장 흔한 기본 1칸
-			sub.append({k = "n", el = "", id = -100 - j2, virtual = true})
-			j2 += 1
-		var c := need_cfg(cfg0, n)
-		var r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
-		if r != null:
-			# 정답의 도미노 번호를 골라 둔 목록 번호 → 실제 가방 번호로 바꿈
-			for t in r.sol:
-				for x in t:
-					if x.pi >= 0:
-						var id = sub[x.pi].id
-						x.pi = -1
-						for h in hand.size():
-							if hand[h].id == id:
-								x.pi = h
-								break
-			r.need = n
-			r.extra = j2
-			return r
-	return null
-
 # 필요 개수 n에 맞게 맵 설정을 고침: 줄 하나가 너무 길면 맵이 잘 안 만들어져서
 #  내 도미노가 한 줄에 NEED_PER_LINE개쯤 되게 밀기 칸(줄)을 늘리고, 많으면 판도 조금 넓힘
 const NEED_PER_LINE := 4
@@ -1819,13 +1793,6 @@ static func need_cfg(cfg0: Dictionary, n: int) -> Dictionary:
 		c.len = cfg0.len.duplicate()   # 보스로 가는 줄은 보스에 닿을 때까지 가야 하니 원래 길이
 	return c
 
-static func _gen_first(st: int, cfg: Dictionary, hand: Array, relics: Dictionary):
-	for a in 30000:
-		var r = try_gen(st, cfg, hand, false, relics)
-		if r != null:
-			return r
-	return null
-
 # 맵이 얼마나 어려운지 대충 매긴 점수: 적 수(체력 2 이상은 더 쳐줌) + 정답에 놓아야 하는 도미노 수
 static func hard_score(m: Dictionary) -> int:
 	var sc := 0
@@ -1840,7 +1807,7 @@ static func hard_score(m: Dictionary) -> int:
 #  테마(물·전기·용암 지형)만 바퀴를 따라 돌아요.
 #  그리고 맵을 여러 장 만들어 본 뒤 가장 어려운 맵을 골라요. 바퀴가 돌수록 더 많이 만들어 보고 고름
 #  (맵 만들기는 긴 줄일수록 실패가 많아서, 숫자만 키우면 오히려 짧고 쉬운 맵만 살아남기 때문)
-static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: int = 0) -> Dictionary:
+static func challenge_config(st: int, hand: Array, lap: int) -> Dictionary:
 	var cfg: Dictionary = STAGES[st - 1].duplicate(true)
 	if lap > 0:
 		if not cfg.get("boss", false):
@@ -1856,46 +1823,128 @@ static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: in
 		if cfg.get("boss", false):
 			cfg.bhp_min = 3 + lap
 	cfg.ch = maxi(1, mini(cfg.ch, hand.size()))
-	# 필요 개수가 정해져 있으면 (도전 모드, 사용자 결정 12-19): 정답이 딱 그 개수만큼 내 도미노를 씀
-	if need > 0:
-		var r_need = gen_need(st, cfg, hand, relics, lap, need)
-		if r_need != null:
-			return r_need
-	if lap > 0:
-		var want := mini(4 + lap * 4, 24)   # 몇 장 만들어 보고 고를지
-		var best = null
-		var best_sc := -1
-		var got := 0
-		for a in 9000:
-			var r = try_gen(st, cfg, hand, false, relics)
-			if r == null:
-				continue
-			var sc := hard_score(r)
-			if sc > best_sc:
-				best = r
-				best_sc = sc
-			got += 1
-			if got >= want:
-				break
-		if best != null:
-			return best
-	for a in 8000:
-		var r = try_gen(st, cfg, hand, a < 6000, relics)
-		if r != null:
-			return r
-	# 잘 안 만들어지면 정답 길이만 조금 줄여서 다시 (곧바로 아주 쉬운 판으로 떨어지지 않게)
-	var c1 := cfg.duplicate(true)
-	c1.len = [maxi(2, cfg.len[0] - 3), cfg.len[1]]
-	for a in 4000:
-		var r = try_gen(st, c1, hand, false, relics)
-		if r != null:
-			return r
-	var c2 := cfg.duplicate(true)
-	c2.ch = 1
-	c2.len = [1, 2]
-	c2.boss = false
-	for a in 6000:
-		var r = try_gen(st, c2, hand, false, relics)
-		if r != null:
-			return r
-	return {}
+	return cfg
+
+# 한 번에 한 후보까지 완성하고 프레임 예산을 확인한다. 후보 순서, 재시도 한도와
+# 동점 선택은 동기 생성과 동일하며, 시간 제한으로 쉬운 판을 고르지 않는다.
+class MapSearch:
+	enum Batch { EXACT, BEST, NORMAL, SHORT, SIMPLE }
+	var st: int
+	var hand: Array
+	var relics: Dictionary
+	var dice: MapRandom
+	var base: Dictionary
+	var cfg: Dictionary
+	var pieces: Array
+	var batch: Batch
+	var count: int
+	var minimum: int
+	var extra: int
+	var wanted: int
+	var quota: int
+	var remaining: int
+	var best_score := -1
+	var result := {}
+
+	func _init(slot: int, bag: Array, buffs: Dictionary, lap: int, need: int, map_seed := -1):
+		st = slot
+		hand = bag
+		relics = buffs
+		dice = MapRandom.new(map_seed)
+		base = Rules.challenge_config(st, hand, lap)
+		wanted = mini(4 + lap * 4, 24) if lap > 0 else 1
+		count = need
+		minimum = maxi(1, need - 2)
+		_begin(Batch.EXACT if need > 0 else _fallback())
+
+	func _fallback() -> Batch:
+		return Batch.BEST if wanted > 1 else Batch.NORMAL
+
+	func _begin(next: Batch) -> void:
+		batch = next
+		cfg = base
+		pieces = hand
+		quota = 1
+		match batch:
+			Batch.EXACT:
+				cfg = Rules.need_cfg(base, count)
+				_select_pieces()
+				quota = wanted
+				remaining = 6000 if wanted > 1 else 30000
+			Batch.BEST:
+				quota = wanted
+				remaining = 9000
+			Batch.NORMAL:
+				remaining = 8000
+			Batch.SHORT:
+				cfg = base.duplicate(true)
+				cfg.len = [maxi(2, base.len[0] - 3), base.len[1]]
+				remaining = 4000
+			Batch.SIMPLE:
+				cfg = base.duplicate(true)
+				cfg.ch = 1
+				cfg.len = [1, 2]
+				cfg.boss = false
+				remaining = 6000
+
+	func _select_pieces() -> void:
+		var element: String = THE.get(base.th, "")
+		var rest := Rules.usable_pieces(base.th, hand)
+		dice.shuffle(rest)
+		pieces = []
+		if element != "":
+			for j in rest.size():
+				if rest[j].el == element:
+					pieces.append(rest.pop_at(j))
+					break
+		while pieces.size() < count and not rest.is_empty():
+			pieces.append(rest.pop_back())
+		extra = count - pieces.size()
+		for j in extra:
+			pieces.append({k="n", el="", id=-100-j, virtual=true})
+
+	func _restore_indices() -> void:
+		for line in result.sol:
+			for x in line:
+				if x.pi < 0: continue
+				var id = pieces[x.pi].id
+				x.pi = -1
+				for h in hand.size():
+					if hand[h].id == id:
+						x.pi = h
+						break
+		result.need = count
+		result.extra = extra
+
+	func advance(budget_usec: int) -> bool:
+		var until := Time.get_ticks_usec() + budget_usec
+		while true:
+			var strict := batch == Batch.NORMAL and remaining > 2000
+			var m = Rules.try_gen(st, cfg, pieces, strict, relics, dice)
+			remaining -= 1
+			if m != null:
+				var score := Rules.hard_score(m)
+				if score > best_score:
+					result = m
+					best_score = score
+				quota -= 1
+			if quota == 0 or remaining == 0:
+				if not result.is_empty():
+					if batch == Batch.EXACT: _restore_indices()
+					return true
+				match batch:
+					Batch.EXACT:
+						count -= 1
+						_begin(Batch.EXACT if count >= minimum else _fallback())
+					Batch.BEST: _begin(Batch.NORMAL)
+					Batch.NORMAL: _begin(Batch.SHORT)
+					Batch.SHORT: _begin(Batch.SIMPLE)
+					Batch.SIMPLE: return true
+			if budget_usec > 0 and Time.get_ticks_usec() >= until:
+				return false
+		return true
+
+static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: int = 0) -> Dictionary:
+	var search := MapSearch.new(st, hand, relics, lap, need)
+	search.advance(0)
+	return search.result
