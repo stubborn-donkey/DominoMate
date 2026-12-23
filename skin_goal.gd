@@ -22,7 +22,7 @@ func setup(stand, region, count, needed, collected, defeated, wallet, price, can
 	theme_name = Rules.TNAME[region]
 	boss_name = Rules.LEVELS[Rules.theme_levels(region)[-1]].n
 	var element: String = stand.info.p.el
-	kill_label = tr("%s으로 처치" if element == "" else "%s로 처치") % tr(Rules.EL[element].n)
+	kill_label = tr("%s 처치") % tr(Rules.EL[element].n)
 	kills = count
 	target = needed
 	final_tier = stand.info.p.skin == 2
@@ -43,7 +43,7 @@ func line_at(y, label, current, limit, color):
 	var done = current >= limit
 	var ink = Color("a8edbc") if done else Color("fff1d4")
 	draw_string(font,Vector2(11,y),label,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("f1dfce"))
-	draw_string(font,Vector2(69,y),"%d / %d" % [mini(current,limit),limit],HORIZONTAL_ALIGNMENT_RIGHT,56,11,ink)
+	draw_string(font,Vector2(69,y),"%d/%d" % [mini(current,limit),limit],HORIZONTAL_ALIGNMENT_RIGHT,56,11,ink)
 	box(11,y+4,114,5,"100c18")
 	box(12,y+5,112,3,"514250")
 	box(12,y+5,round(112.*minf(float(current)/limit,1.)),3,"89e4aa" if done else color)

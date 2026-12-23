@@ -907,10 +907,7 @@ msgstr "New %s skin '%s', equip it in Domino Skins"
 msgid "수집  %d / 12  "
 msgstr "Owned  %d / 12  "
 
-msgid "%s으로 처치"
-msgstr "%s kills"
-
-msgid "%s로 처치"
+msgid "%s 처치"
 msgstr "%s kills"
 
 msgid "%s 별"
@@ -1605,9 +1602,6 @@ msgstr "Checkmate!"
 
 msgid "목록"
 msgstr "List"
-
-msgid "리플레이"
-msgstr "Replay"
 
 msgid "재도전"
 msgstr "Retry"

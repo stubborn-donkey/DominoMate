@@ -100,7 +100,7 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	if has_list:
 		action("목록", show_list)
 	if failed:
-		action("리플레이", game.replay)
+		action("다시보기", game.replay)
 		action("재도전", game.retry, true)
 	else:
 		action("재도전", game.retry)
@@ -111,7 +111,7 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 		else:
 			action("스테이지 목록", show_list, true)
 	inspect_btn = plain("판 보기", toggle_board)
-	replay_btn = plain("리플레이", func(): leave(game.replay))
+	replay_btn = plain("다시보기", func(): leave(game.replay))
 	advance(0.0)
 
 func plain(text: String, cb: Callable) -> Button:

@@ -4,7 +4,8 @@ extends Control
 const Frame = preload("res://menu_art.gd")
 const FONT_LICENSE := "res://fonts/Galmuri-OFL.md"
 const SOUND_MAKERS := ["Universfield", "Dragon Studio", "freesound_community", "SamuelFJohanns", "DavidDumaisAudio",
-	"lordsonny", "floraphonic", "freesound_gamestudio", "freesoundeffects", "driken5482", "u_scysdwddsp", "u_vfd6lcdzng"]
+	"lordsonny", "floraphonic", "freesound_gamestudio", "freesoundeffects", "driken5482", "u_scysdwddsp", "u_vfd6lcdzng",
+	"Chisper", "PebblesPengu1", "SectionSound", "KoiRoylers", "photos_"]
 const SIZE := Vector2(400, 250)
 const CHUNK := 24   # 긴 글은 이만큼의 줄로 나눠서 화면에 보이는 칸만 그리게 함
 

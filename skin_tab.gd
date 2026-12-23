@@ -36,7 +36,9 @@ func _draw():
 	bevel(2,2,w-4,24,core,3)
 	box(5,2,w-10,1,"fff0c6" if selected else "80717b")
 	box(3,17,w-6,8,Color(0,0,0,.15))
-	var x := m - (21 if index in [0,3] else 15)
+	# 보석(20점)과 글을 한 덩어리로 가운데에 둔다. 글 길이는 언어마다 달라서 재서 맞춘다.
+	var wide := font.get_string_size(tr(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+	var x := roundi(m-(22+wide)*.5)+10
 	# 팔각 보석에 도미노 각인을 새긴다.
 	bevel(x-10,4,20,20,"18131d",5)
 	bevel(x-9,5,18,18,rim,4)
@@ -55,8 +57,7 @@ func _draw():
 					var ink := color if mark == "o" else Color("fffbd6")
 					if mark == "#": ink = Color("160f21")
 					box(x-5+j,9+i,1,1,ink if selected else ink.lerp(Color("635863"),.2))
-	var spill := maxf(0,font.get_string_size(tr(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x-36)/2
-	txt(m+12+spill,19,caption,"fff9dc" if selected else "dacec5",12)
+	txt(x+12+wide*.5,19,caption,"fff9dc" if selected else "dacec5",12)
 	if unread:
 		bevel(w-16,4,11,13,"ad3727",2)
 		box(w-12,6,2,5,"fff7be")
