@@ -323,7 +323,7 @@ class Sim:
 			cnt[e] = cnt.get(e, 0) + 1
 		var dmg := Rules.dmg_of(o, el, relics)
 		hp[e] -= dmg
-		out.hits.append({e = e, el = el, t = t, dmg = dmg})
+		out.hits.append({e = e, el = el, t = t, dmg = dmg, impact = Vector2i(v) if v != null else Vector2i.ZERO})
 		out.maxT = maxf(out.maxT, t)
 		var en: Dictionary = m.enemies[e]
 		var boss: bool = en.get("boss", false) or en.type == "boss"

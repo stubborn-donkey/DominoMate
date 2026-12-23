@@ -20,6 +20,9 @@ const BREAK_T := 1.25    # 맞은 뒤 산산조각 나는 때 (박자): 쓰러�
 const DOM_T := 0.32      # 도미노 두께 (넘어지는 방향 쪽)
 
 var cam: Camera3D
+var arrival_props: Array[Node3D] = []
+const Ambience = preload("res://board_ambience.gd")
+var ambience: Ambience
 var terrain: Node3D
 var dyn: Node3D
 var fxn: Node3D
@@ -332,6 +335,7 @@ static func clear(n: Node) -> void:
 # ----- 바닥과 지형 (판이 바뀔 때마다 새로 만듦) -----
 func build_terrain(map: Dictionary) -> void:
 	m = map
+	arrival_props.clear()
 	clear(terrain)
 	_outl.clear()
 	liquid_strips.clear()
@@ -402,6 +406,7 @@ func build_terrain(map: Dictionary) -> void:
 			floor_plane(terrain, Vector2(1, 1), p + Vector3(0, 0.001, 0), stone_mat(stone_base(fl, dark_cell), hsh % 3, (hsh >> 3) % 4 == 0, (hsh >> 6) % 3))
 			if c.push:
 				start_plate(p)
+			var first_prop := terrain.get_child_count()
 			if deco_v2 and t in ["wire", "door", "sw", "rock", "wood"]:
 				prop_v2(t, p, x, y)
 			elif t == "puddle":
@@ -426,12 +431,18 @@ func build_terrain(map: Dictionary) -> void:
 				theme_rock(p, m.get("decor", m.get("theme", "normal")))
 			elif t == "wood":
 				make_woodpile(terrain, p, Vector2i(x, y))
+			if t in ["rock","door","mir","wood","sw"]:
+				for index in range(first_prop,terrain.get_child_count()):
+					arrival_props.append(terrain.get_child(index))
 	# 바닥 위로 솟은 것(바위, 나무, 벽, 문)에 외곽선
 	for n in terrain.get_children():
 		if n is MeshInstance3D and n.mesh is BoxMesh and n.mesh.size.y >= 0.2:
 			add_outline(n)
 		elif not (n is MeshInstance3D):
 			add_outline(n)
+	ambience = Ambience.new()
+	terrain.add_child(ambience)
+	ambience.setup(map)
 
 # =====================================================================
 #  시안: 새 구조물 모양 (deco_v2). 모두 면 방향 3단계 명암(block_mat)으로 또렷하게
@@ -1742,9 +1753,9 @@ func _update_el_fx(at: float, animating: bool, now: float) -> void:
 				(e.material_override as StandardMaterial3D).albedo_color = Color("#ff6b3d").lerp(Color("#f5c542"), fl)
 	# 용암 칸: 늘 불똥이 튀어 오름
 	for lb in lava_bits:
-		var ph := fposmod(now * 0.9 + lb[1], 1.0)
+		var ph := fposmod(now * (.49 + .27*lb[1]) + lb[1], 1.0)
 		var mi2: MeshInstance3D = lb[0]
-		mi2.position = lb[2] + Vector3(0, ph * 0.5, 0)
+		mi2.position = lb[2] + Vector3(.09*sin(ph*5.+lb[1]*TAU), ph * (.32+.24*lb[1]), 0)
 		var c2: Color = FIRE_COLS[mini(int(ph * 4.0) + 1, 4)]
 		c2.a = 1.0 - ph
 		(mi2.material_override as StandardMaterial3D).albedo_color = c2
@@ -1810,6 +1821,21 @@ func play_placement(index: int) -> void:
 
 # ----- 매 프레임: 연출 시계(at)에 맞춰 모양 바꾸기 -----
 #  anim이 없으면(배치 중) at=아주 큰 값 → 모든 일이 다 끝난 상태로 그림
+# 버틴 말은 발판을 축으로 젖혀진다. 파괴용 조각 중 네 개만 잠깐 빌린다.
+func recoil(body: Node3D, bits: Array, direction: Vector3, age: float, boss: bool):
+	var u := age / .62
+	var angle := (.16 if boss else .25) * sin(u*TAU) * (1.-u)
+	if not direction.is_zero_approx():
+		body.basis = Basis(Vector3.UP.cross(direction),angle) * body.basis
+	var origin := body.position + Vector3.UP * (.95 if boss else .68) - direction*.16
+	for j in mini(4,bits.size()):
+		var shard: Node3D = bits[j].n
+		var spread := Vector3.RIGHT.rotated(Vector3.UP, j*2.4+.5)
+		shard.visible = true
+		shard.position = origin + (spread*.76-direction*.28)*u + Vector3.UP*(1.75*u-2.4*u*u)
+		shard.rotation = bits[j].r * age
+		shard.scale = Vector3.ONE * (.86-.1*j)*(1.-u*u)
+
 func update_frame(at: float, animating: bool, now: float) -> void:
 	for i in dom_nodes.size():
 		if i >= m.doms.size():
@@ -1858,10 +1884,24 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		var s: Node3D = en_nodes[i]
 		var alpha := 1.0
 		var flash := false
+		var chipped: bool = not animating and e.has("hits") and e.hp < e.max
+		var impact_age := INF
+		var incoming := Vector3.ZERO
 		if animating and e.has("hits"):
 			for h in e.hits:
-				if at >= h.t and at < h.t + 0.5:
-					flash = int((at - h.t) * 8) % 2 == 0
+				var age: float = at - h.t
+				if age < 0: continue
+				if h.dmg > 0 and not h.get("kill",false):
+					chipped = true
+					if age < impact_age:
+						impact_age = age
+						var direction: Vector2i = h.get("impact", Vector2i.ZERO)
+						incoming = Vector3(direction.x,0,direction.y).normalized()
+					flash = flash or age < .085
+				elif h.get("kill",false) and age < .5:
+					flash = int(age * 8) % 2 == 0
+		if e.get("dead",false) and at >= e.deadT:
+			impact_age = INF
 		var bits: Array = s.get_meta("bits")
 		var shatter := -1.0   # 부서진 뒤 지난 시간
 		var tip := 0.0        # 쓰러진 정도 0~1
@@ -1926,9 +1966,10 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		(s.get_meta("shadow") as Node3D).visible = alpha > 0
 		if alpha <= 0:
 			continue
-		if s.get_meta("fl", false) != flash:
-			Pieces.set_flash(s, flash)
-			s.set_meta("fl", flash)
+		if s.get_meta("fl",false) != flash or s.get_meta("chipped",false) != chipped:
+			Pieces.set_flash(s,flash,chipped)
+			s.set_meta("fl",flash)
+			s.set_meta("chipped",chipped)
 		if spin:
 			s.rotation.y = Engine.get_process_frames() * 0.12
 		var ep := enemy_pos(e, at, animating)
@@ -1940,7 +1981,7 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		var kx := 0.0
 		if animating and e.has("hits"):
 			for h in e.hits:
-				if at >= h.t and at < h.t + 0.3 and h.dmg:
+				if at >= h.t and at < h.t + 0.3 and h.get("kill",false):
 					kx = sin((at - h.t) * 60) * 0.06
 		# 맞으면 납작하게 눌렸다가 튕겨 돌아옴 (쓰러지는 한 방은 더 세게 눌림)
 		var sq := 0.0
@@ -1949,7 +1990,7 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 				var dt2: float = at - h.t
 				if dt2 >= 0 and dt2 < 0.45:
 					var killing: bool = h.get("kill", false)
-					var amp := 0.15 if killing else (0.4 if h.dmg else 0.15)   # 쓰러지는 한 방은 납작해지지 않게
+					var amp := 0.15 if killing else (0.16 if h.dmg else 0.04)   # 쓰러지는 한 방은 납작해지지 않게
 					sq = maxf(sq, amp * (1.0 - dt2 / 0.45) * cos(dt2 * 22.0 if not killing else 0.0))
 		s.scale = boss_size(e) * Vector3(1 + sq * 0.6, maxf(0.3, 1 - sq), 1 + sq * 0.6)
 		# 쓰러지는 말: 맞은 방향(fdir)으로 바닥에 눕기. 방향 없이 쓰러지면 화면 앞쪽으로
@@ -1969,6 +2010,8 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		var sz: float = s.get_meta("sz")
 		var hop := enemy_hop(e, at) if animating else 0.0
 		s.position = Vector3(ep.x + 0.5 + kx, sz + hop, ep.y + 0.55)
+		if impact_age < .62:
+			recoil(s,bits,incoming,impact_age,e.type=="boss")
 		if s.has_meta("worn"):
 			sync_worn_crown(s)
 			s.get_meta("crown_shadow").hide()

@@ -52,7 +52,7 @@ func run() -> void:
 	var cf = game.read_save()
 	cf.erase_section("story")
 	cf.set_value("stage_stats","normal_1",{"visits":1})
-	assert(preload("res://safe_file.gd").write(game.SAVE_PATH,cf.encode_to_text().to_utf8_buffer(),true))
+	game.test_save = cf.encode_to_text()
 	game.memories_seen.clear()
 	game.load_save()
 	assert(game.memories_seen.has("normal"))

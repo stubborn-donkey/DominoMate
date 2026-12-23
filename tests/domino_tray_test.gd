@@ -42,13 +42,13 @@ func check():
 			tray.refresh(groups, groups.back().k, stage, 6)
 			assert(tray.first+tray.count == groups.size())
 			tray.refresh(groups, groups[0].k, stage, 6)
-	for width in [480,600]:
+	for width in [480,600,460,440,420,408,384,712]:
 		tray.size.x = width
 		for n in range(1,8):
 			tray.enter_stage(42,n)
 			tray.refresh(groups.slice(0,n),groups[0].k,true,6)
 			var left := tray.plaque_left()
-			assert(left == (148 if n<=3 else (240 if n<=5 else 272)))
+			if width>=480: assert(left == (148 if n<=3 else (240 if n<=5 else 272)))
 			var end := tray.next if tray.next.visible else tray.cells[tray.count-1]
 			assert(end.get_rect().end.x <= width-480+left)
 			assert(tray.goal.position.x == width-178 and push.position.x == width-96)

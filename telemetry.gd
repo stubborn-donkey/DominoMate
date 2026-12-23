@@ -20,6 +20,7 @@ const GA_BATCH := 25          # 애널리틱스는 한 번에 25개까지 받음
 const GA_PARAMS := 25         # 애널리틱스 기록 하나에 붙일 수 있는 값 수
 
 var enabled := false
+var testing := false
 var project_id := ""          # Firebase 프로젝트 ID
 var api_key := ""             # Firebase 웹 API 키 (공개돼도 되는 값, 보안은 Firestore 규칙이 맡음)
 var measurement_id := ""      # 애널리틱스 측정 ID (G-로 시작)
@@ -38,33 +39,38 @@ var http_fs: HTTPRequest
 var http_ga: HTTPRequest
 
 func _ready() -> void:
-	var cf := ConfigFile.new()
-	if cf.load(CONFIG_PATH) == OK:
-		project_id = str(cf.get_value("firebase", "project_id", ""))
-		api_key = str(cf.get_value("firebase", "api_key", ""))
-		measurement_id = str(cf.get_value("analytics", "measurement_id", ""))
-		api_secret = str(cf.get_value("analytics", "api_secret", ""))
-	# 시험: -- --telemetry-test=http://127.0.0.1:8765 이면 두 곳 다 그 주소로 보냄
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--telemetry-test="):
-			var base := a.split("=", true, 1)[1]
+	testing = test_run()
+	if testing:
+		# 명시적인 전송 검사만 로컬 모의 서버에 허용한다.
+		if "--teletest" not in OS.get_cmdline_user_args(): return
+		for arg in OS.get_cmdline_user_args():
+			if not arg.begins_with("--telemetry-test=http://127.0.0.1:"): continue
+			var port := arg.get_slice(":",2)
+			if not port.is_valid_int() or int(port) < 1 or int(port) > 65535: continue
+			var base := "http://127.0.0.1:%d" % int(port)
 			project_id = "test"
 			api_key = "test"
 			measurement_id = "G-TEST"
 			api_secret = "test"
 			fs_url = base + "/fs"
 			ga_url = base + "/ga"
-	# 자동 테스트는 진짜 Firebase로 안 보냄 (가짜 서버 시험만 허용)
-	if fs_url == "" and test_run():
-		project_id = ""
-		measurement_id = ""
+	else:
+		var cf := ConfigFile.new()
+		if cf.load(CONFIG_PATH) == OK:
+			project_id = str(cf.get_value("firebase", "project_id", ""))
+			api_key = str(cf.get_value("firebase", "api_key", ""))
+			measurement_id = str(cf.get_value("analytics", "measurement_id", ""))
+			api_secret = str(cf.get_value("analytics", "api_secret", ""))
 	enabled = fs_on() or ga_on()
 	if not enabled:
 		return
 	# 시작 화면에 보이는 버전 번호와 같은 값 (웹 배포 때 0.1.<배포 번호>로 바뀜)
 	app_version = preload("res://build_info.gd").VERSION
-	load_id()
-	load_queue()
+	if testing:
+		uid = "local-test"
+	else:
+		load_id()
+		load_queue()
 	http_fs = HTTPRequest.new()
 	http_fs.timeout = 15.0
 	# 웹에서는 브라우저가 이미 압축을 풀어 줘서, 고도가 또 풀려다 실패함 → 답을 실패로 보고 같은 기록을 계속 다시 보냄
@@ -77,16 +83,23 @@ func _ready() -> void:
 	add_child(http_ga)
 	http_ga.request_completed.connect(_ga_done)
 
-# 사람이 하는 게 아니라 테스트로 돌리는 중인가
-#  - headless: 화면 없이 돌리는 검사
-#  - 리눅스에서 고도 편집기로 실행: Claude가 작업하는 컴퓨터 (폰은 Android, 웹은 Web으로 나옴)
-#  - navigator.webdriver: 프로그램이 조종하는 브라우저면 참 (사람이 켠 브라우저는 거짓)
 func test_run() -> bool:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or OS.has_feature("editor") or OS.has_feature("movie"):
 		return true
+	for arg in OS.get_cmdline_user_args():
+		if arg in ["--test-mode","--dev","--demo","--shot","--reel","--skins","--teletest"] or arg.begins_with("--screen=") or arg.begins_with("--telemetry-test="):
+			return true
 	if OS.has_feature("web"):
-		return str(JavaScriptBridge.eval("navigator.webdriver ? 'yes' : 'no'", true)) == "yes"
-	return OS.get_name() == "Linux" and OS.has_feature("editor")
+		var browser = JavaScriptBridge.get_interface("window")
+		if browser == null: return true
+		if browser.navigator.webdriver == true: return true
+		for entry in str(browser.location.search).trim_prefix("?").split("&"):
+			if entry.uri_decode() == "test=1": return true
+	return false
+
+func enter_test() -> void:
+	testing = true
+	enabled = false
 
 func fs_on() -> bool:
 	return project_id != "" and api_key != ""
@@ -115,6 +128,7 @@ func load_queue() -> void:
 		ga_queue = d.get("ga", [])
 
 func save_queue() -> void:
+	if fs_url != "": return
 	var f := FileAccess.open(QUEUE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({fs = fs_queue, ga = ga_queue}))
@@ -123,7 +137,7 @@ func save_queue() -> void:
 
 # 판별 기록. t는 시작 시각이며 전송 시각으로 덮어쓰지 않는다.
 func log_event(name: String, params: Dictionary = {}) -> void:
-	if not enabled:
+	if not enabled or params.get("dev",false) or params.get("practice",false):
 		return
 	var ev := params.duplicate(true)
 	ev.name = name

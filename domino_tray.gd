@@ -178,9 +178,20 @@ func layout(reveal := true) -> void:
 	next.disabled = first+count>=items.size()
 	queue_redraw()
 
+var goal_glint := false
+
+func highlight_push() -> void:
+	can_push = true
+	goal_glint = true
+	if flash: flash.kill()
+	pulse(0.)
+	flash = create_tween()
+	flash.tween_method(pulse,0.,1.,.54)
+
 func update_push(value: bool) -> void:
 	if can_push != value:
 		can_push = value
+		goal_glint = false
 		if flash: flash.kill()
 		beat = 1.
 		if value:
@@ -276,7 +287,12 @@ func theme_mark(x,y):
 			if symbol!=".":box(x+j,y+i,1,1,colors["#o*".find(symbol)])
 
 func plaque_left() -> int:
-	return 148 if initial_kinds<=3 else (240 if initial_kinds<=5 else 272)
+	# 안전 여백을 제외한 폭을 기준으로 처음 손패가 들어갈 공간을 확보한다.
+	# 남은 개수가 달라져도 판 번호와 명패는 움직이지 않는다.
+	var room := int(size.x) - 8 - initial_kinds * 44
+	if initial_kinds <= 3 and room >= 332: return 148
+	if initial_kinds <= 5 and room >= 240: return 240
+	return 272
 
 func plaque():
 	var left=plaque_left()
@@ -286,12 +302,12 @@ func plaque():
 	bevel(left+1,y+1,w-2,24,"a1653f")
 	bevel(left+2,y+2,w-4,22,"3a202a")
 	box(left+4,y+1,w-8,1,"e4ab66")
-	if initial_kinds<=5:
+	if left<=240:
 		theme_mark(left+9,y+7)
-	if initial_kinds<=3:
+	if left==148:
 		var title=Rules.LEVELS[stage_index].n
 		txt((left+22+270)*.5,y+17,title,"fff0d4")
-	if initial_kinds<=5:
+	if left<=240:
 		box(270,y+4,1,18,"a06139")
 	bevel(274,y+3,23,19,"793727",1)
 	box(275,y+3,21,1,"af5530")
@@ -307,8 +323,11 @@ func draw_stage():
 	bevel(x,y,78,25,D)
 	bevel(x+1,y+1,76,23,"53232a" if over else "35202a")
 	star(x+6,y+7,"35202a" if not over else "773c42","ffe07b" if not over else "ff8875")
-	var label="%d / %d"%[placed,goal_count]
-	txt(x+41,y+17,label,"ff9b81" if over else G)
+	# 한 자리에서 두 자리로 넘어가도 별과 화살표 사이에서 각 숫자의 중심을 유지한다.
+	var ink := "ff9b81" if over else G
+	txt(x+28,y+17,str(placed),ink)
+	txt(x+41,y+17,"/",ink)
+	txt(x+54,y+17,str(goal_count),ink)
 	box(x+66,y+12,5,1,"d19c68")
 	box(x+67,y+11,3,1,"d19c68")
 	box(x+68,y+10,1,1,"d19c68")
@@ -333,6 +352,7 @@ var beat := 1.
 var flash: Tween
 func pulse(value):
 	beat = value
+	if beat >= 1.: goal_glint = false
 	queue_redraw()
 
 func stone(px,py,angle,paint,spot):
@@ -371,6 +391,18 @@ func draw_push_symbol(x,y,ready,face,lit):
 	txt(text_x+1,y+24,"밀기","ffeb94" if ready else "361b24",17)
 	txt(text_x+1,y+23,"밀기",ink,17)
 	if ready and beat<1.:
+		if goal_glint:
+			# 두 줄의 빛이 테두리를 따라 양 끝에서 교차한다.
+			for j in 4:
+				var u := clampf(beat*1.24-j*.055,0.,1.)
+				var dx := roundi(76*u)
+				var color := "fffde4" if j==0 else "ffef96"
+				if u>0 and u<1:
+					box(x+4+dx,y+1,5,2,color)
+					box(x+79-dx,y+27,5,2,color)
+			var gleam := roundi(10*sin(beat*PI))
+			for edge in [x+2,x+84]:
+				box(edge,y+15-gleam,2,gleam*2,"fff0a0")
 		var sx = x+6+roundi(75*beat)
 		var r = roundi(4*sin(beat*PI))
 		box(sx-r,y+4,2*r+1,1,"fffde4")

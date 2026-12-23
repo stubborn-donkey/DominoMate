@@ -176,10 +176,18 @@ static func build(type: String, element: String = "default") -> Node3D:
 	return r
 
 # 맞았을 때 하얗게 / 원래 색으로
-static func set_flash(root: Node3D, on: bool) -> void:
+static func set_flash(root: Node3D, on: bool, chipped := false) -> void:
 	for ch in root.get_children():
 		if ch is MeshInstance3D and ch.has_meta("base_material"):
-			ch.material_override = glow_mat(Color.WHITE) if on else ch.get_meta("base_material")
+			var base: Material = ch.get_meta("base_material")
+			if chipped and not on and ch.mesh is ArrayMesh and base is ShaderMaterial:
+				var key := "chip" + str(base.get_instance_id())
+				if not _mats.has(key):
+					var variant := base.duplicate() as ShaderMaterial
+					variant.set_shader_parameter("chipped",true)
+					_mats[key] = variant
+				base = _mats[key]
+			ch.material_override = glow_mat(Color.WHITE) if on else base
 
 static func queen(el:String) -> Node3D:
 	var r := Node3D.new()

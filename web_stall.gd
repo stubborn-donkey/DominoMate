@@ -14,14 +14,17 @@ func start(tele) -> void:
 		bridge.start()
 		tele.stall_finished.connect(func(stamp): bridge.ack(stamp))
 
+func stop() -> void:
+	if bridge != null: bridge.stop()
+
 func mark(game, step: String, destination := "") -> void:
-	if bridge == null: return
+	if bridge == null or game.tele.testing: return
 	action = step
 	target = destination
 	tick(game, true)
 
 func tick(game, force := false) -> void:
-	if bridge == null: return
+	if bridge == null or game.tele.testing: return
 	var now := Time.get_ticks_msec()
 	if not force and now < next_tick: return
 	next_tick = now + 1000
