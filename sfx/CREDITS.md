@@ -68,8 +68,11 @@ skin_{none,fire,water,elec}_{0,1,2}.ogg는 각 속성의 기본·중간·최고 
 
 ## 보드 환경음과 조작 효과
 
-아래 8개 파일은 외부 샘플 없이 사인파, 주파수 변화, 필터를 거친 잡음으로 합성했다. 모두 24 kHz 모노 Ogg Vorbis다.
+아래 파일은 모두 24 kHz 모노 Ogg Vorbis다. 세 테마는 기존 음원과 합성음을 섞었다. 왕궁과 나머지 효과음 네 개는 직접 합성했다.
 
-- `room_pond.ogg`, `room_elec.ogg`, `room_lava.ogg`, `room_mix.ogg`는 각각 연못의 물방울, 공장 모터와 전류, 용암 기포와 불씨, 왕궁의 바람과 종소리를 담은 18초 반복음이다.
+- `room_pond.ogg`는 위에 기재한 Water Drip, Water Drop, Large Underwater Explosion을 잘라 속도와 대역을 바꾸고 잔물결을 합성했다. 24초 반복.
+- `room_elec.ogg`는 Heavy Rock Rolling 저역과 Elemental Spell Impact Electric의 짧은 방전에 회전음을 합성했다. 24초 반복.
+- `room_lava.ogg`는 Crackling Fire와 Large Underwater Explosion의 저역, 합성 기포를 겹쳤다. 24초 반복.
+- `room_mix.ogg`는 왕궁의 바람과 종소리를 담은 18초 반복음이다.
 - `guide_light.ogg`는 튜토리얼 시작과 배치 완성, `blocked.ogg`는 배치와 밀기가 불가능할 때 쓰는 두 음이다.
 - `chain_beat.ogg`는 네 번째 착지마다 더하는 타격음이다. `royal_hit.ogg`는 퀸과 킹의 등장과 파괴에 더하는 울림이다.
