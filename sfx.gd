@@ -14,6 +14,8 @@ var _players := []
 # 이름 → 파일. 파일 출처는 sfx/CREDITS.md
 #  배열로 여러 개 넣으면 틀 때마다 그중 하나를 골라요 (매번 똑같은 소리면 기계 같아서)
 const SOUNDS := {
+	"boss_impact": preload("res://sfx/boss_impact.ogg"),
+	"crown_resolve": preload("res://sfx/crown_resolve.ogg"),
 	"guide_light": preload("res://sfx/guide_light.ogg"),
 	"blocked": preload("res://sfx/blocked.ogg"),
 	"chain_beat": preload("res://sfx/chain_beat.ogg"),
@@ -63,7 +65,7 @@ var _bgm_name := ""
 var _bgm_tw: Tween
 
 # 같은 소리가 너무 촘촘히 겹치면 시끄러우니, 이 시간(ms) 안에는 한 번만
-const GAP := {"blocked": 130, "chain_beat": 110, "royal_hit": 180, "break_boss": 250, "domino": 40, "enemy_hit": 60, "enemy_crack": 60, "fire": 250, "elec": 250, "water": 250, "ting": 50, "coin": 55, "knock": 60, "switch": 100, "door": 200, "roll": 300}
+const GAP := {"boss_impact": 250, "crown_resolve": 250, "blocked": 130, "chain_beat": 110, "royal_hit": 180, "break_boss": 250, "domino": 40, "enemy_hit": 60, "enemy_crack": 60, "fire": 250, "elec": 250, "water": 250, "ting": 50, "coin": 55, "knock": 60, "switch": 100, "door": 200, "roll": 300}
 var _last := {}
 var _spl := []   # 녹음 파일용 플레이어 묶음
 
@@ -236,5 +238,9 @@ func landing(count: int) -> void:
 		play("chain_beat", -10. + mini(count,16)*.22, pitch*.83)
 
 func boss_break(king: bool) -> void:
-	play("break_boss", -6., .94 if king else 1.08)
-	play("royal_hit", -7. if king else -9., .92 if king else 1.27)
+	play("break_boss", -9., .90 if king else 1.08)
+	play("boss_impact", -4.5 if king else -6., 1. if king else 1.19)
+
+func crown_landing(king: bool) -> void:
+	play("box_thud", -10., .83)
+	play("crown_resolve", -6. if king else -8., 1. if king else 1.19)

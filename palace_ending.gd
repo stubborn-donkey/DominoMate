@@ -79,7 +79,10 @@ func tick(delta: float) -> void:
 		board.apply_camera(size)
 		board.update_frame(beat, true, game.clock/1000.)
 		at = board.to_screen(worn.position+Vector3.UP*.32)-top.position
-		for pair in [[0., "break_boss", 1.], [.83, "box_thud", .86], [1.25, "knock", 1.], [1.48, "knock", 1.2]]:
+		# 엔딩에서는 착지 화음 대신 전용 음악을 이어 간다.
+		if previous_beat < result_panel.impact and beat >= result_panel.impact:
+			game.sfx.boss_break(true)
+		for pair in [[.83, "box_thud", .86], [1.25, "knock", 1.], [1.48, "knock", 1.2]]:
 			if beat-result_panel.impact>=pair[0] and previous_beat-result_panel.impact<pair[0]:game.sfx.play(pair[1], -3., pair[2])
 	view.visible = frame>=62 and frame<REVEAL
 	crown.visible = true

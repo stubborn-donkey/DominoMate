@@ -44,6 +44,9 @@ func run():
 		sound.board_audio(theme,true,.5)
 		assert(sound._room.volume_db < sound.ROOM_DB[theme])
 	sound.mute = true
+	sound.boss_break(true)
+	sound.crown_landing(true)
+	assert(not sound._last.has("boss_impact") and not sound._last.has("crown_resolve"))
 	await process_frame
 	assert(not sound._room.playing)
 	sound.mute = false
@@ -58,7 +61,23 @@ func run():
 	g.show_screen("menu")
 	await process_frame
 	assert(not sound._room.playing)
+	for level in [Rules.theme_levels("normal")[-2], Rules.theme_levels("normal")[-1], Rules.theme_levels("mix")[-1]]:
+		sound._last.clear()
+		g.start_level(level)
+		for line in g.map.sol:
+			for piece in line:
+				g.map.doms.append({x=piece.x,y=piece.y,dir=piece.dir,p=piece.p})
+				g.hand.erase(piece.p)
+		g.board.build_dynamic()
+		g.try_push()
+		for frame in 450:
+			await process_frame
+			if g.stage_result: break
+		assert(g.stage_result and g.stage_result.boss)
+		for frame in 60: await process_frame
+		assert(sound._last.has("boss_impact"))
+		assert(sound._last.has("crown_resolve") == (g.cur_theme != "mix"))
 	g.queue_free()
 	await process_frame
-	print("PASS tutorial, chain, themes, mute, focus, menu")
+	print("PASS tutorial, chain, themes, mute, focus, menu, queen, king, palace")
 	quit()

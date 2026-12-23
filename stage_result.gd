@@ -207,16 +207,19 @@ func advance(delta: float) -> void:
 		if boss:
 			for hit in [0.83, 1.25, 1.48]:
 				if start_at + prev * 1.92 < impact + hit and beat >= impact + hit:
-					game.sfx.play("box_thud" if hit == 0.83 else "knock", -4.0 if hit == 0.83 else -10.0, hit)
-					if hit == 0.83: game.buzz(55, 0.65)
+					if hit == 0.83:
+						game.sfx.crown_landing(target.kind == "boss")
+						game.buzz(55, 0.65)
+					else:
+						game.sfx.play("knock", -10., hit)
 		for j in 3:
 			var moment := star_time(j)
 			if prev < moment and t >= moment and (earned & BITS[j]):
-				game.sfx.play("ting", -4.0, 1.0 + j * 0.14)
+				game.sfx.play("ting", -9.0 if boss else -4.0, 1.0 + j * 0.14)
 				game.sfx.play("knock", -10., 1.3)
 		if earned == 7 and prev < PanelArt.LAND and t >= PanelArt.LAND:
-			game.sfx.play("box_thud", -4.)
-			game.sfx.play("ting", -4., 1.55)
+			game.sfx.play("box_thud", -8. if boss else -4.)
+			game.sfx.play("ting", -8. if boss else -4., 1.55)
 			game.buzz(45, .55)
 	board.shake = 0.0
 	board.off = Vector2.ZERO
