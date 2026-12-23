@@ -637,8 +637,9 @@ func start_level(i: int) -> void:
 	map.decor = cur_theme  # 튜토리얼도 바닥 테마와 별개로 구분한다.
 	dock.enter_stage(i, groups().size())
 	if L.has("lesson"): map.lesson = L.lesson
-	if i == 0 or map.has("lesson"): set_dir(0)
-	begin_map(L.tip if cur_theme == "tutorial" and i != 0 and not map.has("lesson") else "")
+	if L.has("mechanic"): map.mechanic = L.mechanic
+	if cur_theme == "tutorial": set_dir(0)
+	begin_map("")
 	lv_stat(i).visits += 1
 	tele_board_start({})
 
@@ -849,7 +850,7 @@ func reset_stage() -> void:
 	board.build_dynamic()
 	board.build_trail([])
 	if mode == "stage":
-		if level == 0 or map.has("lesson"):
+		if cur_theme == "tutorial":
 			set_dir(0)
 			say("")
 		else:
@@ -971,10 +972,7 @@ func click_cell(x: int, y: int, dir) -> void:
 			set_dir(ad)
 	map.doms.append({x = x, y = y, dir = last_dir, p = p})
 	hand.erase(p)
-	if mode == "stage" and level != 0 and not map.has("lesson") and Rules.group_of(level) == "tutorial":
-		say(tr("%s 세움, 다시 누르면 회수") % Rules.pname(p))
-	else:
-		say("")
+	say("")
 	sfx.play("place", -3.0, randf_range(0.95, 1.08))
 	buzz(12, 0.4)
 	board.build_dynamic()
@@ -4349,6 +4347,17 @@ func first_step() -> Dictionary:
 func guide_caption(txt: String) -> void:
 	var w := ceilf(font_bold.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
 	var x := roundf((overlay.size.x-w)*.5+13)
+	# 위쪽 적의 체력과 안내 띠가 겹치면 여유가 큰 쪽으로 이동한다.
+	if map.has("mechanic"):
+		for e in map.enemies:
+			var top := board.to_screen(Vector3(e.x+.5,board.actor_height(e)+.08,e.y+.55))
+			if top.y > 42 or top.x < x-50 or top.x > x+w+24: continue
+			var left := floorf(top.x-w-26)
+			var right := ceilf(top.x+54)
+			if left>=78+edge_insets.x and (x-left<=right-x or right+w+12>overlay.size.x-edge_insets.y):
+				x=left
+			elif right+w+12<=overlay.size.x-edge_insets.y:
+				x=right
 	overlay.draw_rect(Rect2(x-38,4,w+49,30),Color("211729"))
 	overlay.draw_rect(Rect2(x-37,4,w+47,1),Color("d79c51"))
 	overlay.draw_texture_rect_region(preload("res://art/title/cascade.png"),Rect2(x-34,6,29,27),Rect2(152,25,29,27))
@@ -4444,6 +4453,7 @@ func _draw_overlay() -> void:
 		# 경로 미리보기 (점선) 와 예상 피해: 튜토리얼 판에서만 (사용자 결정 12-13). 개발자 모드에선 설정대로
 		if not full_solution and preview_on():
 			var lesson := guide and map.has("lesson")
+			var mechanic := guide and map.has("mechanic")
 			var sd := push_starts()
 			var o := {}
 			if sd.size() > 0:
@@ -4467,6 +4477,8 @@ func _draw_overlay() -> void:
 					text_at(cpos(e.x, e.y, 1.15), "면역" if h.dmg == 0 else "-%d" % h.dmg, Color("#a49b98") if h.dmg == 0 else Color("#de442c"))
 			if lesson:
 				preload("res://piece_lesson.gd").draw(self,o)
+			elif mechanic:
+				preload("res://mechanic_lesson.gd").draw(self,o)
 		if full_solution:   # 저장된 정답의 배치 방향. 유료 힌트에는 노출하지 않음
 			for line in map.sol:
 				for s in line:

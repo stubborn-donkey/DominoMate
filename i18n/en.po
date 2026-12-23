@@ -1800,3 +1800,60 @@ msgstr "Both pawns fall diagonally."
 
 msgid "룩이 구슬을 쳐. 밀어 봐!"
 msgstr "The rook hits the ball. Push!"
+
+msgid "구슬은 처음 부딪힌 걸 쳐"
+msgstr "The ball hits the first thing in its way."
+
+msgid "비숍으로 버튼을 치면 문이 열려"
+msgstr "Hit the switch with the bishop."
+
+msgid "구슬을 버튼까지 굴려 봐"
+msgstr "Roll the ball over the switch."
+
+msgid "물 도미노로 연못을 건너 봐"
+msgstr "Cross the pond with water."
+
+msgid "전기 도미노로 전선을 쳐 봐"
+msgstr "Hit the wire with electricity."
+
+msgid "불 도미노로 용암을 건너 봐"
+msgstr "Cross the lava with fire."
+
+msgid "연못엔 물 도미노"
+msgstr "Water for ponds"
+
+msgid "전선엔 전기 도미노"
+msgstr "Power the wire"
+
+msgid "용암엔 불 도미노"
+msgstr "Fire for lava"
+
+msgid "장작엔 불 도미노"
+msgstr "Fire for logs"
+
+msgid "폰 뒤로 연쇄를 이어 봐"
+msgstr "Continue behind the pawn."
+
+msgid "구슬이 폰 쪽으로 굴러가게 해 봐"
+msgstr "Roll the ball toward the pawn."
+
+msgid "두 칸 도미노로 열린 문을 넘어 봐"
+msgstr "Bridge the door with a long domino."
+
+msgid "문 너머로 구슬을 이어 받아 봐"
+msgstr "Catch the ball beyond the door."
+
+msgid "건너편에서 불 나이트까지 이어 봐"
+msgstr "Reach the fire knight across the pond."
+
+msgid "건너편 장작까지 불을 이어 봐"
+msgstr "Carry the fire to the logs beyond."
+
+msgid "세 말에 전기가 통해!"
+msgstr "All three are connected!"
+
+msgid "장작에 불이 번져. 밀어 봐!"
+msgstr "Fire spreads through the logs. Push!"
+
+msgid "비숍의 다른 갈래를 문까지 이어 봐"
+msgstr "Lead the other branch to the door."
