@@ -1581,6 +1581,7 @@ func back_pressed() -> void:
 			"modes":
 				show_screen("menu")
 			"menu":
+				if OS.has_feature("web"): return   # 웹에서는 종료하면 멈춘 화면만 남음. 창을 닫는 것은 브라우저 몫
 				show_modal("게임 종료", "", [["취소",close_modal],["종료",func(): get_tree().quit()]])
 		return
 	if modal.visible:
@@ -4729,7 +4730,8 @@ func _draw_overlay() -> void:
 		var by := (-4.0 if q < 0.06 else (2.0 if q < 0.12 else 0.0))
 		text_at(Vector2(vp.x / 2, vp.y * 0.2 + by), "전멸!", bc, 24, Color("#422a13"))
 	# 날아가는 코인
-	var tg := coin_chip.get_global_rect().get_center()
+	#  (판을 처음 여는 동안에는 코인 칸이 아직 없음. 웹에서는 없는 칸을 쓰면 게임 전체가 멈춤)
+	var tg := coin_chip.get_global_rect().get_center() if is_instance_valid(coin_chip) else Vector2.ZERO
 	var keep := []
 	for c in coins_fly:
 		var q: float = (now - c.t0) / 900.0
