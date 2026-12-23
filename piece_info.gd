@@ -66,10 +66,9 @@ func set_source(game, dir: int, dragged := true) -> void:
 	paths.clear()
 	for offset: Vector2i in Rules.knight_cells(-source):
 		var stop := Rules.knight_obstacle(game.map,cell,offset)
-		var bend := Vector2i(offset.x,0) if absi(offset.x)==2 else Vector2i(0,offset.y)
 		var target := cell+offset
 		var inside: bool = target.x>=0 and target.y>=0 and target.x<game.map.W and target.y<game.map.H
-		paths.append({offset=offset,bend=bend,stop=stop,inside=inside})
+		paths.append({offset=offset,stop=stop,inside=inside})
 	detail = "공격이 오는 쪽으로 끌기"
 	if dragged:
 		var count := 0
@@ -104,7 +103,6 @@ func locate(game) -> void:
 				marks.append(at(game,path.stop))
 			elif path.inside:
 				marks.append(at(game,path.offset))
-				marks.append(at(game,path.bend))
 		var best := INF
 		for corner in [position,Vector2(limit.x,6),Vector2(6,limit.y),limit,Vector2(36,6)]:
 			var rect := Rect2(corner,size).grow(24)
@@ -141,9 +139,8 @@ func draw_routes(game) -> void:
 			continue
 		if not path.inside: continue
 		var target: Vector2i = cell+path.offset
-		var elbow := at(game,path.bend)
-		canvas.draw_dashed_line(origin,elbow,GOLD,2,4)
-		canvas.draw_dashed_line(elbow,at(game,path.offset),GOLD,2,4)
+		var dest := at(game,path.offset)
+		canvas.draw_dashed_line(origin,dest,GOLD,2,4)
 		var pts := PackedVector2Array()
 		for q in [Vector2(.08,.08),Vector2(.92,.08),Vector2(.92,.92),Vector2(.08,.92),Vector2(.08,.08)]:
 			pts.append(game.board.to_screen(Vector3(target.x+q.x,0.03,target.y+q.y)).round())

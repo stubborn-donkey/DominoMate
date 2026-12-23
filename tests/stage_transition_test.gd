@@ -26,6 +26,7 @@ func run() -> void:
 	current_scene = game
 	if game.logo_layer: game.leave_logo()
 	game.show_screen("menu")
+	game.tele.enabled = false
 	game.sfx.mute = true
 	game.sfx.music_on = false
 	for i in 30: await process_frame
@@ -46,8 +47,28 @@ func run() -> void:
 		result.advance(2.)
 		if index < 2:
 			if index == 1: click(false, Vector2(200,100))
-			result.actions.get_child(-1).pressed.emit()
-			for i in 20: await process_frame
+			var button: Button = result.actions.get_child(-1)
+			var location := button.get_global_rect().get_center()
+			click(true, location)
+			click(false, location)
+			button.pressed.emit()
+			for i in 3: await process_frame
+			var stock: int = game.hand.size()
+			var repeated := location + Vector2(2,1)
+			var touch := InputEventScreenTouch.new()
+			touch.position = repeated
+			touch.pressed = true
+			game._input(touch)
+			assert(game.touches.is_empty())
+			click(true, repeated)
+			click(false, repeated)
+			touch.pressed = false
+			game._input(touch)
+			assert(game.hand.size() == stock and game.down == null)
+			if index == 1:
+				for i in 6: await process_frame
+				touch.pressed = true
+				assert(not game.repeated_next_tap(touch))
 			assert(game.level == index+1 and game.phase == "place")
 			var start = game.map.sol[0][0]
 			var point = game.cpos(start.x,start.y)
@@ -68,9 +89,27 @@ func run() -> void:
 			game.retry()
 			await process_frame
 			assert(game.board.door_nodes[0].visible)
+	# 도전 모드에서 생성 중 들어온 입력은 새 판에 남기지 않는다.
+	game.new_run()
+	game.stage = 27
+	for j in 15: game.add_piece("n", "")
+	seed(394)
+	game.start_stage()
+	assert(game.generating)
+	click(true, Vector2(210,105))
+	assert(game.down == null and game.rdrag == null)
+	for frame in 1500:
+		if not game.generating and game.tr_t0 < 0: break
+		await process_frame
+	assert(not game.generating and not game.curtain.visible)
+	assert(game.phase == "place" and game.stage == 27 and game.visit_on)
+	click(false, Vector2(210,105))
+	assert(game.map.doms.all(func(d): return d.get("fixed",false)))
+	var saved = game.read_run_save()
+	assert(saved.stage == 27 and saved.map.sol == game.map.sol)
 	game.queue_free()
 	for i in 5: await process_frame
-	print("PASS stage transitions, first placement, switch, door and retry")
+	print("PASS repeated taps, first placement, switch, door, retry, challenge generation and save")
 	quit()
 
 func check_switch() -> void:

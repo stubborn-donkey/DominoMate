@@ -87,6 +87,8 @@ var theme_heading: Label
 var pending_theme := ""
 const ThemeReveal = preload("res://theme_reveal.gd")
 var theme_reveal: ThemeReveal
+var gate_memory: Control
+var memories_seen := {}
 var cur_theme := "normal"  # 스테이지 고르기에서 보고 있는 테마
 var title_head: Label
 var flash_rect: ColorRect
@@ -116,6 +118,7 @@ var board: Board
 var view3d: SubViewportContainer
 var pixel := true        # 도트 느낌 (3D를 절반 해상도로 + 계단 명암 + 외곽선)
 var sfx: Sfx
+var first_light_pending := false
 var stall_watch := preload("res://web_stall.gd").new()
 var tele: Node   # 플레이 기록 보내기 (telemetry.gd, Firebase)
 var ui_root: Control
@@ -541,7 +544,11 @@ func award_challenge_star() -> void:
 	stars_earned += 1
 	if write_save() != OK: say("도전 별 저장 실패")
 
+# 웹에서도 작업 스레드 없이 후보 단위로 양보한다. 한 후보의 검증은 중단하지 않는다.
+var generating := false
+
 func start_stage() -> void:
+	if generating: return
 	stall_watch.mark(self,"next_challenge","c%d" % stage)
 	tele_visit_end("next")
 	var note := ""
@@ -570,9 +577,17 @@ func start_stage() -> void:
 	# 필요 도미노 수는 스테이지 번호로 정함 (가방 + 지금 코인으로 살 수 있는 수를 넘지 않게)
 	var need := Rules.need_for(stage, th, hand, coins, COST)
 	var map_seed := randi()
-	seed(map_seed)
 	stall_watch.mark(self,"generate","c%d" % stage)
-	map = await make_map(need)
+	seed(map_seed)
+	if is_inside_tree(): clear_board_input()
+	generating = true
+	var made := await make_map(need)
+	generating = false
+	if made.is_empty():
+		push_error("No challenge board for seed %d" % map_seed)
+		if is_inside_tree(): show_screen("modes")
+		return
+	map = made
 	mark_challenge_star()
 	tele_board_start({need=need,seed=map_seed})
 	var bs = null
@@ -588,11 +603,11 @@ func start_stage() -> void:
 		begin_map((stage_name() + " " + note).strip_edges())   # 판 번호만 잠깐 (테마 설명 글은 뺌)
 
 # 도전 맵 만들기. 금방 끝나면 바로 돌려주고, 오래 걸리면 체스판 전환으로 화면을 덮고 로딩 그림을 보여 줌
-const MAKE_SLICE := 60   # 이만큼(ms) 만들 때마다 화면을 한 번 그림
+const MAKE_SLICE := 8   # 이만큼(ms) 만들 때마다 화면을 한 번 그림
 var make_t := 0
 
 func make_map(need: int) -> Dictionary:
-	if is_inside_tree() and DisplayServer.get_name() != "headless":   # 화면 없는 검사에서는 쉬지 않음
+	if is_inside_tree() and stage > 1 and not OS.get_cmdline_user_args().has("--demo"):
 		make_t = Time.get_ticks_msec()
 		Rules.breath = make_breath
 	var made: Dictionary = await Rules.gen_slow(slot(), hand, relics, lap(), need)
@@ -669,8 +684,10 @@ func start_level(i: int) -> void:
 	map.stage_boss = L.has("kind")
 	map.decor = cur_theme  # 튜토리얼도 바닥 테마와 별개로 구분한다.
 	dock.enter_stage(i, groups().size())
-	if i == 0: set_dir(0)
-	begin_map(L.tip if cur_theme == "tutorial" and i != 0 else "")
+	if L.has("lesson"): map.lesson = L.lesson
+	if L.has("mechanic"): map.mechanic = L.mechanic
+	if cur_theme == "tutorial": set_dir(0)
+	begin_map("")
 	lv_stat(i).visits += 1
 	tele_board_start({})
 
@@ -842,6 +859,7 @@ func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void
 	cam_man = null
 	kills = 0
 	phase = "place"
+	first_light_pending = mode == "stage" and level == 0 and tries == 0 and map.doms.is_empty() and not cleared(0)
 	show_sol = false
 	anim = null
 	res_panel.visible = false
@@ -890,7 +908,7 @@ func reset_stage() -> void:
 	board.build_trail([])
 	settle_board()
 	if mode == "stage":
-		if level == 0:
+		if cur_theme == "tutorial":
 			set_dir(0)
 			say("")
 		else:
@@ -954,11 +972,11 @@ func set_dir(d: int) -> void:
 	if dir_btn:
 		dir_btn.text = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"][d]
 
-# 못 놓는 칸을 눌렀을 때: 칸에 빨간 X + 낮은 삑 + 짧은 진동 + 이유 한 줄
+# 못 놓는 칸을 눌렀을 때: 칸에 빨간 X + 낮은 두 음 + 짧은 진동 + 이유 한 줄
 func deny(x: int, y: int, why: String) -> void:
 	deny_c = Vector2i(x, y)
 	deny_t = clock
-	sfx.beep(160, 0.08, "square", 0.04)
+	sfx.play("blocked", -12.)
 	buzz(20, 0.3)
 	say(why)
 
@@ -978,6 +996,7 @@ func click_cell(x: int, y: int, dir) -> void:
 		var next_dir: int = (d.dir + 1) % 8 if typeof(dir) == TYPE_STRING else dir
 		if next_dir != d.dir:
 			d.dir = next_dir
+			play_ready_cue()
 			sfx.play("turn", 0.0, 1.055 if next_dir % 2 == 0 else 1.0)
 		set_dir(next_dir)
 		return
@@ -1012,11 +1031,9 @@ func click_cell(x: int, y: int, dir) -> void:
 			set_dir(ad)
 	map.doms.append({x = x, y = y, dir = last_dir, p = p})
 	hand.erase(p)
-	if mode == "stage" and level != 0 and Rules.group_of(level) == "tutorial":
-		say(tr("%s 세움, 다시 누르면 회수") % Rules.pname(p))
-	else:
-		say("")
-	sfx.play("place", -3.0, randf_range(0.95, 1.08))
+	say("")
+	sfx.play("place", -5.0, randf_range(0.95, 1.08))
+	play_ready_cue()
 	buzz(12, 0.4)
 	board.build_dynamic()
 	board.play_placement(map.doms.size() - 1)
@@ -1066,7 +1083,7 @@ func try_push() -> void:
 		for k in 4:
 			tw.tween_property(push_btn, "position:x", px0 + (2.0 if k % 2 == 0 else -2.0), 0.04)
 		tw.tween_property(push_btn, "position:x", px0, 0.04)
-		sfx.beep(180, 0.12, "square", 0.05)
+		sfx.play("blocked", -12.)
 		push_hint_t = clock
 		return say("금색 시작 칸에 도미노 먼저 놓기")
 	stall_watch.mark(self,"push")
@@ -1136,7 +1153,8 @@ func run_chain(ds: Array, slow: bool) -> void:
 			var brk: float = e.get("brk", h.t + Board.BREAK_T)
 			var off: Vector2 = board.slide_off(e, brk)
 			kill_fx.append({x = e.x + off.x, y = e.y + off.y, t = brk, txt = "쾅!"})
-			brk_ev.append({t = brk, k = "break", pc = "boss" if e.type == "boss" else Rules.FOES.get(e.type, {}).get("pc", "pawn")})
+			var pc: String = "boss" if e.type == "boss" else Rules.FOES.get(e.type, {}).get("pc", "pawn")
+			brk_ev.append({t = brk, k = "break", pc = pc, king = e.get("kind","boss") == "boss"})
 			if all_dead and (last_kill == null or brk >= last_kill):
 				last_kill = brk   # 전멸 연출은 마지막 말이 부서지는 순간
 				last_kill_pos = Vector3(e.x + 0.5, 0.4, e.y + 0.55)
@@ -1209,7 +1227,7 @@ func fire_event(e: Dictionary, now: float) -> void:
 		"land":
 			buzz(12, 0.25)   # 도미노가 넘어져 닿을 때마다 약하게
 			# 연쇄가 길어질수록 조금씩 높아지고(신나게), 매번 살짝 다르게(기계음 같지 않게)
-			sfx.play("domino", -4.0, 0.95 + mini(e.n, 16) * 0.015 + randf_range(-0.06, 0.06))
+			sfx.landing(e.n)
 			# 부딪힌 자리에 파편 (꾸밈 단계가 높을수록 화려하게)
 			var ld: Dictionary = map.doms[e.f.d]
 			if board.dom_nodes[e.f.d].has_meta("chain_fx") and (ld.p.k == "n" or ld.get("fallEl", "") != "" or board.dom_nodes[e.f.d].has_meta("skin_fx")):
@@ -1222,7 +1240,7 @@ func fire_event(e: Dictionary, now: float) -> void:
 			if e.h.dmg and not e.kill:
 				sfx.play("enemy_crack", -2.0, randf_range(0.95, 1.05))   # 체력이 남은 말: 금 가는 소리
 			else:
-				sfx.play("enemy_hit", 0.0 if e.h.dmg else -8.0, randf_range(0.95, 1.05))
+				sfx.play("enemy_hit", -3.5 if e.h.dmg else -9.0, randf_range(0.95, 1.05))
 			match e.h.get("el", ""):
 				"fire":
 					sfx.play("fire", -3.0)
@@ -1235,7 +1253,10 @@ func fire_event(e: Dictionary, now: float) -> void:
 				anim.stop = now + (140 if e.kill else 80)   # 히트스톱: 맞는 순간 잠깐 멈춤
 		"break":
 			# 말 모양마다 다른 부서짐 소리
-			sfx.play("break_" + e.pc, -1.0, randf_range(0.95, 1.05))
+			if e.pc == "boss":
+				sfx.boss_break(e.king)
+			else:
+				sfx.play("break_" + e.pc, -5.0, randf_range(0.95, 1.05))
 		"final":
 			anim.flash = now
 			anim.banner = now
@@ -1509,7 +1530,10 @@ const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
-	if tr_hold: return   # 맵을 만드는 중
+	if generating: return
+	if gate_memory:
+		gate_memory.finish()
+		return
 	if theme_reveal:
 		theme_reveal.finish()
 		return
@@ -1644,6 +1668,16 @@ func load_save() -> void:
 		var st = cf.get_value("stage_stats", Rules.level_id(i), {})
 		if st is Dictionary and not st.is_empty():
 			lv_stats[i] = st
+	memories_seen.clear()
+	for th in Rules.THEME_ORDER:
+		if th == "tutorial": continue
+		if cf.get_value("story", th + "_gate", false):
+			memories_seen[th] = true
+			continue
+		for i in Rules.theme_levels(th):
+			if cleared(i) or fails.has(i) or lv_stats.get(i,{}).get("visits",0)>0:
+				memories_seen[th] = true
+				break
 	volume = float(cf.get_value("settings", "volume", 0.8))
 	vib_on = bool(cf.get_value("settings", "vibrate", true))
 	sfx.mute = bool(cf.get_value("settings", "mute", false))
@@ -1685,6 +1719,7 @@ func write_save() -> Error:
 		cf.set_value("best", k, best[k])
 	for k in lv_stats:
 		cf.set_value("stage_stats", Rules.level_id(k), lv_stats[k])
+	for th in memories_seen: cf.set_value("story", th + "_gate", true)
 	cf.set_value("settings", "volume", volume)
 	cf.set_value("settings", "lang", lang)
 	cf.set_value("settings", "vibrate", vib_on)
@@ -1748,6 +1783,7 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	if gate_memory: gate_memory.close()
 	stall_watch.mark(self,"navigate",n)
 	if theme_reveal:
 		theme_reveal.finish()
@@ -2452,8 +2488,16 @@ func head_size(t: String) -> int:
 	return 16
 
 func select_theme(th: String) -> void:
+	if gate_memory or theme_reveal or tr_t0 >= 0: return
 	if theme_open(th):
 		cur_theme = th
+		if th != "tutorial" and not memories_seen.has(th) and screen == "themes":
+			memories_seen[th] = true
+			if write_save() != OK: push_warning("Failed to persist gate memory")
+			gate_memory = preload("res://gate_memory.gd").new()
+			ui_root.add_child(gate_memory)
+			gate_memory.begin(self)
+			return
 		go(func(): show_screen("levels"))
 		return
 	var prev_theme: String = Rules.THEME_ORDER[Rules.THEME_ORDER.find(th) - 1]
@@ -3974,7 +4018,7 @@ func show_capsules(mode: String, opts: Array) -> void:
 					var boss_alive: bool = is_boss() and map.enemies.any(func(e): return e.type == "boss" and not e.get("dead", false))
 					if not boss_alive:
 						stage += 1
-					await start_stage()   # 새 판이 나온 뒤에 유물 얻는 그림을 보여 줌
+					await start_stage()
 				else:
 					if o.has("relic"):
 						relic_tip = o.relic
@@ -4098,6 +4142,7 @@ func _process(delta: float) -> void:
 	clock += delta * 1000.0
 	tick_play_clock(delta)
 	update_curtain()
+	if generating: return
 	update_logo()
 	update_title_fx(delta)
 	if themes_grid.is_visible_in_tree():
@@ -4111,6 +4156,11 @@ func _process(delta: float) -> void:
 	# 배경음악: 로고 화면엔 없음, 메뉴 화면은 메뉴 곡, 판 위에선 게임 곡
 	var ending: bool = stage_result != null and stage_result.in_ending()
 	sfx.music("" if story != null or ending or (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
+	var on_board := not title.visible and not play_away and not paused and story == null and boss_entry == null and not map.is_empty() and phase in ["place","anim"]
+	sfx.board_audio(map.get("decor",map.get("theme","")) if on_board else "", phase == "anim", delta)
+	if first_light_pending and on_board and tr_t0 < 0 and not modal.visible and not msg.visible:
+		first_light_pending = false
+		if phase == "place" and map.doms.is_empty(): sfx.play("guide_light",-14.)
 	if map.is_empty():
 		return
 	if stage_result != null:
@@ -4409,6 +4459,10 @@ func targets_of(d: Dictionary) -> Array:
 		return [Vector2i(d.x, d.y) + Rules.D8[(d.dir + 1) % 8], Vector2i(d.x, d.y) + Rules.D8[(d.dir + 7) % 8]]
 	return [Vector2i(d.x, d.y) + f]
 
+func play_ready_cue() -> void:
+	if mode == "stage" and level == 0 and first_step().cell.x < 0:
+		sfx.play("guide_light", -13., 1.25)
+
 # 튜토리얼 1은 현재 배치를 기준으로 다음 한 칸만 가리킨다.
 func first_step() -> Dictionary:
 	for d in map.doms:
@@ -4422,27 +4476,46 @@ func first_step() -> Dictionary:
 			return {cell=Vector2i(x,1), text=tr("도미노를 다음 칸 쪽으로 끌어 줘")}
 	return {cell=Vector2i(-1,-1), text=tr("이제 밀어 봐!")}
 
-func draw_first_guide() -> void:
-	var step := first_step()
-	var cell: Vector2i = step.cell
-	var txt: String = step.text
+func guide_caption(txt: String) -> void:
 	var w := ceilf(font_bold.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
 	var x := roundf((overlay.size.x-w)*.5+13)
-	var target := cpos(cell.x,cell.y).round() if cell.x >= 0 else push_btn.get_global_rect().get_center().round()
-	var sy := target.y-30+roundf(3*sin(clock*.0063))
-	if cell.x < 0: sy = push_btn.get_global_rect().position.y - 23 + roundf(3*sin(clock*.0063))
+	# 위쪽 적의 체력과 안내 띠가 겹치면 여유가 큰 쪽으로 이동한다.
+	if map.has("mechanic"):
+		for e in map.enemies:
+			var top := board.to_screen(Vector3(e.x+.5,board.actor_height(e)+.08,e.y+.55))
+			if top.y > 42 or top.x < x-50 or top.x > x+w+24: continue
+			var left := floorf(top.x-w-26)
+			var right := ceilf(top.x+54)
+			if left>=78+edge_insets.x and (x-left<=right-x or right+w+12>overlay.size.x-edge_insets.y):
+				x=left
+			elif right+w+12<=overlay.size.x-edge_insets.y:
+				x=right
 	overlay.draw_rect(Rect2(x-38,4,w+49,30),Color("211729"))
 	overlay.draw_rect(Rect2(x-37,4,w+47,1),Color("d79c51"))
 	overlay.draw_texture_rect_region(preload("res://art/title/cascade.png"),Rect2(x-34,6,29,27),Rect2(152,25,29,27))
 	overlay.draw_string(font_bold,Vector2(x,25),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("fff2ce"))
-	for j in 6: overlay.draw_rect(Rect2(target.x-7+j,sy+j*2,15-2*j,2),Color("ffdc61"))
-	if cell.x >= 0:
-		for i in [-1,1]:
-			for k in [-1,1]:
-				var a := target+Vector2(i*23,k*16)
-				overlay.draw_line(a,a-Vector2(i*9,0),Color("ffdd76"),2)
-				overlay.draw_line(a,a-Vector2(0,k*7),Color("ffdd76"),2)
 
+func guide_push() -> void:
+	var rect := push_btn.get_global_rect()
+	var target := rect.get_center().round()
+	var sy := rect.position.y - 23 + roundf(3*sin(clock*.0063))
+	for j in 6: overlay.draw_rect(Rect2(target.x-7+j,sy+j*2,15-2*j,2),Color("ffdc61"))
+
+func draw_first_guide() -> void:
+	var step := first_step()
+	var cell: Vector2i = step.cell
+	guide_caption(step.text)
+	if cell.x < 0:
+		guide_push()
+		return
+	var target := cpos(cell.x,cell.y).round()
+	var sy := target.y-30+roundf(3*sin(clock*.0063))
+	for j in 6: overlay.draw_rect(Rect2(target.x-7+j,sy+j*2,15-2*j,2),Color("ffdc61"))
+	for i in [-1,1]:
+		for k in [-1,1]:
+			var a := target+Vector2(i*23,k*16)
+			overlay.draw_line(a,a-Vector2(i*9,0),Color("ffdd76"),2)
+			overlay.draw_line(a,a-Vector2(0,k*7),Color("ffdd76"),2)
 func _draw_overlay() -> void:
 	if map.is_empty() or title.visible:
 		return
@@ -4450,8 +4523,8 @@ func _draw_overlay() -> void:
 	var animating := anim != null
 	var at: float = anim.at if animating else 1e9
 	var W: int = map.W
-	if mode == "stage" and level == 0 and phase == "place" and not paused and not modal.visible and not msg.visible and not show_sol and inspect_e == null and active_hint.is_empty():
-		draw_first_guide()
+	var guide := mode == "stage" and phase == "place" and not paused and not modal.visible and not msg.visible and not show_sol and inspect_e == null and active_hint.is_empty()
+	if guide and level == 0: draw_first_guide()
 	# 밀기 칸 반짝임 (PUSH를 눌렀는데 밀 도미노가 없을 때 1.2초)
 	var ph := (now - push_hint_t) / 1200.0
 	if ph >= 0.0 and ph < 1.0 and phase == "place" and not dock.can_push:
@@ -4511,10 +4584,16 @@ func _draw_overlay() -> void:
 				arrow(cpos(g.x, g.y), cpos(lerpf(g.x, t.x, 0.8), lerpf(g.y, t.y, 0.8)), Color(1, 1, 1, 0.9), 2.0)
 		# 경로 미리보기 (점선) 와 예상 피해: 튜토리얼 판에서만 (사용자 결정 12-13). 개발자 모드에선 설정대로
 		if not full_solution and preview_on():
+			var lesson := guide and map.has("lesson")
+			var mechanic := guide and map.has("mechanic")
 			var sd := push_starts()
+			var o := {}
 			if sd.size() > 0:
-				var o := Rules.simulate(map, sd, false, relics)
+				o = Rules.simulate(map, sd, false, relics)
 				for l in o.lines:
+					# 말의 타격은 금색으로만 표시한다. 나이트의 직선과 L자가 겹치지 않게 한다.
+					if lesson and map.enemies.any(func(e): return e.x == l.x1 and e.y == l.y1):
+						continue
 					var col: Color = Color("#de442c") if (l.k == "rock" or l.k == "out") else (Rules.EL[l.el].c if l.el != "" else Color.WHITE)
 					arrow(cpos(l.x1, l.y1), cpos(l.x2, l.y2), col, 1.0, true)
 				# 옆면을 맞아 안 넘어지는 도미노: 빨간 X
@@ -4525,8 +4604,13 @@ func _draw_overlay() -> void:
 					overlay.draw_line(c0 + Vector2(-5, 5), c0 + Vector2(5, -5), Color("#de442c"), 2.0)
 					text_at(c0 + Vector2(0, -8), "옆면", Color("#de442c"))
 				for h in o.hits:
+					if lesson and h.dmg == 1: continue
 					var e: Dictionary = map.enemies[h.e]
 					text_at(cpos(e.x, e.y, 1.15), "면역" if h.dmg == 0 else "-%d" % h.dmg, Color("#a49b98") if h.dmg == 0 else Color("#de442c"))
+			if lesson:
+				preload("res://piece_lesson.gd").draw(self,o)
+			elif mechanic:
+				preload("res://mechanic_lesson.gd").draw(self,o)
 		if full_solution:   # 저장된 정답의 배치 방향. 유료 힌트에는 노출하지 않음
 			for line in map.sol:
 				for s in line:
@@ -4669,7 +4753,7 @@ func _draw_overlay() -> void:
 # 입력 (터치는 마우스처럼 들어와요)
 # =====================================================================
 func _unhandled_input(ev: InputEvent) -> void:
-	if stage_result != null or tr_hold:
+	if generating or stage_result != null or repeated_next_tap(ev):
 		return
 	if side_open and not (ev is InputEventKey and ev.keycode in [KEY_B, KEY_H]):
 		return
@@ -4834,11 +4918,32 @@ func scroll_drag(ev: InputEvent) -> void:
 			sdrag.sc.scroll_vertical = int(sdrag.v0 - dy)
 			get_viewport().set_input_as_handled()
 
+# 다음 버튼을 뗀 위치의 연타만 막는다. 다른 위치를 누르면 즉시 해제한다.
+var next_tap_at := Vector2.ZERO
+var next_tap_until := -1.
+
+func enter_next_stage(i: int, point: Vector2) -> void:
+	next_tap_at = point
+	next_tap_until = clock + 240.
+	enter_stage(i)
+
+func repeated_next_tap(ev: InputEvent) -> bool:
+	if clock >= next_tap_until: return false
+	if not (ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT)): return false
+	if not ev.pressed: return false
+	if ev.position.distance_squared_to(next_tap_at) <= 24.*24.: return true
+	next_tap_until = -1.
+	return false
+
 func _input(ev: InputEvent) -> void:
-	if story != null:
+	if generating or repeated_next_tap(ev):
+		get_viewport().set_input_as_handled()
+		return
+	var cinematic = gate_memory if gate_memory else story
+	if cinematic != null:
 		get_viewport().set_input_as_handled()
 		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel"):
-			story.finish()
+			cinematic.finish()
 		return
 	if theme_reveal:
 		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("ui_accept") or (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):

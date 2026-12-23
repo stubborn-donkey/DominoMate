@@ -4,6 +4,7 @@ extends Control
 const READY := 1.81
 const BITS := [1, 4, 2]
 var game
+var last_pointer := Vector2.INF
 var board: Board
 var target: Dictionary = {}
 var start_camera: Dictionary
@@ -105,7 +106,7 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	else:
 		action("재도전", game.retry)
 		if more:
-			action("다음 스테이지", func(): game.enter_stage(next), true)
+			action("다음 스테이지", func(): game.enter_next_stage(next, last_pointer), true)
 		elif game.pending_theme != "":
 			action("테마 선택", func(): game.show_screen("themes"), true)
 		else:
@@ -154,6 +155,8 @@ func back() -> void:
 	else: leave(show_list)
 
 func handle_event(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		last_pointer = event.position
 	if event.is_action_pressed("ui_cancel"):
 		back()
 		return true
@@ -202,20 +205,24 @@ func advance(delta: float) -> void:
 	var beat := start_at + t * 1.92
 	if not failed and delta < 1.0:
 		if start_at + prev * 1.92 < impact and beat >= impact:
-			game.sfx.play("break_boss" if boss else "enemy_crack", -5.0)
+			if boss: game.sfx.boss_break(target.kind == "boss")
+			else: game.sfx.play("enemy_crack", -5.0)
 		if boss:
 			for hit in [0.83, 1.25, 1.48]:
 				if start_at + prev * 1.92 < impact + hit and beat >= impact + hit:
-					game.sfx.play("box_thud" if hit == 0.83 else "knock", -4.0 if hit == 0.83 else -10.0, hit)
-					if hit == 0.83: game.buzz(55, 0.65)
+					if hit == 0.83:
+						game.sfx.crown_landing(target.kind == "boss")
+						game.buzz(55, 0.65)
+					else:
+						game.sfx.play("knock", -10., hit)
 		for j in 3:
 			var moment := star_time(j)
 			if prev < moment and t >= moment and (earned & BITS[j]):
-				game.sfx.play("ting", -4.0, 1.0 + j * 0.14)
+				game.sfx.play("ting", -9.0 if boss else -4.0, 1.0 + j * 0.14)
 				game.sfx.play("knock", -10., 1.3)
 		if earned == 7 and prev < PanelArt.LAND and t >= PanelArt.LAND:
-			game.sfx.play("box_thud", -4.)
-			game.sfx.play("ting", -4., 1.55)
+			game.sfx.play("box_thud", -8. if boss else -4.)
+			game.sfx.play("ting", -8. if boss else -4., 1.55)
 			game.buzz(45, .55)
 	board.shake = 0.0
 	board.off = Vector2.ZERO

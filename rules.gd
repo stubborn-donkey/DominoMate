@@ -62,18 +62,18 @@ const THEME_ORDER := ["tutorial", "normal", "pond", "elec", "lava", "mix"]
 const LEVELS := [
 	# ----- 튜토리얼과 테마1 노말 (손으로 그린 맵, 기본 블럭 + 문 넘을 땐 2칸) -----
 	{n = "첫 연쇄", th = "normal", tm = "tutorial", map = ["......", ".P...p", "......", "......"], hand = ["n", "n", "n", "n"], sol = "1,1,0 2,1,0 3,1,0 4,1,0", tip = "밀기 칸에서 적까지 도미노 줄 세우기"},
-	{n = "말 이어 치기", th = "normal", tm = "tutorial", map = ["........", ".P..p...", "....#...", "....#...", "......p."], hand = ["n", "n", "n", "n", "n"], sol = "1,1,7 2,0,0 3,0,1 5,2,1 6,3,2", tip = "쓰러진 폰은 맞은 쪽 1칸을 침"},
-	{n = "비숍 갈래", th = "normal", tm = "tutorial", map = [".........", ".......p.", ".........", ".P...b...", ".........", ".......p."], hand = ["n", "n", "n", "n", "n", "n"], sol = "1,3,0 2,3,0 3,3,0 4,3,0 6,2,7 6,4,1", tip = "비숍은 대각선 2칸을 침"},
-	{n = "구슬", th = "normal", tm = "tutorial", map = ["..........", ".P.O...p..", ".......#..", "..........", ".........p", ".........."], hand = ["n", "n", "n", "n", "n"], sol = "1,1,0 2,1,0 8,1,1 9,2,2 9,3,2", tip = "구슬은 굴러가서 처음 닿은 것을 침"},
-	{n = "나이트", th = "normal", tm = "tutorial", map = ["...........", "........p..", ".P....n....", "........p..", "..........."], hand = ["n", "n", "n", "n", "n"], sol = "1,2,0 2,2,0 3,2,0 4,2,0 5,2,0", tip = "나이트는 L자 2칸을 침, 벽은 못 넘음"},
-	{n = "룩 돌진", th = "normal", tm = "tutorial", map = ["............", "...r.....O.p", "............", "..oooooooo..", ".P.........."], hand = ["n", "n", "n", "n"], sol = "1,4,6 1,3,6 1,2,7 2,1,0", tip = "룩은 빈 칸을 미끄러져 처음 닿은 것을 침"},
-	{n = "잠긴 방", th = "normal", tm = "tutorial", map = ["....P.....", "..........", "....b.....", "...s......", ".......###", ".......Dp#", ".......###"], hand = ["n", "n", "n", "n", "big"], sol = "4,0,2 4,1,2 5,3,2 5,4,1 6,5,0,b", tip = "버튼은 쳐야 눌림, 열린 문은 2칸 도미노로 넘기"},
-	{n = "구르는 열쇠", th = "normal", tm = "tutorial", map = [".....#######", ".P.O..s.D..#", ".....####..#", "..........b.", "............", "........n...", "......p....."], hand = ["n", "n", "n", "n", "n"], sol = "1,1,0 2,1,0 9,1,1 10,2,2 9,4,3", tip = "구슬로 버튼 누르고 열린 문 통과"},
+	{n = "말 이어 치기", th = "normal", tm = "tutorial", lesson = "pawn", map = ["........", ".P..p...", "....#...", "....#...", "......p."], hand = ["n", "n", "n", "n", "n"], sol = "1,1,7 2,0,0 3,0,1 5,2,1 6,3,2", tip = "쓰러진 폰은 맞은 쪽 1칸을 침"},
+	{n = "비숍 갈래", th = "normal", tm = "tutorial", lesson = "bishop", map = [".........", ".......p.", ".........", ".P...b...", ".........", ".......p."], hand = ["n", "n", "n", "n", "n", "n"], sol = "1,3,0 2,3,0 3,3,0 4,3,0 6,2,7 6,4,1", tip = "비숍은 대각선 2칸을 침"},
+	{n = "구슬", th = "normal", tm = "tutorial", mechanic = "ball", map = ["..........", ".P.O...p..", ".......#..", "..........", ".........p", ".........."], hand = ["n", "n", "n", "n", "n"], sol = "1,1,0 2,1,0 8,1,1 9,2,2 9,3,2", tip = "구슬은 굴러가서 처음 닿은 것을 침"},
+	{n = "나이트", th = "normal", tm = "tutorial", lesson = "knight", map = ["...........", "........p..", ".P....n....", "........p..", "..........."], hand = ["n", "n", "n", "n", "n"], sol = "1,2,0 2,2,0 3,2,0 4,2,0 5,2,0", tip = "나이트는 L자 2칸을 침, 벽은 못 넘음"},
+	{n = "룩 돌진", th = "normal", tm = "tutorial", lesson = "rook", map = ["............", "...r.....O.p", "............", "..oooooooo..", ".P.........."], hand = ["n", "n", "n", "n"], sol = "1,4,6 1,3,6 1,2,7 2,1,0", tip = "룩은 빈 칸을 미끄러져 처음 닿은 것을 침"},
+	{n = "잠긴 방", th = "normal", tm = "tutorial", mechanic = "gate", map = ["....P.....", "..........", "....b.....", "...s......", ".......###", ".......Dp#", ".......###"], hand = ["n", "n", "n", "n", "big"], sol = "4,0,2 4,1,2 5,3,2 5,4,1 6,5,0,b", tip = "버튼은 쳐야 눌림, 열린 문은 2칸 도미노로 넘기"},
+	{n = "구르는 열쇠", th = "normal", tm = "tutorial", mechanic = "key", map = [".....#######", ".P.O..s.D..#", ".....####..#", "..........b.", "............", "........n...", "......p....."], hand = ["n", "n", "n", "n", "n"], sol = "1,1,0 2,1,0 9,1,1 10,2,2 9,4,3", tip = "구슬로 버튼 누르고 열린 문 통과"},
 	# 속성 맛보기: 속성 도미노는 노말 테마에서 못 써서 th 만 그 속성 테마로 둔다
-	{n = "첫 물", th = "pond", tm = "tutorial", elements = {"8,2": "fire"}, map = ["....~~.....", "....~~.....", ".P..~~..k..", "....~~.....", "....~~....."], hand = ["n", "n", "n", "n", "n:water"], sol = "1,2,0 2,2,0 3,2,0,w 6,2,0 7,2,0", tip = "물 도미노만 물을 건넘, 불 말은 물에 약함"},
-	{n = "첫 전기", th = "elec", tm = "tutorial", under = "7,0,wire 9,2,wire 7,4,wire", map = ["....===p...", "....=......", ".P..=====k.", "....=......", "....===b..."], hand = ["n", "n", "n:elec"], sol = "1,2,0 2,2,0 3,2,0,e", tip = "전기는 전선을 타고 이어진 말을 모두 침"},
-	{n = "첫 불", th = "lava", tm = "tutorial", map = ["....^...p..", "....^...%..", ".P..^.%%%i.", "....^...%..", "....^...p.."], hand = ["n", "n", "n", "n:fire"], sol = "1,2,0 2,2,0 3,2,0,f 5,2,0", tip = "불 도미노는 용암을 건너고 장작을 태움"},
-	{n = "첫 종합", th = "boss", tm = "tutorial", under = "4,0,wire 4,4,wire", elements = {"4,0": "water", "4,4": "water", "9,0": "elec", "9,4": "elec"}, map = ["..~.p.^..p.", "..~.=.^..%.", "P.~.==^.%%i", "..~.=.^..%.", "..~.p.^..p."], hand = ["n", "n", "n", "n", "n:water", "n:elec", "n:fire"], sol = "0,2,0 1,2,0,w 3,2,0,e 5,2,0,f 7,2,0", tip = "물, 전선, 용암마다 맞는 도미노 고르기"},
+	{n = "첫 물", th = "pond", tm = "tutorial", mechanic = "water", elements = {"8,2": "fire"}, map = ["....~~.....", "....~~.....", ".P..~~..k..", "....~~.....", "....~~....."], hand = ["n", "n", "n", "n", "n:water"], sol = "1,2,0 2,2,0 3,2,0,w 6,2,0 7,2,0", tip = "물 도미노만 물을 건넘, 불 말은 물에 약함"},
+	{n = "첫 전기", th = "elec", tm = "tutorial", mechanic = "elec", under = "7,0,wire 9,2,wire 7,4,wire", map = ["....===p...", "....=......", ".P..=====k.", "....=......", "....===b..."], hand = ["n", "n", "n:elec"], sol = "1,2,0 2,2,0 3,2,0,e", tip = "전기는 전선을 타고 이어진 말을 모두 침"},
+	{n = "첫 불", th = "lava", tm = "tutorial", mechanic = "fire", map = ["....^...p..", "....^...%..", ".P..^.%%%i.", "....^...%..", "....^...p.."], hand = ["n", "n", "n", "n:fire"], sol = "1,2,0 2,2,0 3,2,0,f 5,2,0", tip = "불 도미노는 용암을 건너고 장작을 태움"},
+	{n = "첫 종합", th = "boss", tm = "tutorial", mechanic = "final", under = "4,0,wire 4,4,wire", elements = {"4,0": "water", "4,4": "water", "9,0": "elec", "9,4": "elec"}, map = ["..~.p.^..p.", "..~.=.^..%.", "P.~.==^.%%i", "..~.=.^..%.", "..~.p.^..p."], hand = ["n", "n", "n", "n", "n:water", "n:elec", "n:fire"], sol = "0,2,0 1,2,0,w 3,2,0,e 5,2,0,f 7,2,0", tip = "물, 전선, 용암마다 맞는 도미노 고르기"},
 	{n = "열 개의 말", th = "normal", map = [".p.o....o.", ".....P....", "...sb.o...", "#.....#.p.", ".O..D....p", "....b..n..", "...b..b...", "...p....p."], hand = ["n", "n", "n", "n", "n", "big"], sol = "1,5,6 2,6,5 4,3,2,b 5,1,3 5,6,0 7,7,0", tip = "도미노는 적게, 말끼리 쓰러뜨리기"},
 	{n = "두 번 넘기", th = "normal", map = ["......b..p", ".#o...b..p", "..O.sb.o.b", ".......Dbo", "o.....#...", ".....#.o.p", "P.......op", "...#..#..."], hand = ["n", "n", "n", "n", "big", "big"], sol = "0,3,7 0,5,6,b 0,6,6 1,2,0 6,3,0,b 9,4,2", tip = "2칸 도미노 두 개의 자리 고르기"},
 	{n = "열쇠와 문", th = "normal", map = [".o.#....o.", "p....P....", "......o..#", "..#...#...", "O..o..b...", "b.....b#b.", "#.pD.b.r..", ".....p..sp"], hand = ["n", "n", "n", "n", "n", "n", "big"], sol = "1,6,5 4,6,4,b 5,1,2 5,2,2 5,3,1 7,4,1 8,6,1", tip = "버튼을 누르면 문 열림, 순서 중요"},
@@ -402,6 +402,8 @@ class Sim:
 					if c.t == "sw":
 						press(ny * W + nx, T)
 				var hit_live := live_at(x + v.x, y + v.y)
+				if m.has("lesson"):
+					out.efalls[idx].targets = [Vector2i(x,y)-p + (v if hit_live else Vector2i.ZERO)]
 				var tc := T + 0.3
 				if hit_live:
 					touch(x, y, x + v.x, y + v.y, el, T, 0.3, false)
@@ -409,6 +411,7 @@ class Sim:
 				out.efalls[idx].merge({mode = "slide", to = d, tc = tc, brk = tc + 0.2}, true)
 				out.maxT = maxf(out.maxT, tc + 1.0)
 				return
+		if m.has("lesson"): out.efalls[idx].targets = cells
 		if (pc_of(e) == "bishop" or pc_of(e) == "knight") and not cells.is_empty():
 			# 두 갈래로 치는 말: 반으로 쪼개져 두 조각이 각자 자기 칸으로 밀려가 침
 			#  칠 것이 있으면 그 앞에서 부딪히고, 빈 칸이면 그 칸까지 미끄러져 가서 부서짐
@@ -534,6 +537,7 @@ class Sim:
 		var y: int = bb.y
 		var t := t0
 		var path := [{x = x, y = y, t = t}]
+		var contact := Vector2i(-1,-1)
 		for i in 40:
 			var nx := x + vx
 			var ny := y + vy
@@ -579,11 +583,13 @@ class Sim:
 				line(x, y, nx, ny, el, "go", t)
 				# 구슬은 반 박자에 1칸 굴러가니, 0.42칸 앞의 적에 닿는 때는 t+0.21
 				hit(e, el, t + 0.21, Vector2i(vx, vy))
+				contact = Vector2i(nx,ny)
 				t = bump(path, x, y, vx, vy, t, 0.42)
 				break
 			var dd: int = dom_at.get(k, -1)
 			if dd >= 0 and not fallen.has(dd):
 				line(x, y, nx, ny, el, "go", t)
+				contact = Vector2i(nx,ny)
 				t = bump(path, x, y, vx, vy, t, 0.3)
 				if el == "water":
 					wet_at(k, t - 0.3)
@@ -596,7 +602,7 @@ class Sim:
 			y = ny
 			t += 0.5
 			path.append({x = x, y = y, t = t})
-		out.rolls.append({b = b, path = path, el = el})
+		out.rolls.append({b = b, path = path, el = el, contact = contact})
 		out.maxT = maxf(out.maxT, t + 0.5)
 
 	# 구슬이 앞의 적·도미노에 '쿵' 부딪히는 움직임: 같은 빠르기로 앞 칸 쪽으로 붙어 맞힌 뒤, 살짝 튕겨 제자리로
