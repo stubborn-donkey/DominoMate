@@ -29,6 +29,7 @@ const SOUNDS := {
 	"hint": preload("res://sfx/hint.ogg"),
 	"domino": [preload("res://sfx/domino_1.ogg"), preload("res://sfx/domino_2.ogg"), preload("res://sfx/domino_3.ogg"),
 		preload("res://sfx/domino_4.ogg"), preload("res://sfx/domino_5.ogg")],   # 도미노 '딸깍' (착지·버튼·체스판 뒤집기)
+	"stage_thud": preload("res://sfx/stage_thud.ogg"),   # 판 등장 착지 전용
 	"place": preload("res://sfx/place.ogg"),               # 도미노 세우기 '톡'
 	"enemy_hit": preload("res://sfx/enemy_hit.ogg"),       # 말이 맞음 '쿵'
 	"enemy_crack": preload("res://sfx/enemy_crack.ogg"),   # 체력 2 말이 맞고 금 감 '우직'

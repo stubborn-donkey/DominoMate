@@ -40,6 +40,30 @@ func run() -> void:
 			event.position = slot.get_global_rect().get_center()
 			event.pressed = pressed
 			root.push_input(event,true)
+		var key := "stage" if idx==0 else "challenge"
+		assert(game.modal.visible and game.popup and game.tr_t0<0)
+		assert(not game.mode_briefed.has(key))
+		game.back_pressed()
+		assert(not game.modal.visible and not game.mode_briefed.has(key))
+		var help_button: Button
+		var action: Button
+		for b in cards[idx].find_children("*","Button",true,false):
+			if b.text == "?": help_button = b
+			else: action = b
+		help_button.pressed.emit()
+		assert(game.modal.visible and game.popup.buttons[0].text == "확인")
+		var guide = game.popup
+		for line in 4:
+			guide._process(.52 if line==0 else guide.BEAT)
+			assert(guide.row == line and not guide.buttons[0].disabled)
+		guide._process(guide.BEAT)
+		assert(guide.row == -1 and not guide.is_processing())
+		game.popup.buttons[0].pressed.emit()
+		assert(not game.mode_briefed.has(key) and game.tr_t0<0)
+		action.pressed.emit()
+		assert(game.modal.visible)
+		game.popup.buttons[0].pressed.emit()
+		assert(game.read_save().get_value("mode_guide",key,false))
 		assert(game.tr_t0 >= 0 and game.mode_entry == null)
 		assert(game.tr_kind == ("flip" if idx == 0 else "piece"))
 		if idx == 0:
@@ -47,7 +71,26 @@ func run() -> void:
 			assert(game.screen == "themes")
 			game.show_screen("modes")
 			for i in 3: await process_frame
-	print("PASS mode entrance, return, early stage and challenge taps")
+	for i in 80: await process_frame
+	game.show_screen("modes")
+	assert(game.has_run_save())
+	game.mode_briefed.erase("challenge")
+	for button in cards[1].find_children("*","Button",true,false):
+		if button.text!="?": button.pressed.emit()
+	assert(game.resume_panel and not game.popup)
+	game.back_pressed()
+	game.clear_run_save()
+	game.mode_briefed.clear()
+	game.load_save()
+	assert(game.mode_briefed.size()==2)
+	for idx in 2:
+		game.show_screen("modes")
+		for i in 3: await process_frame
+		for button in cards[idx].find_children("*","Button",true,false):
+			if button.text!="?": button.pressed.emit()
+		assert(not game.modal.visible and game.tr_t0>=0)
+		for i in 60: await process_frame
+	print("PASS first entry, back, help, saved guide flags and repeat entry in both modes")
 	game.queue_free()
 	for i in 3: await process_frame
 	quit()
