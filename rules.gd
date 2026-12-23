@@ -1351,6 +1351,14 @@ class Gen:
 			return null
 		return turn
 
+	const EL_KEYS := ["fire", "water", "elec"]
+	# 이 순서로 약점이 바뀔 때 맞은 속성들(els)이 깎는 체력
+	func boss_damage(cyc: Array, els: Array) -> int:
+		var sum := 0
+		for n in els.size():
+			sum += Rules.dmg_of({type = "boss", imm = "", weak = cyc[n % 3]}, els[n], relics)
+		return sum
+
 	# 줄이 막히면 판을 처음부터 다시 만들지 않고, 그 줄을 놓기 전으로 되돌려 그 줄만 다시 해 봄
 	func line_or_retry(ti: int, nb: int, avail: Array, pre: float, exact: bool):
 		var tries: int = cfg.get("line_tries", 1)
@@ -1509,9 +1517,18 @@ class Gen:
 			if e.get("boss", false):
 				var cyc := ["fire", "water", "elec"]
 				cyc.shuffle()
-				var bhp := 0
-				for n in els.size():
-					bhp += Rules.dmg_of({type = "boss", imm = "", weak = cyc[n % 3]}, els[n], relics)
+				var bhp := boss_damage(cyc, els)
+				# 2바퀴부터는 약점 순서 여섯 가지 가운데 이 정답이 가장 많이 깎는 순서로 → 보스 체력이 높아짐
+				if cfg.get("line_tries", 1) > 1:
+					for a in 3:
+						for b in 3:
+							if a == b:
+								continue
+							var alt := [EL_KEYS[a], EL_KEYS[b], EL_KEYS[3 - a - b]]
+							var hp2 := boss_damage(alt, els)
+							if hp2 > bhp:
+								bhp = hp2
+								cyc = alt
 				if bhp < cfg.get("bhp_min", 3):
 					return null
 				real.append({x = e.x, y = e.y, type = "boss", imm = "", weak = cyc[0], cyc = cyc, hn = 0, hp = bhp, max = bhp})
@@ -1769,7 +1786,6 @@ static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, 
 const NEED_TABLE := [3, 3, 4, 4, 5, 5, 6, 6, 7]   # 1바퀴 (9번째 = 보스)
 const NEED_STEP := 2     # 2바퀴부터는 2판마다 +1 (12-19 사용자: 더 가파르게)
 const NEED_MAX := 16     # 이보다 많으면 판이 너무 빽빽해서 맵이 잘 안 만들어져요
-const NEED_MAX_BOSS := 14   # 보스판은 보스 체력 조건까지 맞춰야 해서 조금 낮게
 const SHOP_PIECES := 3   # 상점 캡슐 하나로 "확실히" 얻는 도미노 수 (꾸러미는 3~5개, 적게 잡음)
 
 static func need_curve(stage: int) -> int:
@@ -1777,8 +1793,7 @@ static func need_curve(stage: int) -> int:
 		return NEED_TABLE[stage - 1]
 	@warning_ignore("integer_division")
 	var up := (stage - NEED_TABLE.size() - 1) / NEED_STEP + 1
-	var cap := NEED_MAX_BOSS if stage % 9 == 0 else NEED_MAX
-	return mini(NEED_TABLE[-1] + up, cap)
+	return mini(NEED_TABLE[-1] + up, NEED_MAX)
 
 # 이 판에 쓸 수 있는 도미노 수 = 가방(노말 테마는 기본 블럭만) + 가진 코인으로 살 수 있는 만큼
 static func usable_pieces(th: String, hand: Array) -> Array:
@@ -1817,10 +1832,11 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 			sub.append({k = "n", el = "", id = -100 - j2, virtual = true})
 			j2 += 1
 		var c := need_cfg(cfg0, n)
-		# 속성 도미노가 하나도 없으면 약점을 못 찔러 줄마다 1씩만 깎임. 보스 최소 체력을 줄 수에 맞춰 줌
-		#  (안 맞추면 맵이 절대 안 만들어져서, 몇 초 동안 멈춘 뒤 보스 없는 판이 나옴)
-		if c.get("boss", false) and lap > 0 and not sub.any(func(p): return p.el != ""):
-			c.bhp_min = mini(c.bhp_min, c.boss_lines)
+		# 2바퀴부터 보스 최소 체력 = 보스로 가는 줄 수 + 약점을 찔러야 하는 횟수(2번까지)
+		#  속성 도미노가 없으면 약점을 못 찌르니 줄 수까지만 (안 맞추면 맵이 절대 안 만들어짐)
+		if c.get("boss", false) and lap > 0:
+			var els := sub.filter(func(p): return p.el != "").size()
+			c.bhp_min = c.boss_lines + mini(els, 2)
 		var r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
 		if r != null:
 			# 정답의 도미노 번호를 골라 둔 목록 번호 → 실제 가방 번호로 바꿈
@@ -1848,7 +1864,7 @@ static func need_cfg(cfg0: Dictionary, n: int) -> Dictionary:
 	c.ch = clampi(maxi(c.ch, lines), 1, mini(n, 4))
 	# 보스판: 마지막 줄은 보스 대신 졸개를 치며 남은 도미노를 다 씀 (보스에 닿으면 줄이 끝나서 개수를 못 맞추니까)
 	if c.get("boss", false):
-		c.ch = clampi(maxi(c.ch, 4), 1, n)   # 보스 체력을 채우려면 보스로 가는 줄이 3개는 있어야 함
+		c.ch = clampi(maxi(c.ch, 5 if n >= 12 else 4), 1, n)   # 보스 체력을 채우려면 보스로 가는 줄이 3개는 있어야 함
 	if c.get("boss", false) and c.ch >= 2:
 		c.boss_lines = mini(c.get("boss_lines", c.ch), c.ch - 1)
 		# 보스 최소 체력은 보스로 가는 줄 수 + 1까지만 (기본 도미노는 한 번에 1씩 깎으니, 바퀴가 돌수록 체력만 높으면 맵이 안 만들어짐)
@@ -1871,11 +1887,11 @@ static func _gen_first(st: int, cfg: Dictionary, hand: Array, relics: Dictionary
 			return r
 	return null
 
-# 맵이 얼마나 어려운지 대충 매긴 점수: 적 수(체력 2 이상은 더 쳐줌) + 정답에 놓아야 하는 도미노 수
+# 맵이 얼마나 어려운지 대충 매긴 점수: 적 수(체력 2 이상은 더, 보스는 체력만큼 더 쳐줌) + 정답에 놓아야 하는 도미노 수
 static func hard_score(m: Dictionary) -> int:
 	var sc := 0
 	for e in m.enemies:
-		sc += 2 + (1 if e.hp >= 2 else 0)
+		sc += 2 + (e.hp - 1 if e.type == "boss" else (1 if e.hp >= 2 else 0))
 	for t in m.sol:
 		sc += t.size()
 	return sc
