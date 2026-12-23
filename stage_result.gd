@@ -32,8 +32,7 @@ var panel := PanelArt.new()
 var actions := Control.new()
 var inspect_btn: Button
 var replay_btn: Button
-var hint_btn: Button   # 여러 번 실패했을 때만 나옴
-var skip_btn: Button
+var skip_btn: Button   # 여러 번 실패했을 때만 나옴
 var has_list := false
 const PalaceEnding = preload("res://palace_ending.gd")
 var ending: PalaceEnding
@@ -116,9 +115,8 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	replay_btn = plain("다시보기", func(): leave(game.replay))
 	advance(0.0)
 
-# 여러 번 실패한 판: 윗줄에 재도전과 힌트를 나란히, 아랫줄에 건너뛰기까지 세 칸
+# 여러 번 실패한 판에는 아랫줄에 건너뛰기까지 세 칸
 func fail_actions() -> void:
-	var with_hint: bool = game.stage_hint_ready()
 	var with_skip: bool = game.stage_skip_ready()
 	var third := 56 if with_skip else 86
 	place(game.menu_btn("목록", true, func(): leave(show_list), actions), 17, 217, third, 34)
@@ -128,48 +126,11 @@ func fail_actions() -> void:
 		place(skip_btn, 139, 217, third, 34)
 	var again: Button = game.menu_btn("재도전", false, func(): leave(game.retry), actions)
 	again.set_meta("action_sfx", true)
-	place(again, 17, 173, 86 if with_hint else 178, 39)
-	if with_hint:
-		hint_btn = game.menu_btn("", true, take_hint, actions)
-		place(hint_btn, 109, 173, 86, 39)
-		var price: int = game.stage_hint_price()
-		hint_btn.accessibility_name = tr("힌트 무료") if price == 0 else tr("힌트 도전 별 %d개") % price
-		hint_btn.draw.connect(draw_hint_price.bind(price))
-		if price > 0:
-			detail += "  ·  " + tr("도전 별 %d") % game.challenge_stars
+	place(again, 17, 173, 178, 39)
 
 func place(btn: Button, x: int, y: int, w: int, h: int) -> void:
 	btn.position = Vector2(x, y)
 	btn.size = Vector2(w, h)
-
-func take_hint() -> void:
-	if game.can_pay_stage_hint():
-		return leave(game.retry_with_hint)
-	# 별이 모자라면 왜 안 되는지와 얻는 곳을 바로 알림
-	detail = "도전 모드에서 별 획득"
-	game.sfx.play("blocked", -12.)
-	panel.queue_redraw()
-
-func draw_hint_price(price: int) -> void:
-	var down := 3 if hint_btn.button_pressed else 0
-	var enough: bool = game.can_pay_stage_hint()
-	var word := tr("힌트")
-	var tag := tr("무료") if price == 0 else str(price)
-	var ink := Color("faf0ce") if enough else Color("a98f7f")
-	var font: Font = game.font_bold
-	var a := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	var b := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	var icon := 0 if price == 0 else 18
-	var x := roundf((hint_btn.size.x - a - 6 - icon - b) / 2)
-	hint_btn.draw_string(font, Vector2(x + 1, 23 + down), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("301a0b"))
-	hint_btn.draw_string(font, Vector2(x, 22 + down), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ink)
-	x += a + 6
-	if price > 0:   # 도전 별: 꾸미기 화면과 같은 보라색 보석 별
-		hint_btn.draw_texture(game.icon_tex("star"), Vector2(x, 11 + down), Color.WHITE if enough else Color(.6, .55, .6))
-		hint_btn.draw_rect(Rect2(x + 4, 16 + down, 5, 5), Color("803dc2"))
-		hint_btn.draw_rect(Rect2(x + 5, 16 + down, 2, 2), Color("fff3ff"))
-		x += icon
-	hint_btn.draw_string(font, Vector2(x, 22 + down), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8df0c9") if price == 0 else (Color("ffe293") if enough else Color("ff9d84")))
 
 func plain(text: String, cb: Callable) -> Button:
 	var btn: Button = game.mk_btn(text, cb, self)

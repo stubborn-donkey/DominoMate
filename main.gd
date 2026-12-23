@@ -312,8 +312,7 @@ func save_run(kind: String) -> void:
 #  이미 맞게 놓은 칸은 건너뛰고 다음 정답 칸을 보여 줌. 한 번 산 힌트는 다시 하기·이어하기에도 남음
 var hint_list := []
 var active_hint := []
-# 스테이지 모드에서 막혔을 때: 실패가 쌓이면 결과 화면에 무료 힌트, 더 쌓이면 건너뛰기가 나옴
-const STAGE_HINT_FAILS := 2
+# 스테이지 모드에서 막혔을 때: 놓는 중에 메뉴에서 힌트, 여러 번 실패하면 결과 화면에 건너뛰기
 const STAGE_SKIP_FAILS := 4
 const STAGE_HINT_STARS := 1   # 판마다 첫 힌트는 무료, 두 번째부터 내는 도전 별
 var stage_hints := {}   # 판 번호 → 지금까지 본 힌트 (저장됨)
@@ -352,17 +351,6 @@ func next_hint() -> Variant:
 				known = [ti, si]
 	return known
 
-func stage_hint_ready() -> bool:
-	return mode == "stage" and not cleared(level) and lv_stat(level).fails >= STAGE_HINT_FAILS and hint_left()
-
-# 방금 민 배치에서 못 맞혔고 힌트로도 안 본 정답 칸이 남아 있는지
-func hint_left() -> bool:
-	for ti in map.sol.size():
-		for si in map.sol[ti].size():
-			if not hint_list.has([ti, si]) and not was_right(map.sol[ti][si], pre_push.get("doms", [])):
-				return true
-	return false
-
 func was_right(s: Dictionary, tried: Array) -> bool:
 	return tried.any(func(d): return not d.get("fixed", false) and d.x == s.x and d.y == s.y and d.dir == s.dir and pk(d.p) == pk(s.p))
 
@@ -375,23 +363,34 @@ func stage_hint_price() -> int:
 func can_pay_stage_hint() -> bool:
 	return challenge_stars >= stage_hint_price()
 
-# 힌트 하나를 더 받고 다시: 방금 민 배치에서 정답과 맞는 도미노는 그대로 두고, 나머지 자리에서 힌트를 줌
-func retry_with_hint() -> void:
-	if not can_pay_stage_hint():
+# 도미노를 놓는 중에 메뉴에서 쓰는 힌트: 도전 모드처럼 못 맞힌 칸 하나를 반투명 도미노로 보여 주기만 함 (대신 놓지 않음)
+func ask_stage_hint() -> void:
+	if mode != "stage" or phase != "place":
 		return
-	var tried: Array = pre_push.get("doms", [])
-	retry()
-	keep_right_dominoes(tried)
+	if not can_pay_stage_hint():
+		return say("도전 모드에서 별 획득")
 	var nxt: Variant = next_hint()
-	if nxt == null:   # 남은 자리가 모두 맞음 (정답에 없는 도미노만 치우면 되는 경우). 별은 쓰지 않음
-		say("맞는 도미노만 남김")
-		return ui()
+	if nxt == null:
+		return say("더 볼 힌트 없음")
+	if cleared(level) or fails.get(level, false):
+		return give_stage_hint(nxt)
+	# 답을 보고 바로 깨면 '첫 도전' 별이 뜻을 잃으므로, 쓰기 전에 알리고 확인받음
+	show_modal("힌트", "힌트를 쓰면 '첫 도전' 별 획득 불가", [["취소", close_modal], ["힌트 보기", func():
+		close_modal()
+		give_stage_hint(nxt)]], ["star_e"])
+
+func give_stage_hint(nxt: Array) -> void:
+	var had_failed: bool = fails.get(level, false)
 	var price := stage_hint_price()
 	hint_list.append(nxt)
 	stage_hints[level] = hint_list
 	challenge_stars -= price
+	if not cleared(level):
+		fails[level] = true
 	if write_save() != OK:   # 저장이 안 되면 별도 힌트도 없던 일로
 		challenge_stars += price
+		if not had_failed:
+			fails.erase(level)
 		hint_list.pop_back()
 		say("저장 실패 · 도전 별 사용 취소")
 		return ui()
@@ -402,20 +401,6 @@ func retry_with_hint() -> void:
 	say(tr("힌트   ·   ") + Rules.pname(piece))
 	ui()
 	dock.reveal_hint(pk(piece))
-
-func keep_right_dominoes(tried: Array) -> void:
-	for line in map.sol:
-		for s in line:
-			if not was_right(s, tried):
-				continue
-			var k := hand.find_custom(func(p): return pk(p) == pk(s.p))
-			if k < 0 or dom_at(s.x, s.y) != null:
-				continue
-			map.doms.append({x = s.x, y = s.y, dir = s.dir, p = hand[k]})
-			hand.remove_at(k)
-	board.build_dynamic()
-	settle_board()
-	checkpoint_stage()
 
 func skip_stage(point: Vector2) -> void:
 	var next := level + 1
@@ -1491,6 +1476,8 @@ func settle(result: Dictionary) -> void:
 #  ★ 전멸  ★ 처음 도전에 바로(첫 클리어 전 실패 없음)  ★ 도미노 목표 개수 이하로 전멸 (가방엔 여유 2개)
 func end_level() -> void:
 	phase = "result"
+	show_sol = false   # 밀지 않고 끝내도 결과 화면에는 힌트 실루엣을 남기지 않음
+	board.show_solution(false)
 	ui()
 	var alive = map.enemies.filter(func(e): return not e.get("dead", false))
 	var used = map.doms.filter(func(d): return not d.get("fixed", false)).size()
@@ -1797,6 +1784,7 @@ func read_save() -> ConfigFile:
 func load_save() -> void:
 	var cf := read_save()
 	if cf == null:
+		challenge_stars = START_STARS   # 처음 시작
 		return
 	for i in Rules.LEVELS.size():
 		stars[i] = int(cf.get_value("stars2", Rules.level_id(i), 0))
@@ -1840,6 +1828,8 @@ func load_save() -> void:
 		skin_seen[k] = int(cf.get_value("skin_seen_bits", k, mask))
 	challenge_stars = maxi(0, cf.get_value("skins", "wallet", 0))
 	stars_earned = maxi(challenge_stars, cf.get_value("skins", "earned", 0))
+	if not cf.get_value("skins", "starter", false):   # 시작 선물이 생기기 전부터 하던 사람도 한 번 받음
+		challenge_stars += START_STARS
 	last_star_run = cf.get_value("skins", "star_run", "")
 	last_star_stage = cf.get_value("skins", "star_stage", 0)
 	last_star_count = cf.get_value("skins", "star_count", 0)
@@ -1883,6 +1873,7 @@ func write_save() -> Error:
 		cf.set_value("skin_seen_bits", k, skin_seen[k])
 	cf.set_value("skins", "pending", skin_reveals)
 	cf.set_value("skins", "wallet", challenge_stars)
+	cf.set_value("skins", "starter", true)
 	cf.set_value("skins", "earned", stars_earned)
 	cf.set_value("skins", "final", final_skins)
 	cf.set_value("skins", "star_run", last_star_run)
@@ -3493,7 +3484,8 @@ var skins_box: Control
 var skins_tab := "none"
 var skin_reveals := {}
 var final_skins := {}
-var challenge_stars := 0
+const START_STARS := 3   # 처음부터 가진 도전 별
+var challenge_stars := START_STARS
 var stars_earned := 0
 var skin_dialog: Control
 var last_star_run := ""
@@ -4755,7 +4747,9 @@ func _draw_overlay() -> void:
 			var hp_ := PackedVector2Array()
 			for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 0)]:
 				hp_.append(board.to_screen(Vector3(hs.x + c.x, 0.02, hs.y + c.y)).round())
-			if hk == active_hint:
+			if dom_at(hs.x, hs.y) != null:   # 힌트 칸에 방향이나 종류가 다른 도미노를 놓음: 빨간 테두리로 틀렸음을 알림
+				overlay.draw_polyline(hp_, Color(1, 0.3, 0.22, ha + 0.1), 2.0)
+			elif hk == active_hint:
 				DominoTray.hint_corners(overlay,hp_)
 			else:
 				overlay.draw_polyline(hp_, Color(1, 0.84, 0.25, ha), 2.0)
@@ -5776,11 +5770,28 @@ func draw_price(button: Button, amount: int, dy: int) -> void:
 	button.draw_string(font_bold,Vector2(x+20,y+13),str(amount),HORIZONTAL_ALIGNMENT_LEFT,-1,11,
 			Color("#ffdb81") if coins >= amount else Color("#ff9582"))
 
+func draw_stage_hint_price(button: Button, dy: int) -> void:
+	button.draw_string(font_bold, Vector2(0, 19 + dy), tr("힌트"), HORIZONTAL_ALIGNMENT_CENTER, int(button.size.x) - 38, 11, Color("#fff0d4"))
+	var x := int(button.size.x) - 39
+	if stage_hint_price() == 0:
+		button.draw_string(font_bold, Vector2(x + 5, 19 + dy), tr("무료"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8ffadc"))
+		return
+	var y := floori(button.size.y / 2) - 9 + dy
+	button.draw_rect(Rect2(x, y, 33, 18), Color("#231724"))
+	button.draw_texture(icon_tex("star"), Vector2(x + 3, y + 2))   # 도전 별: 가운데가 보라색
+	button.draw_rect(Rect2(x + 7, y + 7, 5, 5), Color("803dc2"))
+	button.draw_rect(Rect2(x + 8, y + 7, 2, 2), Color("fff3ff"))
+	button.draw_string(font_bold, Vector2(x + 21, y + 13), str(stage_hint_price()), HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+			Color("#ffdb81") if can_pay_stage_hint() else Color("#ff9582"))
+
 func price_action(button: Button, label: String, amount: int) -> void:
 	button.draw.connect(func():
+		var dy := 1 if button.button_pressed else 0
+		if mode == "stage" and button == tool_btns.hint:
+			draw_stage_hint_price(button, dy)
+			return
 		if mode != "challenge":
 			return
-		var dy := 1 if button.button_pressed else 0
 		button.draw_string(font_bold,Vector2(0,19+dy),tr(label),HORIZONTAL_ALIGNMENT_CENTER,int(button.size.x)-38,11,Color("#fff0d4"))
 		var price := RelicRules.price(relics,run,"book" if button==tool_btns.hint else "hourglass",amount)
 		if price > 0:
@@ -6015,7 +6026,10 @@ func build_side() -> void:
 		retry(), actions)
 	tool_btns.hint = side_action("", func():
 		side_open = false
-		buy_hint(), actions)
+		if mode == "stage":
+			ask_stage_hint()
+		else:
+			buy_hint(), actions)
 	tool_btns.retry.set_meta("action_sfx", true)
 	tool_btns.hint.set_meta("action_sfx", true)
 	price_action(tool_btns.retry, "다시 하기", RETRY_COST)
@@ -6598,9 +6612,12 @@ func ui() -> void:
 	tool_btns.summary.queue_redraw()
 	tool_btns.retry.text = "다시 하기" if mode == "stage" else ""
 	tool_btns.retry.accessibility_name = "다시 하기" if mode == "stage" else tr("다시 하기 %d코인") % retry_price()
-	tool_btns.hint.accessibility_name = tr("힌트 %d코인") % RelicRules.price(relics,run,"book",HINT_COST)
+	if mode == "stage":
+		tool_btns.hint.accessibility_name = tr("힌트 무료") if stage_hint_price() == 0 else tr("힌트 도전 별 %d개") % stage_hint_price()
+	else:
+		tool_btns.hint.accessibility_name = tr("힌트 %d코인") % RelicRules.price(relics,run,"book",HINT_COST)
 	tool_btns.retry.queue_redraw()
 	tool_btns.hint.queue_redraw()
-	tool_btns.hint.visible = mode == "challenge"   # 힌트는 도전 모드만 (스테이지 모드는 퍼즐이라 없음)
+	tool_btns.hint.visible = true   # 두 모드 모두: 도전은 코인, 스테이지는 첫 번째 무료 뒤 도전 별 (12-24 사용자)
 	tool_btns.shop_card.get_parent().visible = mode == "challenge"
 	tool_btns.relic_card.get_parent().visible = mode == "challenge"
