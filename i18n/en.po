@@ -1858,17 +1858,17 @@ msgstr "Fire spreads through the logs. Push!"
 msgid "비숍의 다른 갈래를 문까지 이어 봐"
 msgstr "Lead the other branch to the door."
 
-msgid "아버지는 늘 저 문 앞에서 날 기다리셨어."
-msgstr "Father always waited for me at that gate."
+msgid "아버지는 늘 저 문 앞에 계셨지."
+msgstr "Father was always there by the gate."
 
-msgid "해 질 녘엔 여기서 아버지의 신호를 기다렸어."
-msgstr "At dusk, I waited here for Father's signal."
+msgid "여기 앉아 해가 지는 걸 보곤 했어."
+msgstr "I used to sit here and watch the sunset."
 
-msgid "불빛 두 번. 돌아오신다는 신호였어."
-msgstr "Two flashes meant he was coming home."
+msgid "두 번 반짝이면 아버지가 돌아올 시간이었지."
+msgstr "Two flashes meant Father was on his way home."
 
-msgid "그날은… 한 번뿐이었어."
-msgstr "That day… there was only one."
+msgid "그날은 두 번째 불빛이 오지 않았어."
+msgstr "That day, the second flash never came."
 
-msgid "아버지, 이번엔 제가 마중 나왔습니다."
-msgstr "Father, this time I've come to meet you."
+msgid "아버지, 나 왔어."
+msgstr "Father, I'm here."

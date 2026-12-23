@@ -4,10 +4,10 @@ extends "res://story_scene.gd"
 const MINI = preload("res://art/title/themes.png")
 const START := 26
 const CAPTIONS := {
-	"pond": "해 질 녘엔 여기서 아버지의 신호를 기다렸어.",
-	"elec": "불빛 두 번. 돌아오신다는 신호였어.",
-	"lava": "그날은… 한 번뿐이었어.",
-	"mix": "아버지, 이번엔 제가 마중 나왔습니다.",
+	"pond": "여기 앉아 해가 지는 걸 보곤 했어.",
+	"elec": "두 번 반짝이면 아버지가 돌아올 시간이었지.",
+	"lava": "그날은 두 번째 불빛이 오지 않았어.",
+	"mix": "아버지, 나 왔어.",
 }
 const CUES := {"normal":[52],"pond":[],"elec":[75,113],"lava":[75],"mix":[86,124]}
 var key: String
@@ -90,7 +90,7 @@ func render():
 	art.draw_rect(Rect2(p.x-18,164-5*step,36,5),Color("251324",.58*dawn))
 	mate(p,1.35,40 if f>95 and f<113 else 0,dawn)
 	var c=smoothstep(45.,53.,f)*(1.-smoothstep(147.,158.,f))
-	line("아버지는 늘 저 문 앞에서 날 기다리셨어.",243,16,c)
+	line("아버지는 늘 저 문 앞에 계셨지.",243,16,c)
 	if f>131 and f<155:spark(Vector2(283,69),sin(PI*(f-131.)/24.)*1.45)
 
 func signal_light(at: Vector2):
