@@ -636,8 +636,9 @@ func start_level(i: int) -> void:
 	map.stage_boss = L.has("kind")
 	map.decor = cur_theme  # 튜토리얼도 바닥 테마와 별개로 구분한다.
 	dock.enter_stage(i, groups().size())
-	if i == 0: set_dir(0)
-	begin_map(L.tip if cur_theme == "tutorial" and i != 0 else "")
+	if L.has("lesson"): map.lesson = L.lesson
+	if i == 0 or map.has("lesson"): set_dir(0)
+	begin_map(L.tip if cur_theme == "tutorial" and i != 0 and not map.has("lesson") else "")
 	lv_stat(i).visits += 1
 	tele_board_start({})
 
@@ -848,7 +849,7 @@ func reset_stage() -> void:
 	board.build_dynamic()
 	board.build_trail([])
 	if mode == "stage":
-		if level == 0:
+		if level == 0 or map.has("lesson"):
 			set_dir(0)
 			say("")
 		else:
@@ -970,7 +971,7 @@ func click_cell(x: int, y: int, dir) -> void:
 			set_dir(ad)
 	map.doms.append({x = x, y = y, dir = last_dir, p = p})
 	hand.erase(p)
-	if mode == "stage" and level != 0 and Rules.group_of(level) == "tutorial":
+	if mode == "stage" and level != 0 and not map.has("lesson") and Rules.group_of(level) == "tutorial":
 		say(tr("%s 세움, 다시 누르면 회수") % Rules.pname(p))
 	else:
 		say("")
@@ -4345,27 +4346,35 @@ func first_step() -> Dictionary:
 			return {cell=Vector2i(x,1), text=tr("도미노를 다음 칸 쪽으로 끌어 줘")}
 	return {cell=Vector2i(-1,-1), text=tr("이제 밀어 봐!")}
 
-func draw_first_guide() -> void:
-	var step := first_step()
-	var cell: Vector2i = step.cell
-	var txt: String = step.text
+func guide_caption(txt: String) -> void:
 	var w := ceilf(font_bold.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
 	var x := roundf((overlay.size.x-w)*.5+13)
-	var target := cpos(cell.x,cell.y).round() if cell.x >= 0 else push_btn.get_global_rect().get_center().round()
-	var sy := target.y-30+roundf(3*sin(clock*.0063))
-	if cell.x < 0: sy = push_btn.get_global_rect().position.y - 23 + roundf(3*sin(clock*.0063))
 	overlay.draw_rect(Rect2(x-38,4,w+49,30),Color("211729"))
 	overlay.draw_rect(Rect2(x-37,4,w+47,1),Color("d79c51"))
 	overlay.draw_texture_rect_region(preload("res://art/title/cascade.png"),Rect2(x-34,6,29,27),Rect2(152,25,29,27))
 	overlay.draw_string(font_bold,Vector2(x,25),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("fff2ce"))
-	for j in 6: overlay.draw_rect(Rect2(target.x-7+j,sy+j*2,15-2*j,2),Color("ffdc61"))
-	if cell.x >= 0:
-		for i in [-1,1]:
-			for k in [-1,1]:
-				var a := target+Vector2(i*23,k*16)
-				overlay.draw_line(a,a-Vector2(i*9,0),Color("ffdd76"),2)
-				overlay.draw_line(a,a-Vector2(0,k*7),Color("ffdd76"),2)
 
+func guide_push() -> void:
+	var rect := push_btn.get_global_rect()
+	var target := rect.get_center().round()
+	var sy := rect.position.y - 23 + roundf(3*sin(clock*.0063))
+	for j in 6: overlay.draw_rect(Rect2(target.x-7+j,sy+j*2,15-2*j,2),Color("ffdc61"))
+
+func draw_first_guide() -> void:
+	var step := first_step()
+	var cell: Vector2i = step.cell
+	guide_caption(step.text)
+	if cell.x < 0:
+		guide_push()
+		return
+	var target := cpos(cell.x,cell.y).round()
+	var sy := target.y-30+roundf(3*sin(clock*.0063))
+	for j in 6: overlay.draw_rect(Rect2(target.x-7+j,sy+j*2,15-2*j,2),Color("ffdc61"))
+	for i in [-1,1]:
+		for k in [-1,1]:
+			var a := target+Vector2(i*23,k*16)
+			overlay.draw_line(a,a-Vector2(i*9,0),Color("ffdd76"),2)
+			overlay.draw_line(a,a-Vector2(0,k*7),Color("ffdd76"),2)
 func _draw_overlay() -> void:
 	if map.is_empty() or title.visible:
 		return
@@ -4373,8 +4382,8 @@ func _draw_overlay() -> void:
 	var animating := anim != null
 	var at: float = anim.at if animating else 1e9
 	var W: int = map.W
-	if mode == "stage" and level == 0 and phase == "place" and not paused and not modal.visible and not msg.visible and not show_sol and inspect_e == null and active_hint.is_empty():
-		draw_first_guide()
+	var guide := mode == "stage" and phase == "place" and not paused and not modal.visible and not msg.visible and not show_sol and inspect_e == null and active_hint.is_empty()
+	if guide and level == 0: draw_first_guide()
 	# 밀기 칸 반짝임 (PUSH를 눌렀는데 밀 도미노가 없을 때 1.2초)
 	var ph := (now - push_hint_t) / 1200.0
 	if ph >= 0.0 and ph < 1.0 and phase == "place" and not dock.can_push:
@@ -4434,10 +4443,15 @@ func _draw_overlay() -> void:
 				arrow(cpos(g.x, g.y), cpos(lerpf(g.x, t.x, 0.8), lerpf(g.y, t.y, 0.8)), Color(1, 1, 1, 0.9), 2.0)
 		# 경로 미리보기 (점선) 와 예상 피해: 튜토리얼 판에서만 (사용자 결정 12-13). 개발자 모드에선 설정대로
 		if not full_solution and preview_on():
+			var lesson := guide and map.has("lesson")
 			var sd := push_starts()
+			var o := {}
 			if sd.size() > 0:
-				var o := Rules.simulate(map, sd, false, relics)
+				o = Rules.simulate(map, sd, false, relics)
 				for l in o.lines:
+					# 말의 타격은 금색으로만 표시한다. 나이트의 직선과 L자가 겹치지 않게 한다.
+					if lesson and map.enemies.any(func(e): return e.x == l.x1 and e.y == l.y1):
+						continue
 					var col: Color = Color("#de442c") if (l.k == "rock" or l.k == "out") else (Rules.EL[l.el].c if l.el != "" else Color.WHITE)
 					arrow(cpos(l.x1, l.y1), cpos(l.x2, l.y2), col, 1.0, true)
 				# 옆면을 맞아 안 넘어지는 도미노: 빨간 X
@@ -4448,8 +4462,11 @@ func _draw_overlay() -> void:
 					overlay.draw_line(c0 + Vector2(-5, 5), c0 + Vector2(5, -5), Color("#de442c"), 2.0)
 					text_at(c0 + Vector2(0, -8), "옆면", Color("#de442c"))
 				for h in o.hits:
+					if lesson and h.dmg == 1: continue
 					var e: Dictionary = map.enemies[h.e]
 					text_at(cpos(e.x, e.y, 1.15), "면역" if h.dmg == 0 else "-%d" % h.dmg, Color("#a49b98") if h.dmg == 0 else Color("#de442c"))
+			if lesson:
+				preload("res://piece_lesson.gd").draw(self,o)
 		if full_solution:   # 저장된 정답의 배치 방향. 유료 힌트에는 노출하지 않음
 			for line in map.sol:
 				for s in line:

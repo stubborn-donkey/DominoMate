@@ -1770,3 +1770,33 @@ msgstr "Drag the domino toward the next tile."
 
 msgid "이제 밀어 봐!"
 msgstr "Now push!"
+
+msgid "폰은 밀린 방향으로 한 칸 더 쳐"
+msgstr "Pawns hit one tile farther."
+
+msgid "비숍은 양쪽 대각선을 쳐"
+msgstr "Bishops hit both forward diagonals."
+
+msgid "나이트는 밀린 방향에 따라 L자로 쳐"
+msgstr "The hit sets the knight’s L-shaped paths."
+
+msgid "룩은 직진해서 처음 닿는 걸 쳐"
+msgstr "Rooks slide until they hit something."
+
+msgid "말을 치는 방향을 바꿔 봐"
+msgstr "Try hitting it from another side."
+
+msgid "폰이 이 칸을 쳐. 여기에 놓아 봐"
+msgstr "The pawn hits here. Place a domino."
+
+msgid "빛나는 칸에 도미노를 놓아 봐"
+msgstr "Place a domino on a lit tile."
+
+msgid "다음 폰까지 이어 줘"
+msgstr "Keep going toward the next pawn."
+
+msgid "두 폰이 L자 끝에 있어. 밀어 봐!"
+msgstr "Both L paths hit pawns. Push!"
+
+msgid "룩이 구슬을 쳐. 밀어 봐!"
+msgstr "The rook hits the ball. Push!"
