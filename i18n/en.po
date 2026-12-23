@@ -1860,3 +1860,15 @@ msgstr "Lead the other branch to the door."
 
 msgid "아버지는 늘 저 문 앞에서 날 기다리셨어."
 msgstr "Father always waited for me at that gate."
+
+msgid "해 질 녘엔 여기서 아버지의 신호를 기다렸어."
+msgstr "At dusk, I waited here for Father's signal."
+
+msgid "불빛 두 번. 돌아오신다는 신호였어."
+msgstr "Two flashes meant he was coming home."
+
+msgid "그날은… 한 번뿐이었어."
+msgstr "That day… there was only one."
+
+msgid "아버지, 이번엔 제가 마중 나왔습니다."
+msgstr "Father, this time I've come to meet you."

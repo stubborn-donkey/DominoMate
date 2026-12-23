@@ -88,7 +88,7 @@ var pending_theme := ""
 const ThemeReveal = preload("res://theme_reveal.gd")
 var theme_reveal: ThemeReveal
 var gate_memory: Control
-var gate_seen := false
+var memories_seen := {}
 var cur_theme := "normal"  # 스테이지 고르기에서 보고 있는 테마
 var title_head: Label
 var flash_rect: ColorRect
@@ -1605,12 +1605,15 @@ func load_save() -> void:
 		var st = cf.get_value("stage_stats", Rules.level_id(i), {})
 		if st is Dictionary and not st.is_empty():
 			lv_stats[i] = st
-	# 이전 버전에서 이미 노말에 진입했던 저장 기록도 존중한다.
-	gate_seen = bool(cf.get_value("story", "normal_gate", false))
-	if not gate_seen:
-		for i in Rules.theme_levels("normal"):
+	memories_seen.clear()
+	for th in Rules.THEME_ORDER:
+		if th == "tutorial": continue
+		if cf.get_value("story", th + "_gate", false):
+			memories_seen[th] = true
+			continue
+		for i in Rules.theme_levels(th):
 			if cleared(i) or fails.has(i) or lv_stats.get(i,{}).get("visits",0)>0:
-				gate_seen = true
+				memories_seen[th] = true
 				break
 	volume = float(cf.get_value("settings", "volume", 0.8))
 	vib_on = bool(cf.get_value("settings", "vibrate", true))
@@ -1653,7 +1656,7 @@ func write_save() -> Error:
 		cf.set_value("best", k, best[k])
 	for k in lv_stats:
 		cf.set_value("stage_stats", Rules.level_id(k), lv_stats[k])
-	cf.set_value("story", "normal_gate", gate_seen)
+	for th in memories_seen: cf.set_value("story", th + "_gate", true)
 	cf.set_value("settings", "volume", volume)
 	cf.set_value("settings", "lang", lang)
 	cf.set_value("settings", "vibrate", vib_on)
@@ -2425,8 +2428,8 @@ func select_theme(th: String) -> void:
 	if gate_memory or theme_reveal or tr_t0 >= 0: return
 	if theme_open(th):
 		cur_theme = th
-		if th == "normal" and not gate_seen and screen == "themes":
-			gate_seen = true
+		if th != "tutorial" and not memories_seen.has(th) and screen == "themes":
+			memories_seen[th] = true
 			if write_save() != OK: push_warning("Failed to persist gate memory")
 			gate_memory = preload("res://gate_memory.gd").new()
 			ui_root.add_child(gate_memory)

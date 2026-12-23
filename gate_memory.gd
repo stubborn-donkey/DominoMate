@@ -3,10 +3,20 @@ extends "res://story_scene.gd"
 
 const MINI = preload("res://art/title/themes.png")
 const START := 26
-var index := Rules.THEME_ORDER.find("normal")
+const CAPTIONS := {
+	"pond": "해 질 녘엔 여기서 아버지의 신호를 기다렸어.",
+	"elec": "불빛 두 번. 돌아오신다는 신호였어.",
+	"lava": "그날은… 한 번뿐이었어.",
+	"mix": "아버지, 이번엔 제가 마중 나왔습니다.",
+}
+const CUES := {"normal":[52],"pond":[],"elec":[75,113],"lava":[75],"mix":[86,124]}
+var key: String
+var index: int
 var leaving := false
 
 func begin(game):
+	key = game.cur_theme
+	index = Rules.THEME_ORDER.find(key)
 	f = START
 	setup_scene(game, render)
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -21,9 +31,14 @@ func _process(delta):
 	f = START + int(elapsed * 30.)
 	if f == prev: return
 	if not leaving:
-		if prev < 52 and f >= 52: g.sfx.play("ting",-13.,.74)
-		if prev < 132 and f >= 132: g.sfx.play("switch",-3.)
-		if prev < 136 and f >= 136: g.sfx.play("door",-6.,.85)
+		for i in CUES[key].size():
+			var cue = CUES[key][i]
+			if prev < cue and f >= cue:
+				if key == "normal": g.sfx.play("ting",-13.,.74)
+				else: g.sfx.play("ting",-9.,.90 if i==0 else 1.15)
+		if key == "normal":
+			if prev < 132 and f >= 132: g.sfx.play("switch",-3.)
+			if prev < 136 and f >= 136: g.sfx.play("door",-6.,.85)
 		if f >= 159: finish()
 	queue_redraw()
 	art.queue_redraw()
@@ -46,6 +61,7 @@ func render():
 	var z=lerpf(1./art.scale.x,3.,q)
 	var o=pos.lerp(Vector2(36,17),q).round()
 	var tick=0 if f<132 else clampi(5+int((f-132)*.32),5,9)
+	if key!="normal": tick=floori((f-START)/3.)%24
 	if q>=1.:
 		ending.frame=64.+.034*f
 		ending.scene()
@@ -56,6 +72,10 @@ func render():
 	art.draw_texture_rect_region(MINI,Rect2(o,Vector2(136,64)*z),Rect2(136*tick,64*index,136,64))
 	if q<1.:return
 	var dawn=smoothstep(44.,56.,f)
+	if key!="normal":
+		draw_memory(dawn)
+		line(CAPTIONS[key],243,16,smoothstep(45.,53.,f)*(1.-smoothstep(147.,158.,f)))
+		return
 	var step=smoothstep(121.,133.,f)
 	var p=Vector2(132+44*step,166-4*step-12*sin(PI*step))
 	var a=smoothstep(46.,63.,f)*(1.-smoothstep(85.,109.,f))
@@ -72,3 +92,42 @@ func render():
 	var c=smoothstep(45.,53.,f)*(1.-smoothstep(147.,158.,f))
 	line("아버지는 늘 저 문 앞에서 날 기다리셨어.",243,16,c)
 	if f>131 and f<155:spark(Vector2(283,69),sin(PI*(f-131.)/24.)*1.45)
+
+func signal_light(at: Vector2):
+	for cue in CUES[key]:
+		var t = (f-cue+4.)/22.
+		if t<=0 or t>=1: continue
+		var intensity = sin(PI*pow(t,.66))
+		for r in [18,28,40]:
+			art.draw_circle(at,r,Color("ffb737",.12*intensity))
+		spark(at,2.1*intensity)
+
+func draw_memory(alpha: float):
+	match key:
+		"pond":
+			for i in 12:
+				var glint = maxf(0.,sin(f*.095+i*1.8))
+				var at = Vector2(224+i*29%124,119+i*13%25)
+				art.draw_rect(Rect2(at,Vector2(2+9*glint,2)),Color("ffda91",glint*alpha))
+			art.draw_rect(Rect2(139,150,34,5),Color("251324",.5*alpha))
+			mate(Vector2(156,153),1.15,40 if f in range(96,102) else 0,alpha)
+		"elec":
+			art.draw_rect(Rect2(145,156,34,5),Color("251324",.5*alpha))
+			mate(Vector2(162,158),1.15,0,alpha)
+			signal_light(Vector2(317,33))
+		"lava":
+			# Stone at the edge of the molten path.
+			var rim = PackedVector2Array([Vector2(171,166),Vector2(214,160),Vector2(228,172),Vector2(184,180)])
+			for i in [8,4,0]:
+				var slab = Transform2D(0.,Vector2(0,i))*rim
+				art.draw_colored_polygon(slab,Color(["79606a","50384b","321e35"][i/4],alpha))
+			art.draw_rect(Rect2(183,168,31,5),Color("251324",.54*alpha))
+			var bow = smoothstep(113.,126.,f)
+			mate(Vector2(199,170+3*bow),1.15,40 if bow>.3 else 0,alpha)
+			signal_light(Vector2(280,52))
+		"mix":
+			var step = smoothstep(58.,74.,f)
+			var p = Vector2(188+24*step,160-9*step-11*sin(step*PI))
+			art.draw_rect(Rect2(p.x-13,158-9*step,26,4),Color("251324",.55*alpha))
+			mate(p,.92,0,alpha)
+			signal_light(p-Vector2(0,37))

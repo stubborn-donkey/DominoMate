@@ -22,13 +22,13 @@ func run() -> void:
 	for j in 45: await process_frame
 	game.show_screen("themes")
 	game.select_theme("normal")
-	assert(not game.gate_memory and not game.gate_seen)
+	assert(not game.gate_memory and not game.memories_seen.has("normal"))
 	game.close_modal()
 	game.stars[Rules.theme_levels("tutorial")[-1]]=1
 	game.show_screen("themes")
 	for j in 4: await process_frame
 	game.select_theme("normal")
-	assert(game.gate_memory and game.gate_seen)
+	assert(game.gate_memory and game.memories_seen.has("normal"))
 	assert(game.read_save().get_value("story","normal_gate",false))
 	for j in 180: await process_frame
 	assert(game.gate_memory==null and game.screen=="levels" and game.tr_t0<0)
@@ -37,10 +37,10 @@ func run() -> void:
 	assert(not game.gate_memory)
 	for j in 45: await process_frame
 	assert(game.screen=="levels")
-	game.gate_seen=false
+	game.memories_seen.clear()
 	game.load_save()
-	assert(game.gate_seen)
-	game.gate_seen=false
+	assert(game.memories_seen.has("normal"))
+	game.memories_seen.clear()
 	game.show_screen("themes")
 	game.select_theme("normal")
 	var touch := InputEventScreenTouch.new()
@@ -53,9 +53,28 @@ func run() -> void:
 	cf.erase_section("story")
 	cf.set_value("stage_stats","normal_1",{"visits":1})
 	assert(preload("res://safe_file.gd").write(game.SAVE_PATH,cf.encode_to_text().to_utf8_buffer(),true))
-	game.gate_seen=false
+	game.memories_seen.clear()
 	game.load_save()
-	assert(game.gate_seen)
+	assert(game.memories_seen.has("normal"))
+	for n in range(2,Rules.THEME_ORDER.size()):
+		var th = Rules.THEME_ORDER[n]
+		game.stars[Rules.theme_levels(Rules.THEME_ORDER[n-1])[-1]]=1
+		game.show_screen("themes")
+		for j in 3: await process_frame
+		assert(not game.memories_seen.has(th))
+		game.select_theme(th)
+		assert(game.gate_memory and game.gate_memory.key==th)
+		game.back_pressed()
+		for j in 45: await process_frame
+		assert(game.gate_memory==null and game.screen=="levels")
+		game.memories_seen.clear()
+		game.load_save()
+		assert(game.memories_seen.has(th))
+		game.show_screen("themes")
+		game.select_theme(th)
+		assert(not game.gate_memory)
+		for j in 45: await process_frame
+		assert(game.screen=="levels")
 	game.queue_free()
 	await process_frame
 	print("PASS locked, full play, return, skip, reload, legacy visit")
