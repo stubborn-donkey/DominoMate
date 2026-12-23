@@ -1832,11 +1832,11 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 			sub.append({k = "n", el = "", id = -100 - j2, virtual = true})
 			j2 += 1
 		var c := need_cfg(cfg0, n)
-		# 2바퀴부터 보스 최소 체력 = 보스로 가는 줄 수 + 약점을 찔러야 하는 횟수(2번까지)
+		# 보스 최소 체력 = 보스로 가는 줄 수 + 약점을 찌르는 횟수(2번까지). 1바퀴 보스는 3까지만
 		#  속성 도미노가 없으면 약점을 못 찌르니 줄 수까지만 (안 맞추면 맵이 절대 안 만들어짐)
-		if c.get("boss", false) and lap > 0:
+		if c.has("boss_lines"):
 			var els := sub.filter(func(p): return p.el != "").size()
-			c.bhp_min = c.boss_lines + mini(els, 2)
+			c.bhp_min = c.boss_lines + mini(els, 2 if lap > 0 else 1)
 		var r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
 		if r != null:
 			# 정답의 도미노 번호를 골라 둔 목록 번호 → 실제 가방 번호로 바꿈
@@ -1857,14 +1857,16 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 # 필요 개수 n에 맞게 맵 설정을 고침: 줄 하나가 너무 길면 맵이 잘 안 만들어져서
 #  내 도미노가 한 줄에 NEED_PER_LINE개쯤 되게 밀기 칸(줄)을 늘리고, 많으면 판도 조금 넓힘
 const NEED_PER_LINE := 4
+# 도전 판의 시작점(밀기 칸)은 많아도 이만큼 (12-23 사용자 결정: 줄은 적고 길게)
+const STARTS_MAX := 3
 static func need_cfg(cfg0: Dictionary, n: int) -> Dictionary:
 	var c := cfg0.duplicate(true)
 	c.exact = true
 	var lines := ceili(n / float(NEED_PER_LINE))
-	c.ch = clampi(maxi(c.ch, lines), 1, mini(n, 4))
+	c.ch = clampi(maxi(c.ch, lines), 1, mini(n, STARTS_MAX))
 	# 보스판: 마지막 줄은 보스 대신 졸개를 치며 남은 도미노를 다 씀 (보스에 닿으면 줄이 끝나서 개수를 못 맞추니까)
 	if c.get("boss", false):
-		c.ch = clampi(maxi(c.ch, 5 if n >= 12 else 4), 1, n)   # 보스 체력을 채우려면 보스로 가는 줄이 3개는 있어야 함
+		c.ch = mini(n, STARTS_MAX)
 	if c.get("boss", false) and c.ch >= 2:
 		c.boss_lines = mini(c.get("boss_lines", c.ch), c.ch - 1)
 		# 보스 최소 체력은 보스로 가는 줄 수 + 1까지만 (기본 도미노는 한 번에 1씩 깎으니, 바퀴가 돌수록 체력만 높으면 맵이 안 만들어짐)
