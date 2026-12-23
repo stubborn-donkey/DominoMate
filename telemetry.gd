@@ -54,8 +54,8 @@ func _ready() -> void:
 			api_secret = "test"
 			fs_url = base + "/fs"
 			ga_url = base + "/ga"
-	# 화면 없이 돌리는 검사·영상 찍기(headless)는 진짜 Firebase로 안 보냄 (가짜 서버 시험만 허용)
-	if DisplayServer.get_name() == "headless" and fs_url == "":
+	# 자동 테스트는 진짜 Firebase로 안 보냄 (가짜 서버 시험만 허용)
+	if fs_url == "" and test_run():
 		project_id = ""
 		measurement_id = ""
 	enabled = fs_on() or ga_on()
@@ -76,6 +76,17 @@ func _ready() -> void:
 	http_ga.accept_gzip = false
 	add_child(http_ga)
 	http_ga.request_completed.connect(_ga_done)
+
+# 사람이 하는 게 아니라 테스트로 돌리는 중인가
+#  - headless: 화면 없이 돌리는 검사
+#  - 리눅스에서 고도 편집기로 실행: Claude가 작업하는 컴퓨터 (폰은 Android, 웹은 Web으로 나옴)
+#  - navigator.webdriver: 프로그램이 조종하는 브라우저면 참 (사람이 켠 브라우저는 거짓)
+func test_run() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return true
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("navigator.webdriver ? 'yes' : 'no'", true)) == "yes"
+	return OS.get_name() == "Linux" and OS.has_feature("editor")
 
 func fs_on() -> bool:
 	return project_id != "" and api_key != ""

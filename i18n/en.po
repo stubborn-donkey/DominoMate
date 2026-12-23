@@ -1872,3 +1872,12 @@ msgstr "That day, the second flash never came."
 
 msgid "아버지, 나 왔어."
 msgstr "Father, I'm here."
+
+msgid "홈 화면에서 크게 보기"
+msgstr "Play from Home Screen"
+
+msgid "브라우저의 공유 버튼 누르기\n'홈 화면에 추가' 고르기\n홈 화면의 아이콘으로 실행\n플레이 기록은 새로 시작"
+msgstr "Tap the browser's Share button\nChoose 'Add to Home Screen'\nOpen it from the new icon\nProgress starts fresh there"
+
+msgid "판 준비 중"
+msgstr "Setting the board"

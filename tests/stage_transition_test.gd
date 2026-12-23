@@ -99,7 +99,7 @@ func run() -> void:
 	click(true, Vector2(210,105))
 	assert(game.down == null and game.rdrag == null)
 	for frame in 1500:
-		if not game.generating: break
+		if not game.generating and game.tr_t0 < 0: break
 		await process_frame
 	assert(not game.generating and not game.curtain.visible)
 	assert(game.phase == "place" and game.stage == 27 and game.visit_on)

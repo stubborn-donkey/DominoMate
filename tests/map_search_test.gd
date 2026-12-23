@@ -1,7 +1,23 @@
 # godot --headless --script tests/map_search_test.gd
 extends SceneTree
 
-func _init():
+var start := 0
+var longest := 0
+var slices := 0
+
+func pause_search():
+	var elapsed := Time.get_ticks_usec() - start
+	if elapsed < 8000: return
+	longest = maxi(longest, elapsed)
+	slices += 1
+	await process_frame
+	randi()
+	start = Time.get_ticks_usec()
+
+func _initialize():
+	run.call_deferred()
+
+func run():
 	var bag := []
 	for j in 24:
 		bag.append({k="n",el=["","","","","fire","elec","water",""][j%8],id=j})
@@ -13,25 +29,19 @@ func _init():
 		seed(key)
 		var expected := Rules.gen(slot,bag,{},lap,need)
 		var star_roll := randf()
-		var search := Rules.MapSearch.new(slot,bag,{},lap,need,key)
-		var frames := 0
-		var longest := 0
-		var work := 0
-		while true:
-			var start := Time.get_ticks_usec()
-			var done := search.advance(8000)
-			var elapsed := Time.get_ticks_usec()-start
-			longest = maxi(longest,elapsed)
-			work += elapsed
-			frames += 1
-			if done: break
-			randi() # 효과음 등 다른 소비자가 있어도 결과는 같아야 한다.
-		assert(not expected.is_empty() and search.result == expected)
-		assert(search.dice.unit() == star_roll)
-		var m := search.result.duplicate(true)
-		for line in m.sol: m.doms.append_array(line)
-		Rules.simulate(m,preload("res://main.gd").find_push_starts(m),true,{})
-		assert(m.enemies.all(func(e):return e.get("dead",false)))
-		print("stage %d, slices %d, work %.1f ms, longest %.1f ms" % [stage,frames,work/1000.,longest/1000.])
+		seed(key)
+		slices = 0
+		longest = 0
+		Rules.breath = pause_search
+		start = Time.get_ticks_usec()
+		var result := await Rules.gen_slow(slot,bag,{},lap,need)
+		Rules.breath = Callable()
+		longest = maxi(longest,Time.get_ticks_usec()-start)
+		assert(not expected.is_empty() and result == expected)
+		assert(randf() == star_roll)
+		for line in result.sol: result.doms.append_array(line)
+		Rules.simulate(result,preload("res://main.gd").find_push_starts(result),true,{})
+		assert(result.enemies.all(func(e):return e.get("dead",false)))
+		print("stage %d, slices %d, longest %.1f ms" % [stage,slices+1,longest/1000.])
 	print("PASS seeded search, interference, solutions and star roll")
 	quit()
