@@ -3,6 +3,11 @@ extends SceneTree
 
 var game
 
+class AudioProbe extends Node:
+	var heard := []
+	func play(key: String, _volume: float, _pitch := 1.) -> void:
+		heard.append(key)
+
 func _initialize() -> void:
 	var data := OS.get_environment("XDG_DATA_HOME")
 	if data.is_empty() or not OS.get_user_data_dir().begins_with(data + "/") or not data.begins_with("/tmp/") or FileAccess.file_exists("user://save.cfg"):
@@ -27,6 +32,12 @@ func run():
 	game.enter_stage(15)
 	assert(game.arrival and not game.play_clock_on())
 	assert(not game.board.arrival_props.is_empty() and not game.board.dom_nodes.is_empty())
+	var effect = game.arrival
+	var full := 0
+	for hit in effect.impacts:
+		if not hit.small: full += 1
+		assert(hit.at >= effect.FALL and hit.at < effect.END)
+	assert(full == game.board.dom_nodes.size()+game.board.ball_nodes.size()+game.board.en_nodes.size())
 	var original = game.map.duplicate(true)
 	for i in 4: await process_frame
 	assert(not game.board.en_nodes[0].visible)
@@ -41,6 +52,23 @@ func run():
 		assert(node.visible and is_zero_approx(node.position.y))
 	game.reset_stage()
 	assert(not game.arrival)
+	var probe := AudioProbe.new()
+	var landing = game.StageArrival.new(game.board,.22)
+	assert(landing.impacts.any(func(hit): return hit.at == landing.thud_at))
+	landing.advance(.22 + landing.thud_at - .01,probe)
+	assert(probe.heard.is_empty())
+	landing.advance(.02,probe)
+	assert(probe.heard == ["stage_thud"])
+	while not landing.advance(.033,probe): pass
+	landing.finish()
+	assert(probe.heard == ["stage_thud"])
+	probe.free()
+	game.sfx.mute = false
+	game.enter_stage(12)
+	game.finish_arrival()
+	for i in 20: await process_frame
+	assert(not game.sfx._last.has("stage_thud"))
+	game.sfx.mute = true
 	game.enter_stage(12)
 	for i in 21: await process_frame
 	assert(not game.arrival and game.play_clock_on())

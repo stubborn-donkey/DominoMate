@@ -787,6 +787,7 @@ var arrival: StageArrival
 var boss_entry: CanvasLayer
 var story: Control
 var story_seen := false
+var mode_briefed := {}
 
 func open_first_level() -> void:
 	story_seen = true
@@ -1847,6 +1848,9 @@ func load_save() -> void:
 	if cf == null:
 		challenge_stars = START_STARS   # 처음 시작
 		return
+	mode_briefed.clear()
+	for key in ["stage","challenge"]:
+		if cf.get_value("mode_guide",key,false): mode_briefed[key] = true
 	for i in Rules.LEVELS.size():
 		stars[i] = int(cf.get_value("stars2", Rules.level_id(i), 0))
 		if cf.get_value("fails", Rules.level_id(i), false):
@@ -1906,6 +1910,7 @@ func load_save() -> void:
 
 func write_save() -> Error:
 	var cf := ConfigFile.new()
+	for key in mode_briefed: cf.set_value("mode_guide",key,true)
 	for k in stars:
 		if stars[k] != 0:
 			cf.set_value("stars2", Rules.level_id(k), stars[k])
@@ -3888,15 +3893,15 @@ func build_title() -> void:
 	mcc.add_child(hb)
 	mode_card(hb, "스테이지", "퍼즐을 풀고 별 모으기", [
 		"적을 모두 쓰러뜨리면 별 1개",
-		"첫 시도에 성공하면 별 1개 추가",
+		"힌트 없이 첫 시도에 성공하면 별 +1",
 		"목표 개수 이내로 깨면 별 1개 추가",
-		"다시 하기 무료",
+		"스테이지마다 첫 힌트 무료",
 	], func(): go(func(): show_screen("themes")), "stage")
 	mode_card(hb, "도전", "무작위 8판 뒤 보스전", [
 		"무작위 8판 후 보스 등장",
-		"보스 처치 시 다음 단계 진입",
 		"남은 적마다 체력 1 감소 (보스는 3)",
-		"코인으로 캡슐 뽑기",
+		"캡슐 %d코인 · 나온 카드 중 1장 선택",
+		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
 	selection_header(modes_box,"모드 선택","처음 화면","menu")
 	themes_box = Control.new()
@@ -4018,6 +4023,23 @@ class ModeHelpButton extends Button:
 	func _has_point(point: Vector2) -> bool:
 		return Rect2(-5,-4,36,36).has_point(point)
 
+func show_mode_guide(key: String, lines: Array, enter := Callable()) -> void:
+	if modal.visible or tr_t0 >= 0: return
+	finish_mode_entry()
+	var guide := preload("res://mode_guide.gd").new()
+	modal_panel.hide()
+	popup = guide
+	modal.get_child(1).add_child(guide)
+	var confirm := func():
+		if popup != guide: return
+		close_modal()
+		if not enter.is_valid(): return
+		mode_briefed[key] = true
+		write_save()
+		enter.call()
+	guide.present(self, key == "stage", lines, enter.is_valid(), confirm)
+	modal.show()
+
 func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: Callable, rec: String) -> void:
 	var stage_mode := rec == "stage"
 	var v := VBoxContainer.new()
@@ -4061,8 +4083,12 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	rh.add_child(rl)
 	mode_rec[rec] = [ic, rl]
 	var select := func():
+		if modal.visible or tr_t0 >= 0: return
 		finish_mode_entry()
-		cb.call()
+		if mode_briefed.has(rec) or (not stage_mode and has_run_save()):
+			cb.call()
+		else:
+			show_mode_guide(rec,lines,cb)
 	var action := menu_btn(name_, not stage_mode, select, v)
 	action.add_theme_font_size_override("font_size", 24)
 	action.custom_minimum_size.y = 44
@@ -4072,16 +4098,13 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 			select.call()
 	slot.gui_input.connect(tap)
 	pc.gui_input.connect(tap)
-	# 오른쪽 위 [?]: 누르면 설명 창 (설명 글은 여기에만)
+	# 오른쪽 위 [?]: 누르면 설명 창
 	var q := ModeHelpButton.new()
 	q.accessibility_name = tr("%s 모드 설명") % tr(name_)
 	q.text = "?"
 	q.focus_mode = Control.FOCUS_NONE
 	q.custom_minimum_size = Vector2(20, 20)
-	var symbols := ["slime","star","v_top","reset"] if stage_mode else ["king","flag","heart","coin2"]
-	q.pressed.connect(func():
-		finish_mode_entry()
-		show_modal(tr("%s 모드") % tr(name_), "\n".join(lines), [["확인", close_modal]], symbols))
+	q.pressed.connect(func(): show_mode_guide(rec,lines))
 	var qa := Control.new()   # 칸 안쪽 오른쪽 위에 겹쳐 놓기
 	qa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qa.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4779,7 +4802,9 @@ func draw_first_guide() -> void:
 			overlay.draw_line(a,a-Vector2(i*9,0),Color("ffdd76"),2)
 			overlay.draw_line(a,a-Vector2(0,k*7),Color("ffdd76"),2)
 func _draw_overlay() -> void:
-	if arrival or map.is_empty() or title.visible:
+	if map.is_empty() or title.visible: return
+	if arrival:
+		arrival.draw_dust(overlay,board)
 		return
 	var now := clock
 	var animating := anim != null

@@ -1896,3 +1896,30 @@ msgstr "Hints forfeit the First try star"
 
 msgid "힌트 보기"
 msgstr "Show Hint"
+
+msgid "시작하기"
+msgstr "Start"
+
+msgid "도전하기"
+msgstr "Start run"
+
+msgid "별이 붙은 말까지 모두 쓰러뜨리면"
+msgstr "Topple all, including the star bearer"
+
+msgid "도전 별 +1 · 한 도전에서 최대 2개"
+msgstr "+1 Challenge Star · Max 2 per run"
+
+msgid "힌트 없이 첫 시도에 성공하면 별 +1"
+msgstr "+1 star: first try without hints"
+
+msgid "스테이지마다 첫 힌트 무료"
+msgstr "First hint free on each stage"
+
+msgid "두 번째부터 도전 별 %d개씩 사용"
+msgstr "Then %d Challenge Star per hint"
+
+msgid "캡슐 %d코인 · 나온 카드 중 1장 선택"
+msgstr "Capsule: %d coins · Pick 1 card"
+
+msgid "도미노 꾸러미 · 체력 회복 · 유물"
+msgstr "Domino pack · Healing · Relic"
