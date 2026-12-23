@@ -40,8 +40,11 @@ func _initialize() -> void:
 	g.tool_btns.hint.pressed.emit()
 	await shot("mid_ask")
 	check("실패 전이면 별 안내부터", g.popup != null and g.hint_list.is_empty() and not g.fails.has(first))
-	g.close_modal()
-	g.give_stage_hint(g.next_hint())
+	g.popup.buttons[0].pressed.emit()
+	check("무료 힌트 취소 시 첫 도전 유지", not g.fails.has(first) and g.hint_burst == null)
+	g.ask_stage_hint()
+	g.popup.buttons[1].pressed.emit()
+	check("무료 힌트 사용 시 연출", g.hint_burst != null and not g.board.hint_nodes[g.hint_list[0]].visible)
 	await frames(3)
 	var h: Dictionary = g.map.sol[g.hint_list[0][0]][g.hint_list[0][1]]
 	check("맞힌 칸은 빼고, 대신 놓지 않음", g.hint_matches(ms) and h != ms and g.dom_at(h.x, h.y) == null)
@@ -59,9 +62,17 @@ func _initialize() -> void:
 	g.toggle_side()
 	await shot("mid_paid")
 	g.tool_btns.hint.pressed.emit()
-	check("두 번째는 묻지 않고 별 1개", g.popup == null and g.hint_list.size() == 2 and g.challenge_stars == 2)
+	check("추가 힌트는 확인 전 차감 없음", g.popup.cost == 1 and g.popup.balance == 3 and g.challenge_stars == 3)
+	g.back_pressed()
+	check("뒤로 가기는 결제 취소", not g.modal.visible and g.hint_list.size() == 1 and g.challenge_stars == 3)
+	g.ask_stage_hint()
+	var accept = g.popup.buttons[1]
+	accept.pressed.emit()
+	accept.pressed.emit()
+	check("연타해도 한 번만 차감", g.popup == null and g.hint_list.size() == 2 and g.challenge_stars == 2)
 	g.retry()
 	await frames(3)
+	check("다시 해도 연출 반복 없음", g.hint_burst == null)
 	check("다시 해도 산 힌트는 남음", g.board.hint_nodes.size() == 2)
 	g.stage_hints.clear()
 	g.load_save()
@@ -70,7 +81,9 @@ func _initialize() -> void:
 	g.ask_stage_hint()
 	check("별이 없으면 안 나옴", g.hint_list.size() == 2)
 	g.challenge_stars = 50
-	for i in 30: g.ask_stage_hint()
+	for i in 30:
+		g.ask_stage_hint()
+		if g.popup: g.popup.buttons[1].pressed.emit()
 	check("힌트를 다 보면 별을 더 쓰지 않음", g.next_hint() == null and g.challenge_stars == 50 - (g.hint_list.size() - 2))
 	# 밀지 않고 끝내면 결과 화면에 실루엣이 남지 않음
 	g.end_stage()
@@ -118,10 +131,18 @@ func _initialize() -> void:
 	g.click_cell(cs.x, cs.y, cs.dir)
 	g.buy_hint()
 	check("도전: 맞게 놓은 칸은 힌트로 안 줌", g.coins < 20 and g.hint_list.size() == 1 and g.hint_list[0] != [0, 0])
+	check("도전 힌트는 확인창 없이 연출", g.popup == null and g.hint_burst != null)
+	await frames(24)
+	check("연출 후 실루엣만 유지", g.hint_burst == null and g.board.hint_nodes[g.hint_list[0]].visible)
 	g.hint_list.clear()
 	g.pre_push = g.map.duplicate(true)
 	g.retry()
+	g.relics.book = 1
+	g.run.settled = 2
+	g.run.book_start = 0
+	var balance = g.coins
 	g.buy_hint()
+	check("유물 무료 힌트도 같은 연출", g.coins == balance and g.hint_burst != null and g.run.book_used == 2)
 	check("도전: 앞 시도에서 맞힌 칸도 힌트로 안 줌", g.hint_list.size() == 1 and g.hint_list[0] != [0, 0])
 	g.end_stage()
 	await frames(60)
