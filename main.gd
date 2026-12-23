@@ -311,6 +311,9 @@ func save_run(kind: String) -> void:
 
 # ----- 힌트 (도전 모드만, 코인 HINT_COST개): 정답 도미노를 하나씩 반투명하게 보여 줌 -----
 #  이미 맞게 놓은 칸은 건너뛰고 다음 정답 칸을 보여 줌. 한 번 산 힌트는 다시 하기·이어하기에도 남음
+const HintPrompt = preload("res://hint_prompt.gd")
+const HintBurst = preload("res://hint_burst.gd")
+var hint_burst: HintBurst
 var hint_list := []
 var active_hint := []
 # 스테이지 모드에서 막혔을 때: 놓는 중에 메뉴에서 힌트, 여러 번 실패하면 결과 화면에 건너뛰기
@@ -392,7 +395,11 @@ func update_hints() -> void:
 			var s: Dictionary = map.sol[hk[0]][hk[1]]
 			var pending := not hint_matches(s)
 			if board.hint_nodes.has(hk):
-				board.hint_nodes[hk].visible = pending
+				var revealing: bool = hint_burst != null and hint_burst.key == hk
+				if revealing and not pending:
+					hint_burst = null
+					revealing = false
+				board.hint_nodes[hk].visible = pending and (not revealing or hint_burst.age >= HintBurst.FLASH)
 			if pending:
 				active_hint = hk
 				key = pk(s.p)
@@ -427,19 +434,25 @@ func can_pay_stage_hint() -> bool:
 
 # 도미노를 놓는 중에 메뉴에서 쓰는 힌트: 도전 모드처럼 못 맞힌 칸 하나를 반투명 도미노로 보여 주기만 함 (대신 놓지 않음)
 func ask_stage_hint() -> void:
-	if mode != "stage" or phase != "place":
-		return
-	if not can_pay_stage_hint():
-		return say("도전 모드에서 별 획득")
+	if mode != "stage" or phase != "place" or modal.visible: return
 	var nxt: Variant = next_hint()
-	if nxt == null:
-		return say("더 볼 힌트 없음")
-	if cleared(level) or fails.get(level, false):
-		return give_stage_hint(nxt)
-	# 답을 보고 바로 깨면 '첫 도전' 별이 뜻을 잃으므로, 쓰기 전에 알리고 확인받음
-	show_modal("힌트", "힌트를 쓰면 '첫 도전' 별 획득 불가", [["취소", close_modal], ["힌트 보기", func():
+	if nxt == null: return say("더 볼 힌트 없음")
+	if not can_pay_stage_hint(): return say("도전 모드에서 별 획득")
+	var price := stage_hint_price()
+	var warn: bool = price == 0 and not cleared(level) and not fails.get(level,false)
+	var prompt := HintPrompt.new()
+	var target_level := level
+	var confirm := func():
+		if popup != prompt: return
 		close_modal()
-		give_stage_hint(nxt)]], ["star_e"])
+		if mode != "stage" or phase != "place" or level != target_level: return
+		if price != stage_hint_price() or not can_pay_stage_hint() or next_hint() != nxt: return
+		give_stage_hint(nxt)
+	modal_panel.hide()
+	popup = prompt
+	modal.get_child(1).add_child(prompt)
+	prompt.present(self,price,warn,confirm)
+	modal.show()
 
 func give_stage_hint(nxt: Array) -> void:
 	var had_failed: bool = fails.get(level, false)
@@ -457,12 +470,7 @@ func give_stage_hint(nxt: Array) -> void:
 		say("저장 실패 · 도전 별 사용 취소")
 		return ui()
 	record.hints = int(record.get("hints", 0)) + 1
-	show_hint()
-	sfx.play("hint")
-	var piece: Dictionary = map.sol[nxt[0]][nxt[1]].p
-	say(tr("힌트   ·   ") + Rules.pname(piece))
-	ui()
-	dock.reveal_hint(pk(piece))
+	reveal_new_hint(nxt)
 
 func skip_stage(point: Vector2) -> void:
 	var next := level + 1
@@ -493,7 +501,12 @@ func buy_hint() -> void:
 	run.hints += 1
 	if visit_on: record.hints += 1
 	save_run("stage")
+	reveal_new_hint(nxt)
+
+func reveal_new_hint(nxt: Array) -> void:
+	hint_burst = HintBurst.new(nxt)
 	show_hint()
+	update_hints()
 	sfx.play("hint")
 	var piece: Dictionary = map.sol[nxt[0]][nxt[1]].p
 	say(tr("힌트   ·   ") + Rules.pname(piece))
@@ -1112,6 +1125,7 @@ func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void
 	snap = {map = map.duplicate(true), hand = hand.duplicate(true), coins = coins}
 	tele_try_start()
 	try_ms = elapsed_ms
+	hint_burst = null
 	hint_list = saved_hints
 	pre_push = {}   # 앞 판에서 민 배치가 이 판의 힌트에 섞이지 않게
 	board.sol_only = []
@@ -1136,6 +1150,7 @@ func settle_board() -> void:
 
 func reset_stage() -> void:
 	drop_draft()
+	hint_burst = null
 	finish_arrival()
 	clear_board_input()
 	sfx.play("retry")
@@ -1235,6 +1250,9 @@ func deny(x: int, y: int, why: String) -> void:
 
 # 칸을 눌렀을 때. dir: null=그냥 누름, 0~3=끈 방향, "rot"=돌리기
 func click_cell(x: int, y: int, dir) -> void:
+	if hint_burst:
+		var target: Dictionary = map.sol[hint_burst.key[0]][hint_burst.key[1]]
+		if x == target.x and y == target.y: hint_burst = null
 	finish_arrival()
 	if phase != "place":
 		return
@@ -1796,6 +1814,9 @@ const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
+	if popup is HintPrompt:
+		close_modal()
+		return
 	if generating: return
 	if gate_memory:
 		gate_memory.finish()
@@ -4585,6 +4606,10 @@ func _process(delta: float) -> void:
 	board.update_frame(at, animating, now / 1000.0)
 	if arrival and arrival.advance(delta,sfx):
 		finish_arrival()
+	if hint_burst:
+		hint_burst.age += delta
+		if hint_burst.age >= HintBurst.END or phase != "place" or not show_sol:
+			hint_burst = null
 	update_hints()
 	if inspect_e != null:
 		if down == null or phase != "place" or title.visible or side_open or modal.visible or help.visible:
@@ -4914,6 +4939,8 @@ func _draw_overlay() -> void:
 		for hk in board.sol_only:
 			var hs: Dictionary = map.sol[hk[0]][hk[1]]
 			if hint_matches(hs): continue
+			if hint_burst and hint_burst.key == hk:
+				hint_burst.draw(overlay,board,hs)
 			var hp_ := PackedVector2Array()
 			for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 0)]:
 				hp_.append(board.to_screen(Vector3(hs.x + c.x, 0.02, hs.y + c.y)).round())

@@ -1,7 +1,9 @@
 name: Domino Mate Web
+# 웹 게임(깃페이지)은 개발용이라 dev 브랜치에 올릴 때만 배포함.
+# main 은 앱으로 출시할 코드라 올려도 웹에는 나가지 않음.
 on:
   push:
-    branches: [main]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
@@ -34,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 시작 화면 왼쪽 위 버전 번호: 메인에 올릴 때마다(배포 한 번마다) 0.1.N 으로 하나씩 오름
+          # 시작 화면 왼쪽 위 버전 번호: dev 에 올릴 때마다(배포 한 번마다) 0.1.N 으로 하나씩 오름
           printf 'extends RefCounted\n\nconst VERSION := "0.1.%s"\n' "$GITHUB_RUN_NUMBER" > build_info.gd
           godot --headless --import
           godot --headless --script tests/pawn_chain_test.gd
