@@ -1707,7 +1707,7 @@ func load_save() -> void:
 			if skin_eq[k] == 2 or (skin_seen[k] & 2) or best.stage >= 18 or score.x == score.y:
 				final_skins[k] = true
 	skin_reveals = cf.get_value("skins", "pending", {})
-	skin_dev_all = bool(cf.get_value("dev", "skins_all", false))
+	skin_dev_all = bool(cf.get_value("dev", "skins_all", false)) and not OS.has_feature("store")
 	apply_volume()
 
 func write_save() -> Error:
@@ -1893,7 +1893,10 @@ func update_flash() -> void:
 var dev_taps := 0
 var dev_btn: Button
 var dev_side_btn: Button
+# 스토어 출시판(내보내기 설정 "Android Store"의 기능 이름 store)에서는 개발자 모드를 열 수 없음
 func unlock_dev() -> void:
+	if OS.has_feature("store"):
+		return
 	dev_on = true
 	if tool_btns.has("prev"):
 		tool_btns.prev.get_parent().visible = true
@@ -5821,7 +5824,7 @@ func build_side() -> void:
 	dev.visible = false
 	var dt := wide_btn("개발자 도구 ▼", func(): dev.visible = not dev.visible, sv)
 	dev_side_btn = dt
-	dt.visible = dev_taps >= 10
+	dt.visible = dev_on
 	dt.add_theme_color_override("font_color", Color("#a3827c"))
 	sv.add_child(dev)
 	var dv := HBoxContainer.new()
