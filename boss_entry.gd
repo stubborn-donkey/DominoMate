@@ -79,7 +79,8 @@ func _process(delta: float) -> void:
 		return
 	if not sounded and t >= (.46 if k else .23):
 		sounded = true
-		game.sfx.play("box_thud" if k else "ting", -2.0)
+		game.sfx.play("box_thud" if k else "ting", -6.0)
+		game.sfx.play("royal_hit", -7. if k else -10., .94 if k else 1.27)
 	if t >= .56: load_board()
 	if not actor.is_empty():
 		var base := Vector3(actor.x+.5,0,actor.y+.55)

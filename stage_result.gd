@@ -202,7 +202,8 @@ func advance(delta: float) -> void:
 	var beat := start_at + t * 1.92
 	if not failed and delta < 1.0:
 		if start_at + prev * 1.92 < impact and beat >= impact:
-			game.sfx.play("break_boss" if boss else "enemy_crack", -5.0)
+			if boss: game.sfx.boss_break(target.kind == "boss")
+			else: game.sfx.play("enemy_crack", -5.0)
 		if boss:
 			for hit in [0.83, 1.25, 1.48]:
 				if start_at + prev * 1.92 < impact + hit and beat >= impact + hit:

@@ -65,3 +65,11 @@ skin_{none,fire,water,elec}_{0,1,2}.ogg는 각 속성의 기본·중간·최고 
 - 무속성은 photos_의 [Metal Clink](https://pixabay.com/sound-effects/film-special-effects-metal-clink-415813/), 불은 Crackling Fire와 Universfield의 [Magic Twinkle](https://pixabay.com/sound-effects/film-special-effects-magic-twinkle-244951/)을 사용했다.
 - 물은 freesound_community의 [Water Drip](https://pixabay.com/sound-effects/film-special-effects-water-drip-45622/), Universfield의 [Water Drop](https://pixabay.com/sound-effects/nature-water-drop-131023/), Large Underwater Explosion을 사용했다.
 - 전기는 Elemental Spell Impact Electric과 합성된 스파크를 사용했다.
+
+## 보드 환경음과 조작 효과
+
+아래 8개 파일은 외부 샘플 없이 사인파, 주파수 변화, 필터를 거친 잡음으로 합성했다. 모두 24 kHz 모노 Ogg Vorbis다.
+
+- `room_pond.ogg`, `room_elec.ogg`, `room_lava.ogg`, `room_mix.ogg`는 각각 연못의 물방울, 공장 모터와 전류, 용암 기포와 불씨, 왕궁의 바람과 종소리를 담은 18초 반복음이다.
+- `guide_light.ogg`는 튜토리얼 시작과 배치 완성, `blocked.ogg`는 배치와 밀기가 불가능할 때 쓰는 두 음이다.
+- `chain_beat.ogg`는 네 번째 착지마다 더하는 타격음이다. `royal_hit.ogg`는 퀸과 킹의 등장과 파괴에 더하는 울림이다.

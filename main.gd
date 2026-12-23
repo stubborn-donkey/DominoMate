@@ -118,6 +118,7 @@ var board: Board
 var view3d: SubViewportContainer
 var pixel := true        # 도트 느낌 (3D를 절반 해상도로 + 계단 명암 + 외곽선)
 var sfx: Sfx
+var first_light_pending := false
 var stall_watch := preload("res://web_stall.gd").new()
 var tele: Node   # 플레이 기록 보내기 (telemetry.gd, Firebase)
 var ui_root: Control
@@ -813,6 +814,7 @@ func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void
 	cam_man = null
 	kills = 0
 	phase = "place"
+	first_light_pending = mode == "stage" and level == 0 and tries == 0 and map.doms.is_empty() and not cleared(0)
 	show_sol = false
 	anim = null
 	res_panel.visible = false
@@ -916,11 +918,11 @@ func set_dir(d: int) -> void:
 	if dir_btn:
 		dir_btn.text = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"][d]
 
-# 못 놓는 칸을 눌렀을 때: 칸에 빨간 X + 낮은 삑 + 짧은 진동 + 이유 한 줄
+# 못 놓는 칸을 눌렀을 때: 칸에 빨간 X + 낮은 두 음 + 짧은 진동 + 이유 한 줄
 func deny(x: int, y: int, why: String) -> void:
 	deny_c = Vector2i(x, y)
 	deny_t = clock
-	sfx.beep(160, 0.08, "square", 0.04)
+	sfx.play("blocked", -12.)
 	buzz(20, 0.3)
 	say(why)
 
@@ -940,6 +942,7 @@ func click_cell(x: int, y: int, dir) -> void:
 		var next_dir: int = (d.dir + 1) % 8 if typeof(dir) == TYPE_STRING else dir
 		if next_dir != d.dir:
 			d.dir = next_dir
+			play_ready_cue()
 			sfx.play("turn", 0.0, 1.055 if next_dir % 2 == 0 else 1.0)
 		set_dir(next_dir)
 		return
@@ -975,7 +978,8 @@ func click_cell(x: int, y: int, dir) -> void:
 	map.doms.append({x = x, y = y, dir = last_dir, p = p})
 	hand.erase(p)
 	say("")
-	sfx.play("place", -3.0, randf_range(0.95, 1.08))
+	sfx.play("place", -5.0, randf_range(0.95, 1.08))
+	play_ready_cue()
 	buzz(12, 0.4)
 	board.build_dynamic()
 	board.play_placement(map.doms.size() - 1)
@@ -1025,7 +1029,7 @@ func try_push() -> void:
 		for k in 4:
 			tw.tween_property(push_btn, "position:x", px0 + (2.0 if k % 2 == 0 else -2.0), 0.04)
 		tw.tween_property(push_btn, "position:x", px0, 0.04)
-		sfx.beep(180, 0.12, "square", 0.05)
+		sfx.play("blocked", -12.)
 		push_hint_t = clock
 		return say("금색 시작 칸에 도미노 먼저 놓기")
 	stall_watch.mark(self,"push")
@@ -1095,7 +1099,8 @@ func run_chain(ds: Array, slow: bool) -> void:
 			var brk: float = e.get("brk", h.t + Board.BREAK_T)
 			var off: Vector2 = board.slide_off(e, brk)
 			kill_fx.append({x = e.x + off.x, y = e.y + off.y, t = brk, txt = "쾅!"})
-			brk_ev.append({t = brk, k = "break", pc = "boss" if e.type == "boss" else Rules.FOES.get(e.type, {}).get("pc", "pawn")})
+			var pc: String = "boss" if e.type == "boss" else Rules.FOES.get(e.type, {}).get("pc", "pawn")
+			brk_ev.append({t = brk, k = "break", pc = pc, king = e.get("kind","boss") == "boss"})
 			if all_dead and (last_kill == null or brk >= last_kill):
 				last_kill = brk   # 전멸 연출은 마지막 말이 부서지는 순간
 				last_kill_pos = Vector3(e.x + 0.5, 0.4, e.y + 0.55)
@@ -1168,7 +1173,7 @@ func fire_event(e: Dictionary, now: float) -> void:
 		"land":
 			buzz(12, 0.25)   # 도미노가 넘어져 닿을 때마다 약하게
 			# 연쇄가 길어질수록 조금씩 높아지고(신나게), 매번 살짝 다르게(기계음 같지 않게)
-			sfx.play("domino", -4.0, 0.95 + mini(e.n, 16) * 0.015 + randf_range(-0.06, 0.06))
+			sfx.landing(e.n)
 			# 부딪힌 자리에 파편 (꾸밈 단계가 높을수록 화려하게)
 			var ld: Dictionary = map.doms[e.f.d]
 			if board.dom_nodes[e.f.d].has_meta("chain_fx") and (ld.p.k == "n" or ld.get("fallEl", "") != "" or board.dom_nodes[e.f.d].has_meta("skin_fx")):
@@ -1181,7 +1186,7 @@ func fire_event(e: Dictionary, now: float) -> void:
 			if e.h.dmg and not e.kill:
 				sfx.play("enemy_crack", -2.0, randf_range(0.95, 1.05))   # 체력이 남은 말: 금 가는 소리
 			else:
-				sfx.play("enemy_hit", 0.0 if e.h.dmg else -8.0, randf_range(0.95, 1.05))
+				sfx.play("enemy_hit", -3.5 if e.h.dmg else -9.0, randf_range(0.95, 1.05))
 			match e.h.get("el", ""):
 				"fire":
 					sfx.play("fire", -3.0)
@@ -1194,7 +1199,10 @@ func fire_event(e: Dictionary, now: float) -> void:
 				anim.stop = now + (140 if e.kill else 80)   # 히트스톱: 맞는 순간 잠깐 멈춤
 		"break":
 			# 말 모양마다 다른 부서짐 소리
-			sfx.play("break_" + e.pc, -1.0, randf_range(0.95, 1.05))
+			if e.pc == "boss":
+				sfx.boss_break(e.king)
+			else:
+				sfx.play("break_" + e.pc, -5.0, randf_range(0.95, 1.05))
 		"final":
 			anim.flash = now
 			anim.banner = now
@@ -4058,6 +4066,11 @@ func _process(delta: float) -> void:
 	# 배경음악: 로고 화면엔 없음, 메뉴 화면은 메뉴 곡, 판 위에선 게임 곡
 	var ending: bool = stage_result != null and stage_result.in_ending()
 	sfx.music("" if story != null or ending or (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
+	var on_board := not title.visible and not play_away and not paused and story == null and boss_entry == null and not map.is_empty() and phase in ["place","anim"]
+	sfx.board_audio(map.get("decor",map.get("theme","")) if on_board else "", phase == "anim", delta)
+	if first_light_pending and on_board and tr_t0 < 0 and not modal.visible and not msg.visible:
+		first_light_pending = false
+		if phase == "place" and map.doms.is_empty(): sfx.play("guide_light",-14.)
 	if map.is_empty():
 		return
 	if stage_result != null:
@@ -4355,6 +4368,10 @@ func targets_of(d: Dictionary) -> Array:
 	if d.p.k == "split":
 		return [Vector2i(d.x, d.y) + Rules.D8[(d.dir + 1) % 8], Vector2i(d.x, d.y) + Rules.D8[(d.dir + 7) % 8]]
 	return [Vector2i(d.x, d.y) + f]
+
+func play_ready_cue() -> void:
+	if mode == "stage" and level == 0 and first_step().cell.x < 0:
+		sfx.play("guide_light", -13., 1.25)
 
 # 튜토리얼 1은 현재 배치를 기준으로 다음 한 칸만 가리킨다.
 func first_step() -> Dictionary:
