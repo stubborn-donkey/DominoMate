@@ -53,7 +53,10 @@ static func decode(raw: String) -> Dictionary:
 	var safe := RegEx.create_from_string("^[a-zA-Z0-9_.-]{0,40}$")
 	for field in ["version","phase","level","board","action","destination"]:
 		if not data[field] is String or not safe.search(data[field]): return {}
-	return {schema=1,stall_ms=int(data.at),t=int(data.at/1000.),source_ver=data.version,browser=data.family,
+	# 멈춘 자리: 오류 종류, 마지막 응답 뒤 지난 시간, 엔진 함수 번호만 (예전 기록에는 없음)
+	var where = data.get("trace", "")
+	if not where is String or not RegEx.create_from_string("^[a-z0-9_.]{0,120}$").search(where): where = ""
+	return {schema=1,trace=where,stall_ms=int(data.at),t=int(data.at/1000.),source_ver=data.version,browser=data.family,
 		reason=data.reason,mode=data.mode,phase=data.phase,level=data.level,
 		related_board=data.board,action=data.action,destination=data.destination,
 		gap_ms=mini(3600000,int(data.gap_ms))}

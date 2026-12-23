@@ -1286,6 +1286,7 @@ func end_stage() -> void:
 	var result := RelicRules.outcome(relics,run,lap(),hp,max_hp,map)
 	log_level_end(alive.size())
 	for old in res_panel.get_children():
+		res_panel.remove_child(old)   # 지워지기 전에 새 판의 말 목록으로 한 번 더 그려지지 않게 바로 떼어 냄
 		old.queue_free()
 	var panel := RoundResult.new()
 	res_panel.add_child(panel)

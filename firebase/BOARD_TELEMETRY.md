@@ -91,6 +91,7 @@ Firestore의 `events`에서 `name == web_stall`로 찾는다. 평소에는 판 �
 | `mode`, `level`, `destination` | 기존 판 코드 및 이동 대상. 예를 들어 tutorial_1에서 tutorial_2로 이동하는 경우 |
 | `phase`, `action` | 마지막 화면 상태와 경유 지점. next_level → build_board, push → chain → settle 등을 구분 |
 | `related_board`, `uid` | 기존 판 ID와 기존 설치 식별자. 판이 시작되기 전에는 ID가 비어 있을 수 있음 |
+| `trace` | 실행·메모리 오류일 때만. `오류 종류.마지막 응답 뒤 지난 시간.엔진 함수 번호들`. 같은 고장이면 번호가 같음. 오류 원문은 넣지 않음 |
 | `browser` | 브라우저 계열 추정. 원본 사용자 에이전트, 오류 원문, URL, 화면은 기록하지 않음 |
 
 | 신호 | 해석 |

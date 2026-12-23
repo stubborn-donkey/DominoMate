@@ -13,6 +13,11 @@ func _init() -> void:
 	assert(event.destination == "tutorial_2" and not event.has("url"))
 	assert(not event.has("board_id") and event.related_board == "abc")
 	assert(watch.decode("{}").is_empty())
+	assert(event.trace == "")
+	sample.trace = "null_function.120ms.2736.58612"
+	assert(watch.decode(JSON.stringify(sample)).trace == sample.trace)
+	sample.trace = "https://invalid.example"
+	assert(watch.decode(JSON.stringify(sample)).trace == "")
 	sample.action = "https://invalid.example"
 	assert(watch.decode(JSON.stringify(sample)).is_empty())
 	print("PASS diagnostic field filtering and timestamp")

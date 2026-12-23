@@ -62,4 +62,12 @@ for (const [message,reason] of [['RuntimeError: unreachable','runtime_error'],['
     assert(!payload.includes(message));
     t.api.ack(now);
 }
+t=load();
+t.beat();
+now+=350;
+t.events.error({message:'Uncaught RuntimeError: null function',error:{stack:'at https://x.example/index.wasm:wasm-function[2736]:0x1\nat foo (https://x.example/index.js:1:2)\nat wasm-function[58612]:0x2'}});
+const crash=t.api.take();
+assert.equal(JSON.parse(crash).trace,'null_function.350ms.2736.58612');
+assert(!crash.includes('example'));
+t.api.ack(now-350);
 console.log('PASS visible gaps, background, reload recovery, context loss, errors and acknowledgement');
