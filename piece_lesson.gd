@@ -4,7 +4,7 @@ extends RefCounted
 const INTRO := {
 	pawn="폰은 밀린 방향으로 한 칸 더 쳐",
 	bishop="비숍은 양쪽 대각선을 쳐",
-	knight="나이트는 밀린 방향에 따라 L자로 쳐",
+	knight="나이트는 L자 끝의 두 칸을 쳐",
 	rook="룩은 직진해서 처음 닿는 걸 쳐",
 }
 const GOLD := Color("ffd560")
@@ -21,17 +21,22 @@ static func describe(m: Dictionary, prediction: Dictionary) -> Dictionary:
 		for offset: Vector2i in fall.targets:
 			var cell: Vector2i = step.origin + offset
 			if cell == step.origin or cell.x < 0 or cell.y < 0 or cell.x >= m.W or cell.y >= m.H: continue
-			var bend: Vector2i = step.origin
+			# 타격 지점은 L자 끝이지만 폰이 이어 치는 방향은 실제 연쇄에서 읽는다.
+			var follow := Vector2i.ZERO
 			if kind == "knight":
-				bend += Vector2i(offset.x,0) if absi(offset.x)==2 else Vector2i(0,offset.y)
+				for hit in prediction.efalls:
+					var pawn: Dictionary = m.enemies[hit.e]
+					if pawn.pc == "pawn" and Vector2i(pawn.x,pawn.y) == cell and is_equal_approx(hit.t,fall.tc):
+						follow = hit.v
+						break
 			var open: bool = m.cells[cell.y*m.W+cell.x].t == "f"
 			for items in [m.doms,m.enemies,m.balls]:
 				if items.any(func(o): return o.x==cell.x and o.y==cell.y): open=false
-			step.routes.append({cell=cell,bend=bend,open=open})
+			step.routes.append({cell=cell,follow=follow,open=open})
 		step.ready = prediction.efalls.size()==m.enemies.size()
 		if step.ready:
 			step.text=Rules.tl("이제 밀어 봐!")
-			if kind=="knight": step.text=Rules.tl("두 폰이 L자 끝에 있어. 밀어 봐!")
+			if kind=="knight": step.text=Rules.tl("두 폰이 대각선으로 넘어져")
 			if kind=="rook": step.text=Rules.tl("룩이 구슬을 쳐. 밀어 봐!")
 		elif kind == "knight" or kind == "rook" or step.routes.is_empty():
 			step.text=Rules.tl("말을 치는 방향을 바꿔 봐")
@@ -54,20 +59,22 @@ static func draw(g, prediction: Dictionary) -> void:
 	for path in step.routes:
 		var c: Vector2i = path.cell
 		var end: Vector2 = g.cpos(c.x,c.y).round()
-		var bend: Vector2 = g.cpos(path.bend.x,path.bend.y).round()
 		var corners := PackedVector2Array()
 		for off in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN,Vector2.ZERO]:
 			corners.append(g.cpos(c.x+off.x-.5,c.y+off.y-.5).round())
 		if path.open: canvas.draw_colored_polygon(corners,Color(1,.68,.09,.17+.06*sin(g.clock*.004)))
 		canvas.draw_polyline(corners,GOLD,1.8)
-		var a := start + start.direction_to(end if bend==start else bend)*6
-		var b := end + end.direction_to(bend)*8
-		if bend!=start:
-			canvas.draw_line(a,bend,Color("331e32"),4)
-			canvas.draw_dashed_line(a,bend,GOLD,2,5)
-			a=bend
+		var a := start + start.direction_to(end)*6
+		var b := end + end.direction_to(start)*10
 		canvas.draw_line(a,b,Color("331e32"),4)
 		g.arrow(a,b,GOLD,2.,true)
 		canvas.draw_circle(a.lerp(b,fmod(g.clock/820.,1.)),2,Color.WHITE)
+		if path.follow != Vector2i.ZERO:
+			var next: Vector2i = c + path.follow
+			var delta: Vector2 = g.cpos(next.x,next.y) - end
+			var tail := end + delta*.55
+			var tip := end + delta*.96
+			g.arrow(tail,tip,Color("24172e"),4.)
+			g.arrow(tail,tip,Color("85eedb"),2.)
 	g.guide_caption(step.text)
 	if step.ready: g.guide_push()

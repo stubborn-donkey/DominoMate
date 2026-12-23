@@ -20,6 +20,10 @@ func _init():
 			else:
 				assert(not guide.ready)
 			if level==2 and m.doms.size()==4: assert(guide.routes.all(func(r): return r.open))
+			if level==4 and guide.ready:
+				for path in guide.routes:
+					var expected := Vector2i(1,-1) if path.cell.y==1 else Vector2i(1,1)
+					assert(path.follow == expected)
 			if level==5 and guide.ready:
 				m.cells[1*m.W+6].t="rock"
 				var stopped := Lesson.describe(m,Rules.simulate(m,[0],false,{}))
@@ -32,7 +36,17 @@ func _init():
 		assert(step.routes.size()==2)
 		for path in step.routes:
 			assert(path.cell-Vector2i(3,3) in Rules.knight_cells(v))
-			assert((path.cell-path.bend).length_squared()==1)
+			assert(path.follow==Vector2i.ZERO)
+		var with_pawns := m.duplicate(true)
+		for path in step.routes:
+			with_pawns.enemies.append({x=path.cell.x,y=path.cell.y,type="slime",pc="pawn",hp=1,max=1,imm="",weak=""})
+		var actual := Rules.simulate(with_pawns,[0],false,{})
+		var shown := Lesson.describe(with_pawns,actual)
+		assert(shown.ready and shown.routes.size()==2)
+		for path in shown.routes:
+			assert(path.follow==(path.cell-shown.origin).sign())
+			var enemy: int = with_pawns.enemies.find_custom(func(e): return Vector2i(e.x,e.y)==path.cell)
+			assert(actual.efalls.any(func(hit): return hit.e==enemy and hit.targets==[path.follow]))
 	m.cells[3*7+4].t="rock"
 	assert(Lesson.describe(m,Rules.simulate(m,[0],false,{})).routes.size()==1)
 	print("PASS four lessons, rook stop, eight knight directions and blocked branch")
