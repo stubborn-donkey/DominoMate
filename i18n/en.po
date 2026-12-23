@@ -1878,3 +1878,9 @@ msgstr "Setting the board"
 
 msgid "%d / %d개  ·  %d개 회수 필요"
 msgstr "%d / %d  ·  Remove %d"
+
+msgid "힌트 받고 재도전"
+msgstr "Retry with Hint"
+
+msgid "건너뛰기"
+msgstr "Skip"
