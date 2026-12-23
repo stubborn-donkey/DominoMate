@@ -5412,6 +5412,24 @@ func side_page(options: bool) -> void:
 		tab.add_theme_stylebox_override("hover", pix_box(WOOD_H if active else WSLAB_H))
 		tab.add_theme_color_override("font_color", Color("#fff0cc") if active else INK)
 
+func toggle_full() -> void:
+	var w := DisplayServer.window_get_mode()
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if w == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+# 화면을 크게 보는 방법: "full" = 전체 화면 버튼이 됨, "home" = 브라우저가 전체 화면을 막음(아이폰), "app" = 홈 화면에서 앱처럼 실행 중
+func web_full_way() -> String:
+	if not OS.has_feature("web"):
+		return "full"
+	return str(JavaScriptBridge.eval("""(function () {
+		if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) return 'app';
+		return document.fullscreenEnabled || document.webkitFullscreenEnabled ? 'full' : 'home';
+	})()""", true))
+
+# 아이폰 브라우저는 동영상 말고는 전체 화면을 허락하지 않아서, 홈 화면에 추가하는 방법을 알려 줌
+#  (홈 화면에서 연 게임은 저장 공간이 브라우저와 따로라 기록이 새로 시작됨)
+func show_home_guide() -> void:
+	show_modal("홈 화면에서 크게 보기", "브라우저의 공유 버튼 누르기\n'홈 화면에 추가' 고르기\n홈 화면의 아이콘으로 실행\n플레이 기록은 새로 시작", [["확인", close_modal]], [])
+
 func confirm_end_turn() -> void:
 	if phase != "place":
 		return
@@ -5455,10 +5473,10 @@ func build_side() -> void:
 	tl.add_theme_color_override("font_color", Color("#fff0a0"))
 	head.add_child(tl)
 	mk_btn("?", open_guide, head).custom_minimum_size = Vector2(24, 0)
-	# 전체 화면 (웹·폰 브라우저에서 주소창을 숨김)
-	icon_btn("full", func():
-		var w := DisplayServer.window_get_mode()
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if w == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN), head)
+	# 전체 화면 (웹·폰 브라우저에서 주소창을 숨김). 홈 화면에서 앱처럼 연 웹은 이미 주소창이 없어서 버튼을 뺌
+	var full_way := web_full_way()
+	if full_way != "app":
+		icon_btn("full", toggle_full if full_way == "full" else show_home_guide, head)
 	icon_btn("close", toggle_side, head)
 	for button in head.get_children():
 		if button is Button:
