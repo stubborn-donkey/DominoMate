@@ -436,6 +436,7 @@ func resume_run(d: Dictionary = {}) -> void:
 		board.build_terrain(map)
 		board.build_dynamic()
 		board.build_trail([])
+		settle_board()
 		ui()
 		return gacha("free")
 	for t in map.sol:
@@ -855,10 +856,18 @@ func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void
 	board.build_trail([])
 	board.show_solution(false)
 	snap_camera()
+	settle_board()
 	if mode == "challenge" and map.enemies.any(func(e): return e.get("star_target", false)):
 		text = "별이 붙은 말을 포함해 모두 처치하면 도전 별 +1"
 	say(text)
 	ui()
+
+# 새로 만든 말과 도미노는 판 구석(0,0)에 모여 있다가 다음 화면 갱신 때 제자리로 감.
+#  보상 카드를 고른 직후처럼 갱신이 끝난 뒤에 판을 만들면 구석에 겹친 모습이 한 번 보여서, 만들자마자 자리를 잡음
+func settle_board() -> void:
+	board.update_frame(1e9, false, clock / 1000.0)
+	board.apply_camera(get_viewport().get_visible_rect().size)
+	overlay.queue_redraw()
 
 func reset_stage() -> void:
 	clear_board_input()
@@ -879,6 +888,7 @@ func reset_stage() -> void:
 	board.build_terrain(map)
 	board.build_dynamic()
 	board.build_trail([])
+	settle_board()
 	if mode == "stage":
 		if level == 0:
 			set_dir(0)
