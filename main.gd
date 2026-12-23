@@ -455,7 +455,7 @@ func resume_run(d: Dictionary = {}) -> void:
 	if not hint_list.is_empty():
 		show_hint()
 
-func new_run() -> void:
+func new_run(start := true) -> void:
 	tele_visit_end("menu")
 	if tele and has_run_save():
 		var saved := read_run_save()
@@ -485,7 +485,8 @@ func new_run() -> void:
 	uid = 0
 	for p in [["n", ""], ["n", ""], ["n", ""], ["n", ""], ["n", "fire"], ["n", "water"], ["n", "elec"], ["big", ""], ["split", ""]]:
 		add_piece(p[0], p[1])
-	start_stage()
+	if start:
+		start_stage()
 
 # ----- 도전 모드는 끝없이: 9판(8판 + 보스)이 한 바퀴, 보스를 잡으면 다음 바퀴로 -----
 #  stage 는 계속 올라가는 판 번호(1, 2, ... 10, 11 ...). 바퀴가 돌수록 판이 넓어지고 적이 세짐
@@ -570,7 +571,7 @@ func start_stage() -> void:
 	var map_seed := randi()
 	seed(map_seed)
 	stall_watch.mark(self,"generate","c%d" % stage)
-	map = Rules.gen(slot(), hand, relics, lap(), need)
+	map = await make_map(need)
 	mark_challenge_star()
 	tele_board_start({need=need,seed=map_seed})
 	var bs = null
@@ -584,6 +585,37 @@ func start_stage() -> void:
 		begin_map((tr("%d바퀴 ") % (lap() + 1) if lap() > 0 else "") + tr("보스 등장! 체력 %d, 약점이 %s 순서로 바뀜%s") % [bs.hp, "→".join(names), note])
 	else:
 		begin_map((stage_name() + " " + note).strip_edges())   # 판 번호만 잠깐 (테마 설명 글은 뺌)
+
+# 도전 맵 만들기. 금방 끝나면 바로 돌려주고, 오래 걸리면 체스판 전환으로 화면을 덮고 로딩 그림을 보여 줌
+const MAKE_SLICE := 60   # 이만큼(ms) 만들 때마다 화면을 한 번 그림
+var make_t := 0
+
+func make_map(need: int) -> Dictionary:
+	if is_inside_tree() and DisplayServer.get_name() != "headless":   # 화면 없는 검사에서는 쉬지 않음
+		make_t = Time.get_ticks_msec()
+		Rules.breath = make_breath
+	var made: Dictionary = await Rules.gen_slow(slot(), hand, relics, lap(), need)
+	Rules.breath = Callable()
+	if not is_inside_tree():
+		return made
+	while tr_hold and tr_hold_ms <= 0.0:   # 다 덮이기 전에 새 판이 비치지 않게
+		await get_tree().process_frame
+	tr_hold = false
+	view3d.visible = true
+	return made
+
+func make_breath() -> void:
+	if Time.get_ticks_msec() - make_t < MAKE_SLICE:
+		return
+	if not tr_hold:
+		tr_hold = true
+		tr_hold_ms = 0.0
+		if tr_t0 < 0:
+			go(func(): pass)
+		elif clock - tr_t0 > tr_cover:   # 다른 전환이 막 다 덮은 참이면 덮은 채로 멈춤
+			tr_t0 = clock - tr_cover
+	await get_tree().process_frame
+	make_t = Time.get_ticks_msec()
 
 # 스테이지 모드: 정해진 맵과 정해진 가방으로 시작
 var boss_entry: CanvasLayer
@@ -1467,6 +1499,7 @@ const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
+	if tr_hold: return   # 맵을 만드는 중
 	if theme_reveal:
 		theme_reveal.finish()
 		return
@@ -1833,7 +1866,7 @@ func open_dev() -> void:
 	row.add_child(opt)
 	mk_btn("이동", func():
 		close_modal()
-		new_run()
+		new_run(false)
 		stage = opt.get_selected_id()
 		run.practice = true
 		dev_fill()
@@ -2490,6 +2523,8 @@ var tr_org := Vector2.ZERO       # 물결이 시작되는 곳(누른 자리)
 var tr_cover := 360.0
 var tr_open := 360.0
 var tr_sounds := {}              # 이미 낸 소리 (한 번씩만)
+var tr_hold := false             # 맵을 만드는 중: 다 덮은 채로 기다리며 로딩 그림을 보여 줌
+var tr_hold_ms := 0.0            # 덮은 채로 기다린 시간 (0이면 아직 다 안 덮임)
 
 func go(cb: Callable, kind := "flip") -> void:
 	if tr_t0 >= 0:
@@ -2621,6 +2656,11 @@ func update_curtain() -> void:
 				tr_sound("creak", func(): sfx.play("creak", -6.0, 0.9))
 			if q > 320:   # 킹이 쓰러지는 '쿠웅' (소리 앞부분이 0.2초쯤 깔려서 미리 틂)
 				tr_sound("thud", func(): sfx.play("break_boss", -3.0))
+	if tr_hold and q >= tr_cover:
+		tr_hold_ms += q - tr_cover
+		view3d.visible = false   # 안 보이는 판은 그리지 않아서 맵을 더 빨리 만듦
+		tr_t0 = clock - tr_cover
+		q = tr_cover
 	if q >= tr_cover and tr_cb != null:
 		var cb: Callable = tr_cb
 		tr_cb = null
@@ -2639,6 +2679,33 @@ func _draw_curtain() -> void:
 		"flip": _draw_flip(q)
 		"box": _draw_box(q)
 		"piece": _draw_piece(q)
+	if tr_hold:
+		_draw_loading(tr_hold_ms)
+
+# 로딩 그림: 도미노 다섯 개가 차례로 넘어졌다 다시 일어남 (금방 끝날 때 번쩍이지 않게 조금 뒤에 서서히 나타남)
+func _draw_loading(ms: float) -> void:
+	var a := clampf((ms - 120.0) / 160.0, 0.0, 1.0)
+	if a <= 0.0:
+		return
+	var mid := (curtain.size / 2).floor()
+	curtain.draw_rect(Rect2(mid + Vector2(-92, -48), Vector2(184, 92)), Color(0.05, 0.035, 0.03, 0.9 * a))
+	curtain.draw_rect(Rect2(mid + Vector2(-89, -45), Vector2(178, 86)), Color(TR_GOLD, a), false, 1)
+	var cols := [Color("4aa3ef"), Color("efe6cf"), Color("ef5b3c"), Color("efe6cf"), Color("f4b92e")]
+	var t := fposmod(ms, 1700.0)
+	for i in 5:
+		var down := clampf((t - 150.0 - i * 110.0) / 170.0, 0.0, 1.0)
+		var up := clampf((t - 1050.0 - (4 - i) * 70.0) / 200.0, 0.0, 1.0)
+		var lean := deg_to_rad(82.0 if i == 4 else 52.0) * (down * down - up)
+		curtain.draw_set_transform(mid + Vector2(-54 + i * 22, 10), maxf(lean, 0.0), Vector2.ONE)
+		curtain.draw_rect(Rect2(-10, -32, 10, 32), Color(0.05, 0.035, 0.03, a))
+		curtain.draw_rect(Rect2(-9, -31, 8, 30), Color(cols[i], a))
+		curtain.draw_rect(Rect2(-9, -17, 8, 1), Color(0.05, 0.035, 0.03, a))
+		curtain.draw_rect(Rect2(-6, -25, 2, 2), Color(0.05, 0.035, 0.03, a))
+		curtain.draw_rect(Rect2(-6, -10, 2, 2), Color(0.05, 0.035, 0.03, a))
+	curtain.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	var txt := tr("판 준비 중")
+	var tw := font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	curtain.draw_string(font_bold, Vector2(roundf(mid.x - tw / 2), mid.y + 31), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.94, 0.8, a))
 
 # 흔들림: 쿵 한 뒤 잠깐 화면이 덜컹 (정수 칸으로 움직여 도트가 번지지 않게)
 func tr_shake(q: float, at: float, amp: float) -> Vector2:
@@ -3897,7 +3964,7 @@ func show_capsules(mode: String, opts: Array) -> void:
 					var boss_alive: bool = is_boss() and map.enemies.any(func(e): return e.type == "boss" and not e.get("dead", false))
 					if not boss_alive:
 						stage += 1
-					start_stage()
+					await start_stage()   # 새 판이 나온 뒤에 유물 얻는 그림을 보여 줌
 				else:
 					if o.has("relic"):
 						relic_tip = o.relic
@@ -4592,7 +4659,7 @@ func _draw_overlay() -> void:
 # 입력 (터치는 마우스처럼 들어와요)
 # =====================================================================
 func _unhandled_input(ev: InputEvent) -> void:
-	if stage_result != null:
+	if stage_result != null or tr_hold:
 		return
 	if side_open and not (ev is InputEventKey and ev.keycode in [KEY_B, KEY_H]):
 		return
@@ -5654,7 +5721,7 @@ func build_side() -> void:
 		run.practice = true
 		if hand.size() < 12:
 			dev_fill()
-		start_stage()
+		await start_stage()
 		say("개발자 모드: %s로 이동" % stage_name()), dv)
 	wide_btn("도미노 +10, 코인 +20", func():
 		dev_fill()

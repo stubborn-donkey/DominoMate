@@ -1788,6 +1788,10 @@ static func gen_level(i: int) -> Dictionary:
 const LINE_TRIES := 10
 const GEN_TRIES := 200
 const BOSS_EASY := 16   # 보스판의 어려움 점수가 정답 도미노 수 + 이 값보다 낮으면 쉬운 판으로 봄
+# 맵을 만드는 중간중간 화면을 그릴 틈. 게임이 여기에 함수를 넣으면 로딩 화면이 움직이고, 비어 있으면 쉬지 않고 한 번에 만듦
+#  쉬는 동안 다른 곳에서 난수를 써도 같은 씨앗이면 같은 맵이 나오게, 시도마다 씨앗을 새로 정함(base + 몇째 시도)
+static var breath := Callable()
+
 # 여러 장 만들어 보고 가장 어려운 맵 (못 만들면 null)
 static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int, tries := GEN_TRIES):
 	var want := mini(8 + lap * 8, 32)   # 시작점을 3개로 줄여도 쉬워지지 않게 넉넉히 만들어 보고 고름
@@ -1795,7 +1799,11 @@ static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, 
 	var best_sc := -1
 	var got := 0
 	cfg.line_tries = LINE_TRIES
+	var base := randi()
 	for a in tries:
+		if breath.is_valid():
+			await breath.call()
+		seed(base + a)
 		var r = try_gen(st, cfg, hand, false, relics)
 		if r == null:
 			continue
@@ -1875,14 +1883,14 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 			var k := c.duplicate(true)
 			k.all_king = true
 			@warning_ignore("integer_division")
-			r = gen_best(st, k, sub, relics, lap, GEN_TRIES * 2 / 5) if lap > 0 else _gen_first(st, k, sub, relics, 500)
+			r = await gen_best(st, k, sub, relics, lap, GEN_TRIES * 2 / 5) if lap > 0 else await _gen_first(st, k, sub, relics, 500)
 			if lap == 0 and r != null and r.enemies.size() < 3:
 				r = null   # 졸병이 거의 없으면 심심하니 보통 방식으로
 		if r == null:
-			r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
+			r = await gen_best(st, c, sub, relics, lap) if lap > 0 else await _gen_first(st, c, sub, relics)
 		elif lap > 0 and hard_score(r) < n + BOSS_EASY:   # 졸병이 너무 적은 쉬운 판이면 보통 방식도 만들어 보고 어려운 쪽
 			@warning_ignore("integer_division")
-			var r2 = gen_best(st, c, sub, relics, lap, GEN_TRIES / 2)
+			var r2 = await gen_best(st, c, sub, relics, lap, GEN_TRIES / 2)
 			if r2 != null and hard_score(r2) > hard_score(r):
 				r = r2
 		if r != null:
@@ -1930,7 +1938,11 @@ static func need_cfg(cfg0: Dictionary, n: int) -> Dictionary:
 	return c
 
 static func _gen_first(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, tries := 30000):
+	var base := randi()
 	for a in tries:
+		if breath.is_valid():
+			await breath.call()
+		seed(base + a)
 		var r = try_gen(st, cfg, hand, false, relics)
 		if r != null:
 			return r
@@ -1951,6 +1963,14 @@ static func hard_score(m: Dictionary) -> int:
 #  그리고 맵을 여러 장 만들어 본 뒤 가장 어려운 맵을 골라요. 바퀴가 돌수록 더 많이 만들어 보고 고름
 #  (맵 만들기는 긴 줄일수록 실패가 많아서, 숫자만 키우면 오히려 짧고 쉬운 맵만 살아남기 때문)
 static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: int = 0) -> Dictionary:
+	var keep := breath
+	breath = Callable()   # 틈이 없으면 gen_slow 는 한 번도 안 쉬고 끝나서 바로 답이 나옴
+	var m: Dictionary = Callable(Rules, "gen_slow").call(st, hand, relics, lap, need)
+	breath = keep
+	return m
+
+# gen 과 같은 일을 하되 breath 가 있으면 중간에 쉼 (게임에서 await 로 부름)
+static func gen_slow(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: int = 0) -> Dictionary:
 	var cfg: Dictionary = STAGES[st - 1].duplicate(true)
 	if lap > 0:
 		if not cfg.get("boss", false):
@@ -1968,7 +1988,7 @@ static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: in
 	cfg.ch = maxi(1, mini(cfg.ch, hand.size()))
 	# 필요 개수가 정해져 있으면 (도전 모드, 사용자 결정 12-19): 정답이 딱 그 개수만큼 내 도미노를 씀
 	if need > 0:
-		var r_need = gen_need(st, cfg, hand, relics, lap, need)
+		var r_need = await gen_need(st, cfg, hand, relics, lap, need)
 		if r_need != null:
 			return r_need
 	if lap > 0:
@@ -1976,7 +1996,11 @@ static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: in
 		var best = null
 		var best_sc := -1
 		var got := 0
+		var base := randi()
 		for a in 9000:
+			if breath.is_valid():
+				await breath.call()
+			seed(base + a)
 			var r = try_gen(st, cfg, hand, false, relics)
 			if r == null:
 				continue
@@ -1989,7 +2013,11 @@ static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: in
 				break
 		if best != null:
 			return best
+	var base2 := randi()
 	for a in 8000:
+		if breath.is_valid():
+			await breath.call()
+		seed(base2 + a)
 		var r = try_gen(st, cfg, hand, a < 6000, relics)
 		if r != null:
 			return r
@@ -1997,6 +2025,9 @@ static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: in
 	var c1 := cfg.duplicate(true)
 	c1.len = [maxi(2, cfg.len[0] - 3), cfg.len[1]]
 	for a in 4000:
+		if breath.is_valid():
+			await breath.call()
+		seed(base2 + 8000 + a)
 		var r = try_gen(st, c1, hand, false, relics)
 		if r != null:
 			return r
@@ -2005,6 +2036,9 @@ static func gen(st: int, hand: Array, relics: Dictionary, lap: int = 0, need: in
 	c2.len = [1, 2]
 	c2.boss = false
 	for a in 6000:
+		if breath.is_valid():
+			await breath.call()
+		seed(base2 + 12000 + a)
 		var r = try_gen(st, c2, hand, false, relics)
 		if r != null:
 			return r
