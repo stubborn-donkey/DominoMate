@@ -176,6 +176,12 @@ func beep(f: float, d: float, type: String, v: float, delay := 0.0) -> void:
 			p.play()
 			return
 
+func set_memory_volume(quiet: bool) -> void:
+	if not music_on or _bgm_name != "menu" or not _bgm.playing: return
+	if _bgm_tw: _bgm_tw.kill()
+	_bgm_tw = create_tween()
+	_bgm_tw.tween_property(_bgm, "volume_db", MUSIC_DB-10. if quiet else MUSIC_DB, .24)
+
 # 배경음악 바꾸기: 같은 곡이면 그대로, 다른 곡이면 0.6초 동안 소리 줄였다가 새 곡
 func music(name: String) -> void:
 	var want := name if music_on else ""

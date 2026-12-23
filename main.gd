@@ -87,6 +87,8 @@ var theme_heading: Label
 var pending_theme := ""
 const ThemeReveal = preload("res://theme_reveal.gd")
 var theme_reveal: ThemeReveal
+var gate_memory: Control
+var gate_seen := false
 var cur_theme := "normal"  # 스테이지 고르기에서 보고 있는 테마
 var title_head: Label
 var flash_rect: ColorRect
@@ -1466,6 +1468,9 @@ const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
+	if gate_memory:
+		gate_memory.finish()
+		return
 	if theme_reveal:
 		theme_reveal.finish()
 		return
@@ -1600,6 +1605,13 @@ func load_save() -> void:
 		var st = cf.get_value("stage_stats", Rules.level_id(i), {})
 		if st is Dictionary and not st.is_empty():
 			lv_stats[i] = st
+	# 이전 버전에서 이미 노말에 진입했던 저장 기록도 존중한다.
+	gate_seen = bool(cf.get_value("story", "normal_gate", false))
+	if not gate_seen:
+		for i in Rules.theme_levels("normal"):
+			if cleared(i) or fails.has(i) or lv_stats.get(i,{}).get("visits",0)>0:
+				gate_seen = true
+				break
 	volume = float(cf.get_value("settings", "volume", 0.8))
 	vib_on = bool(cf.get_value("settings", "vibrate", true))
 	sfx.mute = bool(cf.get_value("settings", "mute", false))
@@ -1641,6 +1653,7 @@ func write_save() -> Error:
 		cf.set_value("best", k, best[k])
 	for k in lv_stats:
 		cf.set_value("stage_stats", Rules.level_id(k), lv_stats[k])
+	cf.set_value("story", "normal_gate", gate_seen)
 	cf.set_value("settings", "volume", volume)
 	cf.set_value("settings", "lang", lang)
 	cf.set_value("settings", "vibrate", vib_on)
@@ -1704,6 +1717,7 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	if gate_memory: gate_memory.close()
 	stall_watch.mark(self,"navigate",n)
 	if theme_reveal:
 		theme_reveal.finish()
@@ -2408,8 +2422,16 @@ func head_size(t: String) -> int:
 	return 16
 
 func select_theme(th: String) -> void:
+	if gate_memory or theme_reveal or tr_t0 >= 0: return
 	if theme_open(th):
 		cur_theme = th
+		if th == "normal" and not gate_seen and screen == "themes":
+			gate_seen = true
+			if write_save() != OK: push_warning("Failed to persist gate memory")
+			gate_memory = preload("res://gate_memory.gd").new()
+			ui_root.add_child(gate_memory)
+			gate_memory.begin(self)
+			return
 		go(func(): show_screen("levels"))
 		return
 	var prev_theme: String = Rules.THEME_ORDER[Rules.THEME_ORDER.find(th) - 1]
@@ -4787,10 +4809,11 @@ func scroll_drag(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _input(ev: InputEvent) -> void:
-	if story != null:
+	var cinematic = gate_memory if gate_memory else story
+	if cinematic != null:
 		get_viewport().set_input_as_handled()
 		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel"):
-			story.finish()
+			cinematic.finish()
 		return
 	if theme_reveal:
 		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("ui_accept") or (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):
