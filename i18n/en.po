@@ -1875,3 +1875,6 @@ msgstr "Tap the browser's Share button\nChoose 'Add to Home Screen'\nOpen it fro
 
 msgid "판 준비 중"
 msgstr "Setting the board"
+
+msgid "%d / %d개  ·  %d개 회수 필요"
+msgstr "%d / %d  ·  Remove %d"

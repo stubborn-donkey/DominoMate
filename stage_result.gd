@@ -2,7 +2,7 @@
 extends Control
 
 const READY := 1.81
-const BITS := [1, 4, 2]
+const BITS := Rules.STAR_ORDER
 var game
 var last_pointer := Vector2.INF
 var board: Board
