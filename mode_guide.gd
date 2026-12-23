@@ -12,7 +12,7 @@ func present(game, stage: bool, rules: Array, first: bool, confirm: Callable) ->
 	heading = "스테이지 모드" if stage else "도전 모드"
 	lines = PackedStringArray(rules)
 	if not stage: lines[2] = tr(lines[2]) % game.COST
-	for key in (["star","star","star","book"] if stage else ["king","heart","coin2","star"]):
+	for key in (["star","star","star","book"] if stage else ["king","heart","coin2","star_dare"]):
 		icons.append(game.icon_tex(key))
 	custom_minimum_size = Vector2(376,240)
 	texture_filter = TEXTURE_FILTER_NEAREST
@@ -104,9 +104,6 @@ func _draw() -> void:
 		if not stage_mode and i==0:
 			bevel(116,y-10,20,20,"c7aa87",3)
 		draw_texture(icon,(Vector2(126,y)-icon.get_size()*.5).floor())
-		if not stage_mode and i==3:
-			box(123,y-2,5,5,"803dc2")
-			box(124,y-2,2,2,"fff3ff")
 		var sub := ""
 		if stage_mode and i==3:
 			sub = tr("두 번째부터 도전 별 %d개씩 사용") % hint_cost

@@ -14,6 +14,7 @@ var can_buy: bool
 var cost: int
 var balance: int
 var tint: Color
+var star_icon: Texture2D   # 도전 별 그림
 
 func setup(stand, region, count, needed, collected, defeated, wallet, price, can_pay):
 	font = stand.font
@@ -48,6 +49,15 @@ func line_at(y, label, current, limit, color):
 	box(12,y+5,112,3,"514250")
 	box(12,y+5,round(112.*minf(float(current)/limit,1.)),3,"89e4aa" if done else color)
 
+# 영어 번역 끝의 ★ 는 글자 대신 보라색이 든 도전 별 그림으로 그린다 (스테이지 별과 구분)
+func star_txt(x, y, text: String, color, px):
+	if not text.ends_with("★"):
+		return txt(x,y,text,color,px)
+	text = text.trim_suffix("★")
+	txt(x-7,y,text,color,px)
+	var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	draw_texture(star_icon,Vector2(roundi(x-7+w/2.),y-11))
+
 func _draw():
 	box(3,68,130,103,"211925")
 	box(4,67,128,1,"835c42")
@@ -63,7 +73,7 @@ func _draw():
 	if can_buy:
 		bevel(9,141,118,25,"ffc356",2)
 		box(11,141,114,2,"ffed9d")
-		txt(68,157,tr("도전 별 %d개로 해금") % cost,"341b17",11)
+		star_txt(68,157,tr("도전 별 %d개로 해금") % cost,"341b17",11)
 	else:
 		var message := ""
 		if kills < target: message = tr("%d마리 남음") % (target-kills)
@@ -71,4 +81,4 @@ func _draw():
 		elif cost > balance: message = tr("도전 별 %d개 부족") % (cost-balance)
 		else: message = "별 수집 완료"
 		box(11,140,114,1,"51384a")
-		txt(68,157,message,"e1c4ff" if boss and kills>=target else "ffe3ab",12)
+		star_txt(68,157,tr(message),"e1c4ff" if boss and kills>=target else "ffe3ab",12)

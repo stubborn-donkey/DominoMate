@@ -3787,16 +3787,16 @@ func refresh_skins(animate_tab := false) -> void:
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
 	var badge := Control.new()
-	badge.custom_minimum_size = Vector2(101,22)
+	var label_w := ceilf(font.get_string_size(tr("도전 별"),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)   # 영어는 길어서 칸을 글자에 맞춤
+	var badge_w := maxf(96, label_w + 60)
+	badge.custom_minimum_size = Vector2(badge_w + 5,22)
 	head.add_child(badge)
 	badge.draw.connect(func():
-		badge.draw_rect(Rect2(0,1,96,21),Color("181020"))
-		badge.draw_rect(Rect2(1,2,94,1),Color("705485"))
-		badge.draw_texture(icon_tex("star"),Vector2(6,5))
-		badge.draw_rect(Rect2(10,10,5,5),Color("803dc2"))
-		badge.draw_rect(Rect2(11,10,2,2),Color("fff3ff"))
+		badge.draw_rect(Rect2(0,1,badge_w,21),Color("181020"))
+		badge.draw_rect(Rect2(1,2,badge_w-2,1),Color("705485"))
+		badge.draw_texture(icon_tex("star_dare"),Vector2(6,5))
 		badge.draw_string(font,Vector2(25,16),tr("도전 별"),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("eed8ff"))
-		badge.draw_string(font_bold,Vector2(61,16),str(challenge_stars),HORIZONTAL_ALIGNMENT_RIGHT,30,12,Color("ffe293")))
+		badge.draw_string(font_bold,Vector2(badge_w-35,16),str(challenge_stars),HORIZONTAL_ALIGNMENT_RIGHT,30,12,Color("ffe293")))
 	icon_btn("close", func(): skins_box.visible = false, head)
 	# 속성 탭
 	var tabs := HBoxContainer.new()
@@ -3848,6 +3848,7 @@ func refresh_skins(animate_tab := false) -> void:
 			card.add_child(info)
 			var boss := cleared(Rules.theme_levels(theme_key)[-1])
 			var payable := tier == 2 and can_buy_skin(k, skin_price(k))
+			info.star_icon = icon_tex("star_dare")
 			info.setup(stand, theme_key, skin_kills[k], SKIN_KILLS if tier == 1 else FINAL_KILLS, theme_star_count(theme_key), boss, challenge_stars, skin_price(k), payable)
 			if payable:
 				card.disabled = false
@@ -5040,7 +5041,7 @@ func _draw_overlay() -> void:
 				if e.x==unit.x and e.y-unit.y in [1,2]:
 					top.x-=19
 		if e.get("star_target", false):
-			overlay.draw_texture(icon_tex("star"), top + Vector2(-8,-21))
+			overlay.draw_texture(icon_tex("star_dare"), top + Vector2(-8,-21))
 		var n: int = e.max
 		var pw := 6.0 if n <= 4 else 4.0
 		for i in n:
@@ -5564,7 +5565,8 @@ func pix_box(pal: Array, pad := Vector2(5, 2)) -> StyleBoxTexture:
 const ICON_PAL := {o = "#170d0e", r = "#e8323c", w = "#e5cfa1", y = "#f5c542", l = "#fff0a0", d = "#ea8c2c",
 	b = "#ba7124", h = "#e2a940", g = "#e2a940", p = "#e5cfa1", k = "#301a0b", f = "#e8323c", s = "#a49b98",
 	n = "#86aecd", m = "#6d6271", e = "#ea8c2c", q = "#a49b98", u = "#a2642f", v = "#3e3541",
-	c = "#3aa0ff", a = "#9fe0ff", z = "#faf0ce"}
+	c = "#3aa0ff", a = "#9fe0ff", z = "#faf0ce",
+	x = "#803dc2", i = "#fff3ff"}   # x·i = 도전 별 가운데 보석
 const ICONS := {
 	play = ["kk.....", "kkkk...", "kkkkkk.", "kkkkkkk", "kkkkkk.", "kkkk...", "kk....."],
 	book = ["ooooooooo", "okeeeeeeo", "okeyyyyeo", "okeeeeeeo", "okeyyyyeo", "okeeeeeeo", "okeeeeeeo", "ooooooooo", ".olllllll", ".oooooooo"],
@@ -5579,6 +5581,7 @@ const ICONS := {
 	# 아래 줄용 금화: 앞면(밝은 테두리·가운데 홈) + 아래 두께(어두운 옆면) → 동전으로 보이게
 	coin2 = ["...ooooooo...", "..ollllllyo..", ".ollyyyyyydo.", "olyyyydyyyydo", "olyyyydyyyydo", "olyyyydyyyydo", "olyyyydyyyddo", "oddyyyyyyddud", "ouddddddddduo", ".ouuuuuuuuuo.", "..ooooooooo.."],
 	star = ["......o......", ".....oyo.....", ".....oyo.....", "....oyyyo....", "ooooylyyyoooo", "oyyyllyyyyyyo", ".oyylyyyyyyo.", "..oyyyyyydo..", "..oyyyyyydo..", ".oyyydodyyyo.", ".oyydo.odyyo.", "oydo.....odyo", "oo.........oo"],
+	star_dare = ["......o......", ".....oyo.....", ".....oyo.....", "....oyyyo....", "ooooylyyyoooo", "oyyyxiixxyyyo", ".oyyxiixxyyo.", "..oyxxxxxdo..", "..oyxxxxxdo..", ".oyyxxxxxyyo.", ".oyydo.odyyo.", "oydo.....odyo", "oo.........oo"],   # 도전 별: 스테이지 별과 헷갈리지 않게 가운데가 보라색
 	star_e = ["......o......", ".....ovo.....", ".....ovo.....", "....ovvvo....", "oooovvvvvoooo", "ovvvvvvvvvvvo", ".ovvvvvvvvvo.", "..ovvvvvvvo..", "..ovvvvvvvo..", ".ovvvvovvvvo.", ".ovvvo.ovvvo.", "ovvo.....ovvo", "oo.........oo"],
 	heart = [".ooo.ooo.", "owwrorrro", "owrrrrrro", "orrrrrrro", ".orrrrro.", "..orrro..", "...oro...", "....o...."],
 	coin = ["..ooooo..", ".oyyyyyo.", "oyllyyydo", "oylyyyydo", "oylyyyydo", "oyyyyyddo", "oydddddo.", ".ooooooo."],
@@ -5975,9 +5978,7 @@ func draw_stage_hint_price(button: Button, dy: int) -> void:
 		return
 	var y := floori(button.size.y / 2) - 9 + dy
 	button.draw_rect(Rect2(x, y, 33, 18), Color("#231724"))
-	button.draw_texture(icon_tex("star"), Vector2(x + 3, y + 2))   # 도전 별: 가운데가 보라색
-	button.draw_rect(Rect2(x + 7, y + 7, 5, 5), Color("803dc2"))
-	button.draw_rect(Rect2(x + 8, y + 7, 2, 2), Color("fff3ff"))
+	button.draw_texture(icon_tex("star_dare"), Vector2(x + 3, y + 2))
 	button.draw_string(font_bold, Vector2(x + 21, y + 13), str(stage_hint_price()), HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
 			Color("#ffdb81") if can_pay_stage_hint() else Color("#ff9582"))
 

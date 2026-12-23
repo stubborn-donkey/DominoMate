@@ -106,7 +106,13 @@ func _draw():
 		box(24,90,164,46,"1b1323ed")
 		remaining(t,88,48,1.45)
 		if star_won:   # 졸개가 남았어도 보스를 잡아 별을 받은 경우
-			label(tr("남은 기물 %d개") %standing.size() + "  ·  " + tr("도전 별 +1"),106,12,"ffdb84")
+			# 영어로는 글이 칸보다 길어서 "도전 별" 자리는 그림으로 보여 준다
+			var text := tr("남은 기물 %d개") %standing.size()
+			var x := 106-roundi((g.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+42)/2.)
+			draw_string(g.font,Vector2(x,106),text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffdb84"))
+			x += roundi(g.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)+10
+			draw_texture(g.icon_tex("star_dare"),Vector2(x,95))
+			draw_string(g.font,Vector2(x+16,106),"+1",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffdb84"))
 		else:
 			label(tr("남은 기물 %d개") %standing.size(),106,14,"ffedcb")
 		draw_health(114)

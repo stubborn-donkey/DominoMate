@@ -1658,7 +1658,7 @@ msgid "물, 전선, 용암마다 맞는 도미노 고르기"
 msgstr "Pick the right domino for water, wires and lava"
 
 msgid "도전 별"
-msgstr "Stars"
+msgstr "Challenge Stars"
 
 msgid "도전 별 저장 실패"
 msgstr "Could not save Challenge Stars"
@@ -1670,13 +1670,13 @@ msgid "%s 완료 %d/%d"
 msgstr "%s cleared %d/%d"
 
 msgid "저장 실패 · 도전 별 사용 취소"
-msgstr "Save failed. No stars spent."
+msgstr "Save failed. No Challenge Stars spent."
 
 msgid "장착 저장 실패"
 msgstr "Could not save equipped skin"
 
 msgid "도전 별 +1  ·  보유 %d개"
-msgstr "Star +1  ·  Balance %d"
+msgstr "Challenge Star +1  (%d)"
 
 msgid "왕궁"
 msgstr "Palace"
@@ -1718,7 +1718,7 @@ msgid "%s 별  %d / %d"
 msgstr "%s stars  %d / %d"
 
 msgid "도전 별 사용"
-msgstr "Star cost"
+msgstr "Challenge Stars"
 
 msgid "%d개"
 msgstr "%d"
@@ -1959,9 +1959,6 @@ msgstr "Max 2 per run"
 
 msgid "스테이지 힌트와 도미노 꾸미기에 사용"
 msgstr "Spend on stage hints and domino skins"
-
-msgid "도전 별 +1"
-msgstr "Star +1"
 
 msgid "첫 힌트"
 msgstr "First hint"

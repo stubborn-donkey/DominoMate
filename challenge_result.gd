@@ -136,6 +136,6 @@ func draw_stats() -> void:
 		var y := 103+i*18
 		var row = rows[i]
 		if i%2==0: box(220,y-14,201,18,"342b3e")
-		line(row[0],228,y,78)
+		line(row[0],228,y,-1,"ffedc9",HORIZONTAL_ALIGNMENT_LEFT,11 if i==7 else 12)
 		line(str(row[1]),295,y,43,"ffd066",HORIZONTAL_ALIGNMENT_RIGHT,14)
 		line(str(row[2]) if row[2]>=0 else "-",341,y,71,"b4a6bd",HORIZONTAL_ALIGNMENT_RIGHT)
