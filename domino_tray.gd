@@ -313,25 +313,21 @@ func draw_stage():
 	box(x+67,y+11,3,1,"d19c68")
 	box(x+68,y+10,1,1,"d19c68")
 
+const MedalArt = preload("res://menu_art.gd")
+
 func draw_details() -> void:
-	var pos := Vector2(position.x + size.x - 278, details.size.y - 142)
+	var w := 222
+	var x := clampf(position.x + goal.position.x + goal.size.x/2 - w/2., 4, details.size.x-w-4)
+	var pos := Vector2(x,details.size.y-149).round()
 	details.draw_rect(Rect2(Vector2.ZERO,details.size),Color("12101f80"))
 	details.draw_set_transform(pos)
-	details.draw_rect(Rect2(0,0,179,101),Color(D))
-	details.draw_rect(Rect2(1,1,177,98),Color("ab6942"))
-	details.draw_rect(Rect2(2,2,175,96),Color("2c1c27"))
-	details.draw_rect(Rect2(4,4,171,21),Color("58302e"))
-	details.draw_string(font,Vector2(14,19),tr("별 획득 조건"),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color(G))
-	details.draw_string(font,Vector2(156,19),"×",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0d4"))
-	var texts := [tr("적 모두 쓰러뜨리기"),tr("실패 없이 첫 클리어"),tr("도미노 %d개 이하로 클리어") %goal_count]
-	if failed and not (earned & 2): texts[1] = tr("첫 도전 실패 · 획득 불가")
-	for i in 3:
-		var y := 33+i*22
-		var done := (earned & (1<<i)) != 0
-		var warn := not done and ((i==2 and placed>goal_count) or (i==1 and failed))
-		star(14,y,G if done else "382331",G if done else "ba9575",details)
-		details.draw_string(font,Vector2(32,y+10),texts[i],HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("ff9681" if warn else "fff0d4"))
-		if i<2:details.draw_rect(Rect2(14,y+16,150,1),Color("55333a"))
+	MedalArt.rect(details,0,0,w,106,D)
+	MedalArt.rect(details,1,1,w-2,102,"ac623a")
+	MedalArt.rect(details,2,2,w-4,100,"46242a")
+	MedalArt.rect(details,3,3,w-6,1,"ffcf72")
+	for pin in [11,w-12]: MedalArt.rivet(details,pin,13)
+	details.draw_string(font,Vector2(0,18),tr("별 획득 조건"),HORIZONTAL_ALIGNMENT_CENTER,w,12,Color(G))
+	MedalArt.medals(details,font,self,pos+Vector2(4,23),w-8)
 
 var beat := 1.
 var flash: Tween

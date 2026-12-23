@@ -56,6 +56,7 @@ const STAGES := [
 # ===== 스테이지 모드: 정해진 맵(씨앗 번호로 항상 같은 맵)과 정해진 가방 =====
 # n=이름, hand=가방("n"=1칸 "big"=2칸 "split"=갈래, ":"뒤는 속성), lv=나오는 적 수준, tip=처음 안내
 # 테마 고르기 화면에 나오는 순서 (테마마다 판이 따로 있어요)
+const STAR_ORDER := [1, 4, 2]  # 처치, 도미노 목표, 첫 도전
 const THEME_ORDER := ["tutorial", "normal", "pond", "elec", "lava", "mix"]
 # foes = 이 판에 나올 수 있는 적 종류 (없으면 lv 기준), boss_lines = 보스로 가는 줄 수(나머지 줄은 졸개),
 # bhp_min = 보스 최소 체력, kind = "mid"(중간보스) / "boss"(보스)
