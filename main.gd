@@ -4956,7 +4956,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_B: toggle_side()
 			KEY_H:
 				if phase == "place": open_guide()
-			KEY_C: cam_man = null
+			KEY_C: reset_view()
 			KEY_R: set_dir((last_dir + 1) % 8)
 		if kc >= KEY_1 and kc <= KEY_9:
 			var g := groups()
@@ -5456,7 +5456,7 @@ func build_ui() -> void:
 	cam_box = VBoxContainer.new()
 	cam_box.add_theme_constant_override("separation", 0)
 	ui_root.add_child(cam_box)
-	cam_btn = BoardButton.new(BoardButton.Symbol.RESET, "시점 초기화", func(): cam_man = null)
+	cam_btn = BoardButton.new(BoardButton.Symbol.RESET, "시점 초기화", reset_view)
 	cam_box.add_child(cam_btn)
 	view_btn = BoardButton.new(BoardButton.Symbol.TOP, "위에서 보기", toggle_view)
 	cam_box.add_child(view_btn)
@@ -6199,6 +6199,12 @@ func set_pixel(on: bool) -> void:
 		board.build_terrain(map)
 		board.build_dynamic()
 		board.show_solution(show_sol)
+
+# 시점 초기화: 손으로 움직인 것과 '위에서 보기'를 모두 풀고, 판을 시작할 때의 비스듬한 각도로
+func reset_view() -> void:
+	cam_man = null
+	view = 1
+	ui()
 
 func toggle_view() -> void:
 	view = 1 - view
