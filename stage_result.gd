@@ -32,6 +32,7 @@ var panel := PanelArt.new()
 var actions := Control.new()
 var inspect_btn: Button
 var replay_btn: Button
+var help_btns := []   # 여러 번 실패했을 때만: 힌트 받고 재도전, 건너뛰기
 var has_list := false
 const PalaceEnding = preload("res://palace_ending.gd")
 var ending: PalaceEnding
@@ -113,7 +114,17 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 			action("스테이지 목록", show_list, true)
 	inspect_btn = plain("판 보기", toggle_board)
 	replay_btn = plain("다시보기", func(): leave(game.replay))
+	if failed:
+		if game.stage_hint_ready():
+			help_action("힌트 받고 재도전", game.retry_with_hint)
+		if game.stage_skip_ready():
+			help_action("건너뛰기", func(): game.skip_stage(last_pointer))
 	advance(0.0)
+
+func help_action(text: String, cb: Callable) -> void:
+	var btn: Button = game.menu_btn(text, true, func(): leave(cb), self)
+	btn.size = Vector2(136 if help_btns.is_empty() and cb == game.retry_with_hint else 88, 34)
+	help_btns.append(btn)
 
 func plain(text: String, cb: Callable) -> Button:
 	var btn: Button = game.mk_btn(text, cb, self)
@@ -200,6 +211,11 @@ func advance(delta: float) -> void:
 	actions.visible = not inspecting
 	inspect_btn.visible = failed or t >= READY
 	inspect_btn.position = Vector2(3,3)
+	var help_x := 6.0
+	for btn in help_btns:
+		btn.visible = not inspecting
+		btn.position = Vector2(help_x, size.y - 40)
+		help_x += btn.size.x + 6
 	replay_btn.visible = not failed and not inspecting and t >= READY
 	replay_btn.position = Vector2(size.x - 298, 3)
 	var beat := start_at + t * 1.92

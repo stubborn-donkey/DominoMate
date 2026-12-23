@@ -312,6 +312,11 @@ func save_run(kind: String) -> void:
 #  이미 맞게 놓은 칸은 건너뛰고 다음 정답 칸을 보여 줌. 한 번 산 힌트는 다시 하기·이어하기에도 남음
 var hint_list := []
 var active_hint := []
+# 스테이지 모드에서 막혔을 때: 실패가 쌓이면 결과 화면에 무료 힌트, 더 쌓이면 건너뛰기가 나옴
+const STAGE_HINT_FAILS := 2
+const STAGE_SKIP_FAILS := 4
+var stage_hints := {}   # 판 번호 → 지금까지 본 힌트 (앱을 켠 동안 유지)
+var skipped := {}       # 판 번호 → 깨지 않고 건너뜀 (별은 없고 다음 판만 열림)
 
 func hint_matches(s: Dictionary) -> bool:
 	var d = dom_at(s.x,s.y)
@@ -331,18 +336,52 @@ func update_hints() -> void:
 				key = pk(s.p)
 	dock.mark_hint(key)
 
+# 아직 안 보여 줬고 맞게 놓지도 않은 첫 정답 칸 [줄 번호, 몇째]. 없으면 null
+func next_hint() -> Variant:
+	for ti in map.sol.size():
+		for si in map.sol[ti].size():
+			if not hint_list.has([ti, si]) and not hint_matches(map.sol[ti][si]):
+				return [ti, si]
+	return null
+
+func stage_hint_ready() -> bool:
+	return mode == "stage" and not cleared(level) and lv_stat(level).fails >= STAGE_HINT_FAILS and hint_list.size() < par()
+
+func stage_skip_ready() -> bool:
+	return mode == "stage" and not passed(level) and lv_stat(level).fails >= STAGE_SKIP_FAILS and level + 1 < Rules.LEVELS.size()
+
+# 힌트 하나를 더 받고 처음부터 다시
+func retry_with_hint() -> void:
+	retry()
+	var nxt: Variant = next_hint()
+	if nxt == null:
+		return
+	hint_list.append(nxt)
+	stage_hints[level] = hint_list
+	record.hints = int(record.get("hints", 0)) + 1
+	show_hint()
+	sfx.play("hint")
+	var piece: Dictionary = map.sol[nxt[0]][nxt[1]].p
+	say(tr("힌트   ·   ") + Rules.pname(piece))
+	ui()
+	dock.reveal_hint(pk(piece))
+
+func skip_stage(point: Vector2) -> void:
+	var next := level + 1
+	var following := Rules.group_of(next)
+	var was_open := theme_open(following)
+	skipped[level] = true
+	write_save()
+	if following == Rules.group_of(level):
+		return enter_next_stage(next, point)
+	if not was_open:
+		pending_theme = following
+	show_screen("themes")
+
 func buy_hint() -> void:
 	if mode != "challenge" or phase != "place":
 		return
-	var nxt = null
-	for ti in map.sol.size():
-		for si in map.sol[ti].size():
-			if nxt != null or hint_list.has([ti, si]):
-				continue
-			var s: Dictionary = map.sol[ti][si]
-			if hint_matches(s):
-				continue   # 이미 맞게 놓음
-			nxt = [ti, si]
+	var nxt: Variant = next_hint()
 	if nxt == null:
 		return say("더 볼 힌트 없음")
 	var cost := RelicRules.price(relics,run,"book",HINT_COST)
@@ -717,7 +756,10 @@ func start_level(i: int) -> void:
 	if L.has("lesson"): map.lesson = L.lesson
 	if L.has("mechanic"): map.mechanic = L.mechanic
 	if cur_theme == "tutorial": set_dir(0)
-	begin_map("")
+	begin_map("", stage_hints.get(i, []))
+	if not hint_list.is_empty():
+		show_hint()
+		ui()
 	lv_stat(i).visits += 1
 	tele_board_start({})
 
@@ -969,6 +1011,9 @@ func retry() -> void:
 		tries += 1
 		lv_stat(level).retries += 1
 		reset_stage()
+		if not hint_list.is_empty():
+			show_hint()
+			ui()
 		checkpoint_stage()
 		return
 	reset_stage()
@@ -1703,6 +1748,8 @@ func load_save() -> void:
 		stars[i] = int(cf.get_value("stars2", Rules.level_id(i), 0))
 		if cf.get_value("fails", Rules.level_id(i), false):
 			fails[i] = true
+		if cf.get_value("skipped", Rules.level_id(i), false):
+			skipped[i] = true
 	for k in best:
 		best[k] = int(cf.get_value("best", k, 0))
 	for i in Rules.LEVELS.size():
@@ -1756,6 +1803,8 @@ func write_save() -> Error:
 			cf.set_value("stars2", Rules.level_id(k), stars[k])
 	for k in fails:
 		cf.set_value("fails", Rules.level_id(k), true)
+	for k in skipped:
+		cf.set_value("skipped", Rules.level_id(k), true)
 	for k in best:
 		cf.set_value("best", k, best[k])
 	for k in lv_stats:
@@ -1800,16 +1849,20 @@ func preview_on() -> bool:
 func cleared(i: int) -> bool:
 	return (int(stars.get(i, 0)) & 1) != 0
 
+# 깼거나 건너뛴 판: 다음 판을 여는 데만 씀 (별·꾸밈·완료 표시는 cleared 로 봄)
+func passed(i: int) -> bool:
+	return cleared(i) or skipped.has(i)
+
 # 테마가 열렸는지: 노말은 처음부터, 다음 테마는 앞 테마의 마지막 판(보스)을 깨면 열려요
 func theme_open(th: String) -> bool:
 	var k: int = Rules.THEME_ORDER.find(th)
 	if k <= 0:
 		return true
 	var prev: Array = Rules.theme_levels(Rules.THEME_ORDER[k - 1])
-	if prev.size() > 0 and cleared(prev[-1]):
+	if prev.size() > 0 and passed(prev[-1]):
 		return true
 	# 앞 테마에 판이 새로 늘어나도 이미 깨 본 테마는 다시 잠그지 않음
-	return Rules.theme_levels(th).any(cleared)
+	return Rules.theme_levels(th).any(passed)
 
 # 판이 열렸는지: 테마가 열렸고, 같은 테마의 앞 판을 깼으면
 func unlocked(i: int) -> bool:
@@ -1818,7 +1871,7 @@ func unlocked(i: int) -> bool:
 		return false
 	var ls: Array = Rules.theme_levels(th)
 	var k := ls.find(i)
-	return k <= 0 or cleared(ls[k - 1])
+	return k <= 0 or passed(ls[k - 1])
 
 # ----- 처음 화면 흐름 -----
 #  메인(왼쪽 버튼 3개, 뒤에 판이 천천히 돎) → [Game Start] → 게임 영상 2초 → 하얗게 밝아짐 → 모드 고르기(좌우 두 칸)
@@ -2007,6 +2060,8 @@ func open_dev() -> void:
 		pending_theme = ""
 		stars.clear()
 		fails.clear()
+		skipped.clear()
+		stage_hints.clear()
 		lv_stats.clear()
 		write_save()
 		dev_refresh_screen()
@@ -2112,7 +2167,7 @@ func refresh_levels() -> void:
 		var L: Dictionary = Rules.LEVELS[i]
 		var m: int = stars.get(i, 0)
 		var ok := unlocked(i)
-		if ok and (m & 1) == 0 and lv_cur < 0:
+		if ok and not passed(i) and lv_cur < 0:
 			lv_cur = k
 		var kind: String = L.get("kind", "")
 		var sz := LV_T + (8 if kind != "" else 0)
