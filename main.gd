@@ -37,6 +37,10 @@ var last_dir := 0
 var view := 1            # 1 = 3/4 시점, 0 = 위에서 보기
 var prev := true         # 경로 미리보기 (개발자 설정에서만 바꿈)
 var dev_on := false
+# 테스트 중 저장·이어하기는 같은 실행 안에서만 유지한다.
+var test_session := false
+var test_save := ""
+var test_run_data := PackedByteArray()
 var fails := {}          # 판 번호 → 처음 깨기 전에 실패한 적 있음 (별 "한 번에"는 첫 클리어 전 실패가 없어야)
 var follow := true       # 연쇄 따라가기 카메라
 var down = null          # 손가락을 댄 곳
@@ -78,6 +82,8 @@ var menu_box: Control
 var intro_box: Control
 var intro_player: VideoStreamPlayer
 var modes_box: Control
+var mode_cards: Array[Control] = []
+var mode_entry: Tween
 var themes_box: Control  # 테마 고르기 화면
 var themes_grid: GridContainer
 var theme_art: Array[Control] = []
@@ -203,7 +209,8 @@ func _ready() -> void:
 	add_child(sfx)
 	tele = preload("res://telemetry.gd").new()
 	add_child(tele)
-	stall_watch.start(tele)
+	test_session = tele.testing
+	if not test_session: stall_watch.start(tele)
 	recover_stage_record()
 	load_lang()
 	build_ui()
@@ -296,7 +303,10 @@ func save_run(kind: String) -> void:
 		if kind == "stage" and not attempt_done: d.unfinished = BoardRecord.layout(map.doms)
 		d.visit_ms = visit_ms
 		d.try_ms = try_ms
-	SafeFile.write(RUN_PATH, var_to_bytes(d))
+	if test_session:
+		test_run_data = var_to_bytes(d)
+	else:
+		SafeFile.write(RUN_PATH, var_to_bytes(d))
 
 # ----- 힌트 (도전 모드만, 코인 HINT_COST개): 정답 도미노를 하나씩 반투명하게 보여 줌 -----
 #  이미 맞게 놓은 칸은 건너뛰고 다음 정답 칸을 보여 줌. 한 번 산 힌트는 다시 하기·이어하기에도 남음
@@ -359,13 +369,13 @@ func show_hint() -> void:
 	board.show_solution(true)
 
 func has_run_save() -> bool:
-	return FileAccess.file_exists(RUN_PATH)
+	return not test_run_data.is_empty() if test_session else FileAccess.file_exists(RUN_PATH)
 
 const ResumePanel = preload("res://resume_panel.gd")
 var resume_panel: ResumePanel
 
 func read_run_save() -> Dictionary:
-	var r := SafeFile.read(RUN_PATH)
+	var r := {ok=has_run_save(),old=false,body=test_run_data} if test_session else SafeFile.read(RUN_PATH)
 	var d = null
 	if r.ok:
 		# 예전 파일은 내용 앞에 길이 4바이트가 더 있음
@@ -409,7 +419,9 @@ func open_challenge() -> void:
 	modal.show()
 
 func clear_run_save() -> void:
-	if has_run_save():
+	if test_session:
+		test_run_data.clear()
+	elif has_run_save():
 		DirAccess.remove_absolute(RUN_PATH)
 
 func resume_run(d: Dictionary = {}) -> void:
@@ -634,6 +646,8 @@ func make_breath() -> void:
 	make_t = Time.get_ticks_msec()
 
 # 스테이지 모드: 정해진 맵과 정해진 가방으로 시작
+const StageArrival = preload("res://stage_arrival.gd")
+var arrival: StageArrival
 var boss_entry: CanvasLayer
 var story: Control
 var story_seen := false
@@ -656,9 +670,25 @@ func enter_stage(i: int, icon: Control = null) -> void:
 		add_child(boss_entry)
 		boss_entry.begin(self,i,icon)
 	elif icon:
-		go(func(): start_level(i), "piece")
+		go(func(): arrive_level(i, .22), "piece")
 	else:
-		start_level(i)
+		arrive_level(i)
+
+func arrive_level(i: int, delay := 0.) -> void:
+	start_level(i)
+	dock_t = 1.
+	board.update_frame(1e9,false,clock/1000.)
+	arrival = StageArrival.new(board,delay)
+	dock.hide()
+	overlay.queue_redraw()
+
+func finish_arrival() -> void:
+	if not arrival: return
+	arrival.finish()
+	arrival = null
+	dock.position.y = get_viewport().get_visible_rect().size.y - DOCK_H
+	dock.show()
+	overlay.queue_redraw()
 
 func start_level(i: int) -> void:
 	stall_watch.mark(self,"next_level",Rules.level_id(i))
@@ -715,7 +745,7 @@ func lv_stat(i: int) -> Dictionary:
 	return st
 
 func play_clock_on() -> bool:
-	return visit_on and screen == "" and not play_away and not paused and not replaying \
+	return not arrival and visit_on and screen == "" and not play_away and not paused and not replaying \
 		and not side_open and not help.visible and stage_result == null and phase in ["place", "anim"]
 
 func tick_play_clock(delta: float) -> void:
@@ -767,7 +797,7 @@ func tele_push() -> void:
 	if mode == "stage": checkpoint_stage()
 
 func checkpoint_stage() -> void:
-	if not visit_on or record.mode != "stage" or not tele.enabled: return
+	if test_session or not visit_on or record.mode != "stage" or not tele.enabled: return
 	update_record()
 	var pending := record.duplicate(true)
 	if not attempt_done and not pushed_this_try:
@@ -775,7 +805,7 @@ func checkpoint_stage() -> void:
 	SafeFile.write(STAGE_RECORD,var_to_bytes(pending))
 
 func recover_stage_record() -> void:
-	if not tele.enabled or not FileAccess.file_exists(STAGE_RECORD): return
+	if test_session or not tele.enabled or not FileAccess.file_exists(STAGE_RECORD): return
 	var saved := SafeFile.read(STAGE_RECORD)
 	if saved.ok:
 		var pending = bytes_to_var(saved.body)
@@ -788,7 +818,7 @@ func finish_record() -> void:
 	update_record()
 	visit_on = false
 	tele.log_event("board",record)
-	if record.mode == "stage" and FileAccess.file_exists(STAGE_RECORD):
+	if not test_session and record.mode == "stage" and FileAccess.file_exists(STAGE_RECORD):
 		DirAccess.remove_absolute(STAGE_RECORD)
 	record = {}
 
@@ -853,6 +883,7 @@ func clear_board_input() -> void:
 
 # 맵을 화면에 올리고 배치를 시작
 func begin_map(text: String, saved_hints: Array = [], elapsed_ms := 0.0) -> void:
+	finish_arrival()
 	stall_watch.mark(self,"build_board")
 	clear_board_input()
 	close_stage_result()
@@ -888,6 +919,7 @@ func settle_board() -> void:
 	overlay.queue_redraw()
 
 func reset_stage() -> void:
+	finish_arrival()
 	clear_board_input()
 	sfx.play("retry")
 	close_stage_result()
@@ -982,6 +1014,7 @@ func deny(x: int, y: int, why: String) -> void:
 
 # 칸을 눌렀을 때. dir: null=그냥 누름, 0~3=끈 방향, "rot"=돌리기
 func click_cell(x: int, y: int, dir) -> void:
+	finish_arrival()
 	if phase != "place":
 		return
 	stall_watch.mark(self,"board_tap")
@@ -1038,6 +1071,9 @@ func click_cell(x: int, y: int, dir) -> void:
 	board.build_dynamic()
 	board.play_placement(map.doms.size() - 1)
 	ui()
+	# 목표 수는 별 조건일 뿐이다. 배치 방향이나 정답은 검사하지 않는다.
+	if mode == "stage" and (dock.placed == dock.goal_count or hand.is_empty()) and push_ready():
+		dock.highlight_push()
 
 # 자동 방향: 이 칸을 칠 도미노가 옆에 있으면 그 연쇄가 이어지는 쪽을 보게 함
 #  (내 도미노가 이 칸을 향하고 있으면 같은 방향, 회색 도미노가 붙어 있으면 그 반대쪽)
@@ -1069,6 +1105,7 @@ static func find_push_starts(m: Dictionary) -> Array:
 	return a
 
 func try_push() -> void:
+	finish_arrival()
 	if phase != "place":
 		return
 	var ds := push_starts()
@@ -1652,8 +1689,10 @@ func leave_run_result(restart: bool) -> void:
 const SAVE_PATH := "user://save.cfg"
 # 별은 판 이름표(예: normal_3)로 저장해서, 판 순서가 바뀌어도 기록이 섞이지 않아요
 func read_save() -> ConfigFile:
-	var r := SafeFile.read(SAVE_PATH)
 	var cf := ConfigFile.new()
+	if test_session:
+		return cf if not test_save.is_empty() and cf.parse(test_save) == OK else null
+	var r := SafeFile.read(SAVE_PATH)
 	return cf if r.ok and cf.parse(r.body.get_string_from_utf8()) == OK else null
 
 func load_save() -> void:
@@ -1742,6 +1781,9 @@ func write_save() -> Error:
 	cf.set_value("skins", "star_count", last_star_count)
 	if skin_dev_all:
 		cf.set_value("dev", "skins_all", true)
+	if test_session:
+		test_save = cf.encode_to_text()
+		return OK
 	return OK if SafeFile.write(SAVE_PATH, cf.encode_to_text().to_utf8_buffer(), true) else ERR_CANT_CREATE
 
 func preview_on() -> bool:
@@ -1785,6 +1827,7 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	finish_arrival()
 	if gate_memory: gate_memory.close()
 	stall_watch.mark(self,"navigate",n)
 	if theme_reveal:
@@ -1795,6 +1838,8 @@ func show_screen(n: String) -> void:
 	close_modal()
 	res_panel.visible = false
 	side_open = false
+	var from_intro := screen == "intro"
+	if screen == "modes": finish_mode_entry()
 	screen = n
 	title.visible = true
 	title_bg.visible = n not in ["menu", "modes", "themes"]
@@ -1822,6 +1867,31 @@ func show_screen(n: String) -> void:
 		refresh_themes()
 	if n == "modes":
 		refresh_modes()
+		if from_intro: begin_mode_entry()
+
+# 인트로의 흰빛이 걷히는 동안 두 나무판을 차례로 올린다.
+func begin_mode_entry() -> void:
+	finish_mode_entry()
+	mode_entry = create_tween().set_parallel()
+	for i in mode_cards.size():
+		var card := mode_cards[i]
+		var delay := .16 + .14 * i
+		card.position.y = 84
+		card.modulate.a = 0
+		mode_entry.tween_property(card,"modulate:a",1.,.16).set_delay(delay)
+		mode_entry.tween_method(move_mode_card.bind(card),84.,-4.,.29).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		mode_entry.tween_method(move_mode_card.bind(card),-4.,0.,.10).set_delay(delay+.29).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		mode_entry.tween_callback(sfx.play.bind("place",-12.,1.06 if i==0 else .88)).set_delay(delay+.39)
+
+func move_mode_card(y: float, card: Control) -> void:
+	card.position.y = roundf(y)
+
+func finish_mode_entry() -> void:
+	if mode_entry: mode_entry.kill()
+	mode_entry = null
+	for card in mode_cards:
+		card.position.y = 0
+		card.modulate.a = 1
 
 # 모드 칸의 내 기록: 스테이지 = 모은 별 / 전체 별, 도전 = 최고 도달 STAGE
 func refresh_modes() -> void:
@@ -1894,7 +1964,11 @@ var dev_taps := 0
 var dev_btn: Button
 var dev_side_btn: Button
 func unlock_dev() -> void:
+	if dev_on: return
 	dev_on = true
+	test_session = true
+	tele.enter_test()
+	stall_watch.stop()
 	if tool_btns.has("prev"):
 		tool_btns.prev.get_parent().visible = true
 	if dev_btn:
@@ -3784,7 +3858,14 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pc := slab(v, Vector2(9, 6))
 	pc.custom_minimum_size = Vector2(204, 198)
-	parent.add_child(pc)
+	# 고정된 칸은 등장 중에도 최종 위치에서 선택할 수 있다.
+	var slot := Control.new()
+	parent.add_child(slot)
+	slot.add_child(pc)
+	pc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pc.minimum_size_changed.connect(func(): slot.custom_minimum_size = pc.get_combined_minimum_size())
+	slot.custom_minimum_size = pc.get_combined_minimum_size()
+	mode_cards.append(pc)
 	var art := CourtArt.new(CourtArt.Scene.ROAD if stage_mode else CourtArt.Scene.THRONE, icon_tex("star"))
 	art.custom_minimum_size = Vector2(180,84)
 	v.add_child(art)
@@ -3811,13 +3892,18 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rh.add_child(rl)
 	mode_rec[rec] = [ic, rl]
-	var action := menu_btn(name_, not stage_mode, cb, v)
+	var select := func():
+		finish_mode_entry()
+		cb.call()
+	var action := menu_btn(name_, not stage_mode, select, v)
 	action.add_theme_font_size_override("font_size", 24)
 	action.custom_minimum_size.y = 44
 	# 설명 및 버튼 외의 빈 공간을 눌러도 입장
-	pc.gui_input.connect(func(ev):
+	var tap := func(ev):
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
-			cb.call())
+			select.call()
+	slot.gui_input.connect(tap)
+	pc.gui_input.connect(tap)
 	# 오른쪽 위 [?]: 누르면 설명 창 (설명 글은 여기에만)
 	var q := ModeHelpButton.new()
 	q.accessibility_name = tr("%s 모드 설명") % tr(name_)
@@ -3825,7 +3911,9 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.focus_mode = Control.FOCUS_NONE
 	q.custom_minimum_size = Vector2(20, 20)
 	var symbols := ["slime","star","v_top","reset"] if stage_mode else ["king","flag","heart","coin2"]
-	q.pressed.connect(func(): show_modal(tr("%s 모드") % tr(name_), "\n".join(lines), [["확인", close_modal]], symbols))
+	q.pressed.connect(func():
+		finish_mode_entry()
+		show_modal(tr("%s 모드") % tr(name_), "\n".join(lines), [["확인", close_modal]], symbols))
 	var qa := Control.new()   # 칸 안쪽 오른쪽 위에 겹쳐 놓기
 	qa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qa.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4160,7 +4248,9 @@ func _process(delta: float) -> void:
 	sfx.music("" if story != null or ending or (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
 	var on_board := not title.visible and not play_away and not paused and story == null and boss_entry == null and not map.is_empty() and phase in ["place","anim"]
 	sfx.board_audio(map.get("decor",map.get("theme","")) if on_board else "", phase == "anim", delta)
-	if first_light_pending and on_board and tr_t0 < 0 and not modal.visible and not msg.visible:
+	if board.ambience:
+		board.ambience.advance(delta,on_board and phase=="place" and not arrival and not side_open and not modal.visible and not help.visible and not dock.details.visible and tr_t0<0)
+	if first_light_pending and not arrival and on_board and tr_t0 < 0 and not modal.visible and not msg.visible:
 		first_light_pending = false
 		if phase == "place" and map.doms.is_empty(): sfx.play("guide_light",-14.)
 	if map.is_empty():
@@ -4216,6 +4306,8 @@ func _process(delta: float) -> void:
 	board.shake = sh
 	update_layout(delta, at, animating)
 	board.update_frame(at, animating, now / 1000.0)
+	if arrival and arrival.advance(delta,sfx):
+		finish_arrival()
 	update_hints()
 	if inspect_e != null:
 		if down == null or phase != "place" or title.visible or side_open or modal.visible or help.visible:
@@ -4296,7 +4388,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 		# 좌우 반전 시 보관함 폭이 같아도 전체 화면 설명창의 원점은 바뀐다.
 		dock.details.position.x = -left
 		dock.details.queue_redraw()
-	dock.position = Vector2(left, vp.y - dh)
+	dock.position = Vector2(left, vp.y - (roundf(dh*arrival.tray) if arrival else dh))
 	dock.size = Vector2(vp.x - left - right, DOCK_H)
 	if help.visible and book:
 		var center := help.get_child(1) as CenterContainer
@@ -4336,7 +4428,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	res_tab.size = Vector2.ZERO
 	res_tab.position = Vector2(vp.x - right - res_tab.get_combined_minimum_size().x - 2, vp.y / 2.0 - 14)
 	cam_btn.visible = cam_man != null
-	cam_box.visible = dock.visible and not dock.details.visible and dock_t > 0.5 and not side_open and not res_panel.visible
+	cam_box.visible = not arrival and dock.visible and not dock.details.visible and dock_t > 0.5 and not side_open and not res_panel.visible
 	cam_box.size = Vector2.ZERO
 	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(1 + right, dh + 2)
 	# 카메라 목표: 기본은 판 전체가 화면에 꽉 차게
@@ -4519,7 +4611,7 @@ func draw_first_guide() -> void:
 			overlay.draw_line(a,a-Vector2(i*9,0),Color("ffdd76"),2)
 			overlay.draw_line(a,a-Vector2(0,k*7),Color("ffdd76"),2)
 func _draw_overlay() -> void:
-	if map.is_empty() or title.visible:
+	if arrival or map.is_empty() or title.visible:
 		return
 	var now := clock
 	var animating := anim != null
@@ -4942,6 +5034,8 @@ func _input(ev: InputEvent) -> void:
 	if generating or repeated_next_tap(ev):
 		get_viewport().set_input_as_handled()
 		return
+	if arrival and ((ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed) or ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel")):
+		finish_arrival()
 	var cinematic = gate_memory if gate_memory else story
 	if cinematic != null:
 		get_viewport().set_input_as_handled()

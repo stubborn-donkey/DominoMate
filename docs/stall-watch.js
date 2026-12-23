@@ -90,6 +90,11 @@
 
     window.dominoWatch = {
         start,
+        stop() {
+            enabled = false;
+            last = null;
+            save();
+        },
         tick(version, mode, level, phase, board, action, destination) {
             if (!enabled || document.hidden) return;
             check();
