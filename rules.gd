@@ -1756,12 +1756,10 @@ static func gen_level(i: int) -> Dictionary:
 # 막힌 줄만 LINE_TRIES번까지 다시 해 봐서, 처음부터 다시 만들 때보다 같은 시간에 10배쯤 많은 맵이 나옴
 #  그래서 고를 장 수(want)를 다 채우고도 폰 웹에서 화면이 오래 멈추지 않음
 const LINE_TRIES := 10
-const GEN_TRIES := 600
+const GEN_TRIES := 200
 # 여러 장 만들어 보고 가장 어려운 맵 (못 만들면 null)
 static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int):
-	var want := mini(4 + lap * 4, 24)
-	if cfg.get("boss", false):
-		want *= 2   # 보스 맵은 서로 비슷비슷해서, 더 많이 만들어 봐야 어려운 맵이 나옴
+	var want := mini(8 + lap * 8, 32)   # 시작점을 3개로 줄여도 쉬워지지 않게 넉넉히 만들어 보고 고름
 	var best = null
 	var best_sc := -1
 	var got := 0
@@ -1835,8 +1833,11 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 		# 보스 최소 체력 = 보스로 가는 줄 수 + 약점을 찌르는 횟수(2번까지). 1바퀴 보스는 3까지만
 		#  속성 도미노가 없으면 약점을 못 찌르니 줄 수까지만 (안 맞추면 맵이 절대 안 만들어짐)
 		if c.has("boss_lines"):
-			var els := sub.filter(func(p): return p.el != "").size()
-			c.bhp_min = c.boss_lines + mini(els, 2 if lap > 0 else 1)
+			var els := {}   # 약점은 맞을 때마다 다른 속성으로 바뀌니 속성 "종류" 수를 셈
+			for p in sub:
+				if p.el != "":
+					els[p.el] = true
+			c.bhp_min = c.boss_lines + mini(els.size(), 2 if lap > 0 else 1)
 		var r = gen_best(st, c, sub, relics, lap) if lap > 0 else _gen_first(st, c, sub, relics)
 		if r != null:
 			# 정답의 도미노 번호를 골라 둔 목록 번호 → 실제 가방 번호로 바꿈
