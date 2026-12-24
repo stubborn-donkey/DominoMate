@@ -14,6 +14,7 @@ var note: String
 var star_won := false
 var t := 0.0
 var last_gain := 0
+var paid := false   # 전멸이면 재도전이 없으니 바로 합산. 아니면 다음으로 넘어갈 때 받으므로 지갑은 그대로 보여 줌
 
 func setup_round(game, settlement: Dictionary) -> void:
 	g = game
@@ -35,6 +36,7 @@ func setup_round(game, settlement: Dictionary) -> void:
 	result = {game=g,earned=0,failed=false,caption="STAGE %d"%g.stage,heading="체크메이트" if clear else ""}
 	if not clear:
 		load_portraits()
+	paid = clear
 	if clear:
 		var effects := PackedStringArray()
 		if outcome.pearl: effects.append(tr("진주"))
@@ -86,7 +88,7 @@ func _process(dt):
 	elif final_hp > g.hp and previous < HEART_HEAL_START and t >= HEART_HEAL_START:
 		g.sfx.play("heart_heal")
 	var gain := roundi(outcome.gain*smoothstep(.35,.85,t))
-	if gain != last_gain:
+	if paid and gain != last_gain:
 		g.sfx.play("coin",-10.0,1.0+.2*t)
 		last_gain = gain
 	queue_redraw()
@@ -116,16 +118,24 @@ func _draw():
 		else:
 			label(tr("남은 기물 %d개") %standing.size(),106,14,"ffedcb")
 		draw_health(114)
-	box(106,144,1,20,"694e53")
+	var divider := 106
 	var coin = g.icon_tex("coin2")
 	draw_texture(coin,Vector2(26,148))
 	var wallet := str(g.coins+last_gain)
 	draw_string(g.font,Vector2(42,159),wallet,HORIZONTAL_ALIGNMENT_LEFT,32,14,Color("ffda70"))
 	if outcome.gain:
 		var offset: int = g.font.get_string_size(wallet,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-		draw_string(g.font,Vector2(45+offset,159),"(+%d)"%outcome.gain,HORIZONTAL_ALIGNMENT_LEFT,40,12,Color("e0bd91"))
-	draw_string(g.font,Vector2(109,159),tr("+%d점") %points,HORIZONTAL_ALIGNMENT_CENTER,77,14,Color("86eed6"))
-	for i in mini(4,outcome.gain):
+		var gain_text := tr("다음 +%d") if not paid and final_hp > 0 else "(+%d)"
+		gain_text = gain_text%outcome.gain
+		# 코인이 두 자리면 글이 길어지므로 가운데 줄을 오른쪽으로 민다
+		divider = maxi(divider,49+offset+roundi(g.font.get_string_size(gain_text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x))
+		draw_string(g.font,Vector2(45+offset,159),gain_text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("e0bd91") if paid else Color("a99bb3"))
+	box(divider,144,1,20,"694e53")
+	var score := tr("+%d점") %points
+	var room := 186-divider-3
+	var px := 14 if g.font.get_string_size(score,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x <= room else 12
+	draw_string(g.font,Vector2(divider+3,159),score,HORIZONTAL_ALIGNMENT_CENTER,room,px,Color("86eed6"))
+	for i in mini(4,outcome.gain) if paid else 0:
 		var u := (t-.18-i*.075)/.39
 		if u>0 and u<1:
 			draw_texture(coin,Vector2(42-16*u,99+49*u-19*sin(PI*u)).round())

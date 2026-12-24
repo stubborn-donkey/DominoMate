@@ -1980,3 +1980,6 @@ msgstr "Lose the First Try star"
 
 msgid "나머지 별 2개는 획득 가능"
 msgstr "You can still earn the other 2 stars"
+
+msgid "다음 +%d"
+msgstr "Next +%d"
