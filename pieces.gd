@@ -175,6 +175,15 @@ static func build(type: String, element: String = "default") -> Node3D:
 		"pawn": _part(r,lathe(BASE+PAWN),c)
 	return r
 
+# 약점이 바뀐 보스: 속성 색으로 칠한 부분(몸과 왕관 보석)만 새 색으로 바꾼다
+static func recolor(root: Node3D, from: String, to: String) -> void:
+	var old := mat(Rules.EL[from].c)
+	var fresh := mat(Rules.EL[to].c)
+	for ch in root.get_children():
+		if ch.has_meta("base_material") and ch.get_meta("base_material") == old:
+			ch.set_meta("base_material", fresh)
+			ch.material_override = fresh
+
 # 맞았을 때 하얗게 / 원래 색으로
 static func set_flash(root: Node3D, on: bool, chipped := false) -> void:
 	for ch in root.get_children():

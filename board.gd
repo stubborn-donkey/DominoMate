@@ -1409,6 +1409,15 @@ func place_domino(node: Node3D, x: float, y: float, dir: int, th: float) -> void
 	(node.get_node("tilt") as Node3D).rotation = Vector3(0, 0, -th)
 
 # ----- 움직이는 것들 (도미노, 적, 구슬) 다시 만들기 -----
+# 지금 화면에 보여 줄 보스의 약점. 밀기 계산은 연쇄가 끝난 결과까지 한 번에 나오므로,
+# 연쇄 중에는 이 시각(at)까지 맞은 횟수만 세어 약점을 고른다. 쓰러뜨리는 타격부터는 색을 그대로 둔다.
+static func shown_weak(e: Dictionary, at: float, animating: bool) -> String:
+	if not animating or not e.has("cyc") or not e.has("hits"):
+		return e.get("weak", "")
+	var until: float = e.get("deadT", INF)
+	var pending: int = e.hits.filter(func(h): return h.t > at or h.t >= until).size()
+	return e.cyc[posmod(e.hn - pending, e.cyc.size())]
+
 func build_dynamic() -> void:
 	clear(dyn)
 	# 정답 보기 반투명 도미노도 dyn 안에 있어서 같이 지워짐 → 목록을 비우고, 켜져 있었으면 아래에서 다시 그림
@@ -1429,6 +1438,7 @@ func build_dynamic() -> void:
 		var s := Pieces.queen(Sprites.elem(e)) if mid else Pieces.build(e.type, Sprites.elem(e) if e.type=="boss" else element)
 		var big: bool = e.type == "boss"
 		s.set_meta("sz", 0.0)
+		s.set_meta("weak", Sprites.elem(e))
 		dyn.add_child(s)
 		# 발밑 동그란 그늘
 		var sh := disc(s, 0.5 if big else 0.32, 0.01, Vector3.ZERO, Color(0, 0, 0, 0.35))
@@ -2028,17 +2038,23 @@ func update_frame(at: float, animating: bool, now: float) -> void:
 		fc.position = s.position + Vector3(0, Pieces.height(e.type) + 0.30 + bob, 0)
 		fc.visible = false   # 머리 위 V자 표시는 뺌 (사용자 결정 12-13). 속성은 발밑 빛 고리로
 		# 몸 전체 색은 면역, 킹의 발밑 고리는 현재 약점이다.
-		ring.visible = not e.get("dead", false) and e.type == "boss" and Sprites.elem(e) != ""
+		var weak := shown_weak(e, at, animating) if e.type == "boss" else ""
+		ring.visible = (not e.get("dead", false) or (animating and at < e.deadT)) and weak != ""
 		if ring.visible:
 			var rm: StandardMaterial3D = ring.material_override
 			var pulse := 0.5 + 0.5 * sin(Engine.get_process_frames() * 0.08 + i)
 			rm.albedo_color.a = 0.65 + 0.35 * pulse
 			((ring.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.18 + 0.17 * pulse
-		# 보스는 약점이 바뀌면 눈·고리 색도 바뀜
-		if e.type == "boss":
-			var el := Sprites.elem(e)
-			fc.material_override = Sprites.face_mat(el)
-			(ring.material_override as StandardMaterial3D).albedo_color = Sprites.elem_color(el)
+		# 보스는 약점이 바뀌면 몸·눈·고리 색도 바뀜
+		if e.type == "boss" and s.get_meta("weak") != weak:
+			Pieces.recolor(s, s.get_meta("weak"), weak)
+			Pieces.set_flash(s, flash, chipped)
+			s.set_meta("weak", weak)
+			fc.material_override = Sprites.face_mat(weak)
+			var col := Sprites.elem_color(weak)
+			for part in [ring, ring.get_child(0)]:
+				var rmat: StandardMaterial3D = part.material_override
+				rmat.albedo_color = Color(col, rmat.albedo_color.a)
 	for i in ball_nodes.size():
 		var b: Dictionary = m.balls[i]
 		var mi: MeshInstance3D = ball_nodes[i]
