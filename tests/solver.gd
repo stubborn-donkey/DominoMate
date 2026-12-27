@@ -134,7 +134,7 @@ func piece_cells(e: Dictionary, v: Vector2i, s, t: float) -> Array:
 		"knight":
 			var r := []
 			for a in Rules.knight_cells(v):
-				if not s.knight_blocked(p, a, t):
+				if Rules.knight_obstacle(m, p, a, s.door_open(t + 0.4)) == Vector2i.ZERO:
 					r.append(p + a)
 			return r
 		"rook":
