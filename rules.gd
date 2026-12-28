@@ -1823,43 +1823,30 @@ static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, 
 			break
 	return best
 
-# ===== 도전 모드 필요 도미노 수 (사용자 결정 12-19) =====
-#  가방이 크든 작든 판마다 "정답에 쓰는 내 도미노 수"는 스테이지 번호로 정해져요.
-#  가방에 남는 도미노는 여유분(실수해도 되는 몫), 모자라면 코인으로 캡슐을 사서 채워야 해요.
-#  NEED_TABLE[i] = (i+1)번째 판. 표가 끝나면 2판마다 +1, NEED_MAX에서 멈춤
-const NEED_TABLE := [3, 3, 4, 4, 5, 5, 6, 6, 7]   # 1바퀴 (9번째 = 보스)
-const NEED_STEP := 2     # 2바퀴부터는 2판마다 +1 (12-19 사용자: 더 가파르게)
-const NEED_MAX := 16     # 이보다 많으면 판이 너무 빽빽해서 맵이 잘 안 만들어져요
-const SHOP_PIECES := 3   # 상점 캡슐 하나로 "확실히" 얻는 도미노 수 (꾸러미는 3~5개, 적게 잡음)
+# 도전 모드의 정답 길이. 코인·체력·보유량과 무관하고 더 짧은 해법도 허용한다.
+const NEED_TABLE := [
+	3,3,4,4,5,5,6,6,7,
+	8,8,9,10,10,11,11,11,12,
+	13,13,14,14,15,15,15,16,16
+]
 
 static func need_curve(stage: int) -> int:
-	if stage <= NEED_TABLE.size():
-		return NEED_TABLE[stage - 1]
-	@warning_ignore("integer_division")
-	var up := (stage - NEED_TABLE.size() - 1) / NEED_STEP + 1
-	return mini(NEED_TABLE[-1] + up, NEED_MAX)
+	return NEED_TABLE[clampi(stage - 1, 0, NEED_TABLE.size() - 1)]
 
-# 이 판에 쓸 수 있는 도미노 수 = 가방(노말 테마는 기본 블럭만) + 가진 코인으로 살 수 있는 만큼
+# 생성기에 투입할 수 있는 손패. 노말의 추가 2칸 배치는 플레이 중에 허용한다.
 static func usable_pieces(th: String, hand: Array) -> Array:
 	if th == "normal":
 		return hand.filter(func(p): return p.k == "n" and p.el == "")
 	return hand.duplicate()
 
-static func buyable(coins: int, cost: int) -> int:
-	@warning_ignore("integer_division")
-	return coins / cost * SHOP_PIECES
-
-# 실제로 이 판에 필요한 개수: 곡선 값, 단 가방 + 살 수 있는 수를 넘지 않게
-static func need_for(stage: int, th: String, hand: Array, coins: int, cost: int) -> int:
-	var have := usable_pieces(th, hand).size() + buyable(coins, cost)
-	return clampi(need_curve(stage), 1, maxi(1, have))
-
-# 필요 개수(need)만큼 도미노를 골라 맵 만들기. 가방이 모자라면 모자란 수만큼 "가방에 없는 기본 도미노"를 넣어 만들어요
-#  (그 몫은 판 중에 캡슐을 사서 채워야 깰 수 있음). 잘 안 만들어지면 1개씩 줄여 봄
+# 손패가 부족한 칸도 기본 블록으로 정답을 검증한다. 실제 지급은 하지 않는다.
 static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary, lap: int, need: int):
 	var te: String = THE.get(cfg0.th, "")
 	var pool := usable_pieces(cfg0.th, hand)
-	for n in range(need, maxi(0, need - 3), -1):
+	var n := need
+	# 같은 개수로만 다시 구성한다. 프레임 사이의 다른 난수 사용과 분리한다.
+	for attempt in 3:
+		if attempt > 0: seed(hash([st,lap,hand,need,attempt]))
 		var sub := []
 		var rest := pool.duplicate()
 		rest.shuffle()
@@ -1992,12 +1979,10 @@ static func gen_slow(st: int, hand: Array, relics: Dictionary, lap: int = 0, nee
 		cfg.lv = 9 + lap * 4
 		if cfg.get("boss", false):
 			cfg.bhp_min = 3 + lap
-	cfg.ch = maxi(1, mini(cfg.ch, hand.size()))
-	# 필요 개수가 정해져 있으면 (도전 모드, 사용자 결정 12-19): 정답이 딱 그 개수만큼 내 도미노를 씀
 	if need > 0:
-		var r_need = await gen_need(st, cfg, hand, relics, lap, need)
-		if r_need != null:
-			return r_need
+		var exact_map = await gen_need(st, cfg, hand, relics, lap, need)
+		return exact_map if exact_map != null else {}
+	cfg.ch = maxi(1, mini(cfg.ch, hand.size()))
 	if lap > 0:
 		var want := mini(4 + lap * 4, 24)   # 몇 장 만들어 보고 고를지
 		var best = null
