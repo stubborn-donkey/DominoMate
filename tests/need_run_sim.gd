@@ -1,4 +1,4 @@
-# 도전 모드 한 판씩 흉내 내기: 정답대로만 둔다고 치고 가방·코인이 곡선을 따라가는지 봄
+# 이전 고정가 경제 비교용 (현재 실험은 challenge_supply_sim.gd). 한 판씩 흉내 내기: 정답대로만 둔다고 치고 가방·코인이 곡선을 따라가는지 봄
 #  매 판: 필요 개수만큼 쓰고, 처치+2 코인, 판 보상 캡슐(셋 중 도미노가 가장 많은 것)
 #  가방이 모자라면 코인 4개로 상점 캡슐을 삼 (1칸 꾸러미 기준 4개)
 # 실행: godot --headless --script res://tests/need_run_sim.gd  (RUNS=횟수, TO=마지막 스테이지)
@@ -26,14 +26,14 @@ func _init() -> void:
 		for stage in range(1, TO + 1):
 			var slot := (stage - 1) % 9 + 1
 			var lap := (stage - 1) / 9
-			if hand < 2: hand += 2   # main.gd start_stage 와 같은 지원
+			if hand < 2: hand += 2   # 이전 수량 지원
 			if slot == 9: hand = maxi(hand, 8)
 			var h := []
 			for i in hand: h.append({k = "n", el = "", id = i})
 			var th: String = Rules.STAGES[slot - 1].th
 			var te: String = Rules.THE.get(th, "")
 			if te != "": h[0].el = te
-			var need := Rules.need_for(stage, "x", h, coins, 4)
+			var need := mini(Rules.need_curve(stage), hand + floori(coins/4.0)*3)
 			var m := Rules.gen(slot, h, {}, lap, need)
 			var kills: int = m.enemies.size() if not m.is_empty() else 0
 			var buys := 0

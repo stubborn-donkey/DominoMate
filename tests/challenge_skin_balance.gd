@@ -7,7 +7,7 @@ class Trial extends "res://main.gd":
 	func tele_board_start(_extra: Dictionary) -> void: pass
 
 	func draw_pack(free: bool) -> void:
-		if not free: coins -= COST
+		if not free and not pay_capsule(): return
 		cap_th = Rules.STAGES[stage % 9 if free else slot()-1].th
 		var options := capsule_options()
 		# Prefer a relic from free capsules, otherwise take the most basic pieces.
@@ -29,7 +29,7 @@ class Trial extends "res://main.gd":
 		for line in map.sol:
 			for d in line:
 				var idx := hand.find_custom(func(p): return pk(p) == pk(d.p))
-				while idx < 0 and coins >= COST:
+				while idx < 0 and coins >= capsule_price():
 					draw_pack(false)
 					idx = hand.find_custom(func(p): return pk(p) == pk(d.p))
 				if idx < 0:

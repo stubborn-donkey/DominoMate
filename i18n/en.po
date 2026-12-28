@@ -2322,3 +2322,36 @@ msgstr "Try: %s · drag to aim"
 
 msgid "도미노"
 msgstr "Domino"
+
+msgid "캡슐 %d코인부터 · 1장 선택"
+msgstr "From %d coins · Pick 1 card"
+
+msgid "다음 뽑기 %d코인"
+msgstr "Next draw %d coins"
+
+msgid "도미노 %d개 권장"
+msgstr "Suggested %d dominoes"
+
+msgid "도미노 부족"
+msgstr "Out of dominoes"
+
+msgid "놓을 도미노가 없어 남은 적의 피해를 받습니다."
+msgstr "No playable dominoes. Take damage from the remaining pieces?"
+
+msgid "정산"
+msgstr "Settle"
+
+msgid "첫 4기는 1기당 1코인 · 이후 2기당 1코인"
+msgstr "First 4: 1 coin each, then 1 per pair"
+
+msgid "전멸 +2코인 · 다음 판 무료 보상 1장"
+msgstr "Clear all: +2. Free card on advance."
+
+msgid "판마다 캡슐 4→5→6→7→8코인"
+msgstr "Draws per board: 4, 5, 6, 7, then 8"
+
+msgid "다시 하기 %d코인  ·  힌트 %d코인"
+msgstr "Retry: %d coins  ·  Hint: %d coins"
+
+msgid " · 잔액 %d코인"
+msgstr " · %d coins left"

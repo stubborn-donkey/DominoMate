@@ -141,7 +141,7 @@ func draw_reward(p,i):
 	if flight>=0:
 		var q:=clampf((flight-.08*i/maxi(1,pieces.size()-1))/.31,0,1)
 		if q>=1: return
-		pos=pos.lerp(destination.global_position-global_position+Vector2(6,14),q)
+		pos=pos.lerp(destination.global_position-global_position+destination.size*0.5,q)
 		pos.y-=sin(q*PI)*26
 		zoom*=1-.8*q
 	else:

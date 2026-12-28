@@ -60,7 +60,8 @@ static func outcome(owned: Dictionary, run: Dictionary, lap: int, hp: int, maxim
 	if owned.has("coin"): bonus.coin = 1
 	if owned.has("gear") and fallen >= 8: bonus.gear = 1
 	if owned.has("bounty") and kills >= 3: bonus.bounty = 2
-	var gain := kills + (2 if damage == 0 else 0)
+	@warning_ignore("integer_division")
+	var gain := mini(4, kills) + maxi(kills - 4, 0) / 2 + (2 if damage == 0 else 0)
 	for amount in bonus.values(): gain += amount
 	var pearl := owned.has("pearl") and water and hp < maximum and not spent(run,"pearl",lap)
 	var shield := owned.has("shield") and damage >= 2 and not spent(run,"shield",lap)

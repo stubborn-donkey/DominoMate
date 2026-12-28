@@ -5,7 +5,8 @@
 extends Node
 
 const STEP := 560.0    # 연쇄 1박자 = 0.56초
-const COST := 4        # 블럭 더 뽑기 값
+const COST := 4
+const MAX_CAPSULE_PRICE := 8
 const HINT_COST := 2   # 도전 모드 힌트 값 (코인): 정답의 첫 도미노 하나를 보여 줌
 const SafeFile = preload("res://safe_file.gd")
 const RUN_PATH := "user://run.save"   # 도전 모드 중간 저장 (앱을 꺼도 이어하기)
@@ -510,7 +511,9 @@ func reveal_new_hint(nxt: Array) -> void:
 	update_hints()
 	sfx.play("hint")
 	var piece: Dictionary = map.sol[nxt[0]][nxt[1]].p
-	say(tr("힌트   ·   ") + Rules.pname(piece))
+	var note := tr("힌트   ·   ") + Rules.pname(piece)
+	if mode == "challenge": note += tr(" · 잔액 %d코인") % coins
+	say(note)
 	ui()
 	dock.reveal_hint(pk(piece))
 
@@ -740,30 +743,15 @@ func start_stage() -> void:
 	stall_watch.mark(self,"next_challenge","c%d" % stage)
 	tele_visit_end("next")
 	var note := ""
-	if hand.size() < 2:
-		add_piece("n", "")
-		add_piece("n", "")
-		note = tr(" 도미노 부족: 기본 도미노 2개 지원")
-	if is_boss() and hand.size() < 8:
-		while hand.size() < 8:
-			add_piece("n", "")
-		note += tr(" 보스전: 기본 도미노 8개까지 채움")
-	# 테마 판에는 테마 속성 도미노를 최소 1개 보장
+	# 새 맵에서만 구매 횟수를 초기화한다. 다시하기와 이어하기는 이 함수를 거치지 않는다.
+	run.shop_draws = 0
 	var th: String = Rules.STAGES[slot() - 1].th
-	# 노말 테마는 기본 블럭만 쓰니까, 기본 블럭이 4개보다 적으면 채워 줌
-	if th == "normal":
-		var nb := hand.filter(func(p): return p.k == "n" and p.el == "").size()
-		if nb < 4:
-			for j in 4 - nb:
-				add_piece("n", "")
-			note += tr(" 노말 테마: 기본 블럭 %d개 받음") % (4 - nb)
 	var te: String = Rules.THE.get(th, "")
 	if te != "" and not hand.any(func(p): return p.el == te):
 		add_piece("n", te)
 		note += tr(" %s 테마: %s 도미노 1개 받음") % [tr(Rules.TNAME[th]), tr(Rules.EL[te].n)]
 	sort_hand()
-	# 필요 도미노 수는 스테이지 번호로 정함 (가방 + 지금 코인으로 살 수 있는 수를 넘지 않게)
-	var need := Rules.need_for(stage, th, hand, coins, COST)
+	var need := Rules.need_curve(stage)
 	var map_seed := randi()
 	stall_watch.mark(self,"generate","c%d" % stage)
 	seed(map_seed)
@@ -1197,8 +1185,6 @@ func reset_stage() -> void:
 			say("처음 상태로 되돌림")
 	elif mode == "arena":
 		say("처음 상태로 되돌림")
-	else:
-		say(tr("처음 상태로, 코인 -%d") % retry_price() if retry_price() else "무료 다시 하기")
 	ui()
 
 # 다시 하기 (스테이지 모드는 공짜, 도전 모드는 코인 RETRY_COST개)
@@ -1234,6 +1220,7 @@ func retry() -> void:
 	if cost == 0:
 		RelicRules.consume(run,"hourglass")
 		rail.notify_effect("hourglass","무료 재시도")
+	say((tr("처음 상태로, 코인 -%d") % cost if cost else tr("무료 다시 하기")) + tr(" · 잔액 %d코인") % coins)
 	run.retries += 1
 	save_run("stage")
 	if not hint_list.is_empty():
@@ -1367,12 +1354,27 @@ static func find_push_starts(m: Dictionary) -> Array:
 			a.append(i)
 	return a
 
+func no_challenge_move() -> bool:
+	if mode != "challenge" or coins >= capsule_price(): return false
+	if map.doms.any(func(d): return not d.get("fixed", false)): return false
+	if map.theme != "normal": return hand.is_empty()
+	return not hand.any(func(p): return p.el == "" and p.k != "split")
+
 func try_push() -> void:
 	finish_arrival()
 	if phase != "place":
 		return
 	var ds := push_starts()
 	if ds.is_empty():
+		if no_challenge_move():
+			show_modal("도미노 부족", "놓을 도미노가 없어 남은 적의 피해를 받습니다.", [
+				["취소",close_modal], ["정산",func():
+					close_modal()
+					if phase != "place" or not no_challenge_move(): return
+					tele_push()
+					save_run("pushed")
+					end_stage()]])
+			return
 		# 밀 도미노가 없음: 글만으로는 놓치기 쉬워서, PUSH 버튼을 흔들고 밀기 칸을 반짝임
 		# 돌리면 도트가 뭉개져서 좌우로 2점씩 흔듦
 		if push_shake: push_shake.kill()
@@ -4069,7 +4071,7 @@ func build_title() -> void:
 	mode_card(hb, "도전", "무작위 8판\n뒤 보스전", [
 		"무작위 8판 후 보스 등장",
 		"남은 적마다 체력 1 감소 (보스는 3)",
-		"캡슐 %d코인 · 나온 카드 중 1장 선택",
+		"캡슐 %d코인부터 · 1장 선택",
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
 	mode_card(hb, "메이트 아레나", "맵을 만들어\n코드로 교환", [], open_arena, "arena")
@@ -4419,20 +4421,28 @@ func capsule_reward(kind: String) -> Dictionary:
 		_:
 			return {items = [["n", r_el3()], ["n", ""], ["n", ""], ["n", ""], ["n", ""]], rar = "1칸 꾸러미", cc = Color("#a8dbc6")}
 
+func capsule_price() -> int:
+	return mini(MAX_CAPSULE_PRICE, COST + int(run.get("shop_draws", 0)))
+
+func pay_capsule() -> bool:
+	var price := capsule_price()
+	if coins < price: return false
+	coins -= price
+	run.shop_draws = int(run.get("shop_draws", 0)) + 1
+	return true
+
 func gacha(mode: String) -> void:
 	if mode == "shop":
-		if coins < COST:
-			return
-		coins -= COST
+		if not pay_capsule(): return
 		if visit_on: record.draws += 1
 		ui()
 	# 다음에 할 판의 테마 (보스가 살아 있으면 같은 판 다시)
-	var nxt := stage + 1 if mode == "free" and not (is_boss() and map.enemies.any(func(e): return e.type == "boss" and not e.get("dead", false))) else stage
+	var nxt := stage + 1 if mode == "free" and not (is_boss() and boss_survived()) else stage
 	var idx := (nxt - 1) % 9
 	cap_th = Rules.STAGES[idx].th
-	show_capsules(mode,capsule_options())
+	show_capsules(mode,capsule_options(),nxt)
 
-func show_capsules(mode: String, opts: Array) -> void:
+func show_capsules(mode: String, opts: Array, nxt: int) -> void:
 	capsule_cards.clear()
 	clear_modal("스테이지 보상" if mode == "free" else "캡슐 뽑기")
 	var banner := modal_box.get_child(-1) as Label
@@ -4440,27 +4450,45 @@ func show_capsules(mode: String, opts: Array) -> void:
 	banner.custom_minimum_size.y = 22
 	banner.draw.connect(MenuArt.heading.bind(banner, font_bold, banner.text))
 	banner.text = ""
-	add_text("다음 판에 가져갈 카드 한 장을 고르세요" if mode == "free" else tr("%d코인 사용   ·   원하는 보상을 하나 고르세요") % COST)
-	(modal_box.get_child(-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	modal_box.add_child(row)
 	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.alignment = BoxContainer.ALIGNMENT_BEGIN
 	footer.add_theme_constant_override("separation", 8)
 	modal_box.add_child(footer)
-	var bag: TextureRect
-	for key in ["chest","heart","coin2"]:
-		var icon := TextureRect.new()
-		icon.texture = icon_tex(key)
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		footer.add_child(icon)
-		if key=="chest": bag=icon
-		var amount := res_label({"chest":str(hand.size()),"heart":"%d/%d"%[hp,max_hp],"coin2":str(coins)}[key], Color("ffe5ba"))
-		amount.custom_minimum_size = Vector2(40,21)
+	var domino := preload("res://domino_icon.gd").new()
+	domino.custom_minimum_size = Vector2(18,21)
+	domino.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	domino.draw.connect(func():
+		domino.draw_set_transform(Vector2.ZERO, 0, Vector2(0.75,0.75))
+		domino.draw_piece({k="n",el=""},10,26))
+	footer.add_child(domino)
+	for key in ["domino","heart","coin2"]:
+		if key != "domino":
+			var icon := TextureRect.new()
+			icon.texture = icon_tex(key)
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			footer.add_child(icon)
+		var amount := res_label({"domino":str(hand.size()),"heart":"%d/%d"%[hp,max_hp],"coin2":str(coins)}[key], Color("ffe5ba"))
+		amount.custom_minimum_size = Vector2(32,21)
 		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		footer.add_child(amount)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	details.alignment = BoxContainer.ALIGNMENT_CENTER
+	details.add_theme_constant_override("separation", 0)
+	footer.add_child(details)
+	var note := tr("다음 뽑기 %d코인") % capsule_price()
+	if mode == "free":
+		var heading := res_label(("NEXT " if nxt > stage else "") + stage_name(nxt), Color("ffda8c"), 16)
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		details.add_child(heading)
+		note = tr("도미노 %d개 권장") % Rules.need_curve(nxt)
+	var info := res_label(note, Color("c9b5a2"), 11)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	details.add_child(info)
 	gacha_lock = false
 	var n_opt := opts.size()
 	for i in n_opt:
@@ -4496,7 +4524,7 @@ func show_capsules(mode: String, opts: Array) -> void:
 			var tw1 := b.create_tween()
 			tw1.tween_property(b, "position:y", b.position.y - 4.0, 0.08)   # 크기 대신 위로 톡 (점 크기 유지)
 			if o.has("items"):
-				tw1.tween_callback(card.collect.bind(bag))
+				tw1.tween_callback(card.collect.bind(domino))
 				tw1.tween_interval(CapsuleCard.FLIGHT)
 			else:
 				tw1.tween_interval(0.3)
@@ -6269,7 +6297,7 @@ func build_side() -> void:
 	var capsule := capsule_tex(Color("#ff6552"), 24)
 	shop_btn.draw.connect(func():
 		var down := 1 if shop_btn.button_pressed else 0
-		var ready := coins >= COST and phase == "place"
+		var ready := coins >= capsule_price() and phase == "place"
 		var w := int(shop_btn.size.x)
 		if ready:
 			shop_btn.draw_rect(Rect2(2,2+down,w-4,3),Color("#a6f8d3"))
@@ -6281,14 +6309,14 @@ func build_side() -> void:
 		shop_btn.draw_texture(capsule,Vector2(13,2+down))
 		shop_btn.draw_string(font_bold,Vector2(0,19+down),tr("캡슐 뽑기"),HORIZONTAL_ALIGNMENT_CENTER,w,11,
 				Color("#152429") if ready else Color("#fff0d4"))
-		draw_price(shop_btn, COST, down))
+		draw_price(shop_btn, capsule_price(), down))
 	shop_btn.pressed.connect(func():
 		if phase != "place":
 			return
-		if coins >= COST:
+		if coins >= capsule_price():
 			gacha("shop")
 		else:
-			say(tr("코인 부족 (필요 %d, 보유 %d)") % [COST, coins]))
+			say(tr("코인 부족 (필요 %d, 보유 %d)") % [capsule_price(), coins]))
 	relic_row = HBoxContainer.new()
 	relic_row.add_theme_constant_override("separation", 2)
 	c1.add_child(relic_row)
@@ -6896,10 +6924,10 @@ func ui() -> void:
 	for k in relics:
 		rl.append("%s: %s" % [tr(RelicRules.info(k).n), tr(RelicRules.info(k).d)])
 	relic_lbl.text = "\n".join(rl) if rl.size() > 0 else "없음, 캡슐에서 획득"
-	var can := phase == "place" and coins >= COST
+	var can := phase == "place" and coins >= capsule_price()
 	var mint := [Color("#66dfba"),Color("#151421"),Color("#c3ffe4"),Color("#166555")]
 	var mint_hover := [Color("#85edc7"),Color("#151421"),Color("#efffdb"),Color("#22695c")]
-	shop_btn.accessibility_name = tr("캡슐 뽑기 %d코인") % COST
+	shop_btn.accessibility_name = tr("캡슐 뽑기 %d코인") % capsule_price()
 	shop_btn.tooltip_text = shop_btn.accessibility_name
 	shop_btn.add_theme_stylebox_override("normal", pix_box(mint if can else JADE))
 	shop_btn.add_theme_stylebox_override("hover", pix_box(mint_hover if can else JADE_H))

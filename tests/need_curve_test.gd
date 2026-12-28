@@ -30,7 +30,7 @@ func _init() -> void:
 		var th: String = Rules.STAGES[slot - 1].th
 		var te: String = Rules.THE.get(th, "")
 		var line := "STAGE %2d 곡선 %2d |" % [stage, Rules.need_curve(stage)]
-		for case in [[6, 0], [6, 12], [20, 0]]:   # [가방 수, 코인]
+		for case in [[0, 0], [6, 0], [6, 12], [20, 0]]:   # [가방 수, 코인]
 			var sum := 0.0
 			var vs := 0
 			var miss := 0
@@ -38,11 +38,7 @@ func _init() -> void:
 			for i in N:
 				var h := bag(case[0])
 				if te != "" and not h.any(func(p): return p.el == te): h.append({k="n", el=te, id=999})
-				if th == "normal":
-					var nb := h.filter(func(p): return p.k == "n" and p.el == "").size()
-					for j in maxi(0, 4 - nb): h.append({k="n", el="", id=900+j})
-				if slot == 9: while h.size() < 8: h.append({k="n", el="", id=500+h.size()})
-				var need := Rules.need_for(stage, th, h, case[1], 4)
+				var need := Rules.need_curve(stage)
 				var m := Rules.gen(slot, h, {}, lap, need)
 				if m.is_empty() or not m.has("need"):
 					miss += 1
@@ -56,4 +52,4 @@ func _init() -> void:
 			line += "  가방%d·코인%d → %.1f개(살 것 %d) 못맞춤%d %dms |" % [case[0], case[1], sum / maxf(1, N - miss), vs, miss, ms]
 		print(line)
 	print("못 맞춘 판 합계 ", bad)
-	quit()
+	quit(1 if bad else 0)
