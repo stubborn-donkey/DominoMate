@@ -11,5 +11,22 @@ service cloud.firestore {
         && request.resource.data.size() < 60;
       allow read, update, delete: if false;
     }
+    // 도전 랭킹 (rank.gd): 한 사람이 한 줄. 누구나 보고, 자기 줄만 올리고, 점수는 내려가지 않음
+    match /ranks/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function good(d) {
+        return d.keys().hasOnly(['name', 'stage', 'score']) && d.keys().hasAll(['name', 'stage', 'score'])
+          && d.name is int && d.name >= 0 && d.name < 100000
+          && d.stage is int && d.stage >= 1 && d.stage < 10000
+          && d.score is int && d.score > 0 && d.score < 10000000;
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 1000;
+      allow create: if mine() && good(request.resource.data);
+      allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
+      allow delete: if mine();
+    }
   }
 }

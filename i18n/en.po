@@ -2377,3 +2377,105 @@ msgstr "Ball"
 
 msgid "중립"
 msgstr "Fixed"
+
+msgid "도전 랭킹"
+msgstr "Challenge Ranking"
+
+msgid "닉네임 바꾸기"
+msgstr "New name"
+
+msgid "다시 시도"
+msgstr "Retry"
+
+msgid "순위 불러오기 실패"
+msgstr "Could not load ranking"
+
+msgid "순위 불러오는 중"
+msgstr "Loading ranking"
+
+msgid "순위"
+msgstr "Rank"
+
+msgid "닉네임"
+msgstr "Name"
+
+msgid "아직 등록된 기록 없음"
+msgstr "No scores yet"
+
+msgid "도전을 마치면 내 순위 표시"
+msgstr "Finish a challenge run to get ranked"
+
+msgid "%d위 밖"
+msgstr "Over %d"
+
+msgid "조용한"
+msgstr "Quiet"
+
+msgid "용감한"
+msgstr "Brave"
+
+msgid "느긋한"
+msgstr "Easygoing"
+
+msgid "성실한"
+msgstr "Earnest"
+
+msgid "엉뚱한"
+msgstr "Quirky"
+
+msgid "날쌘"
+msgstr "Swift"
+
+msgid "든든한"
+msgstr "Sturdy"
+
+msgid "졸린"
+msgstr "Sleepy"
+
+msgid "배고픈"
+msgstr "Hungry"
+
+msgid "수줍은"
+msgstr "Shy"
+
+msgid "당당한"
+msgstr "Proud"
+
+msgid "똑똑한"
+msgstr "Clever"
+
+msgid "신중한"
+msgstr "Careful"
+
+msgid "고집센"
+msgstr "Stubborn"
+
+msgid "유쾌한"
+msgstr "Jolly"
+
+msgid "차분한"
+msgstr "Calm"
+
+msgid "씩씩한"
+msgstr "Hearty"
+
+msgid "반짝이는"
+msgstr "Shiny"
+
+msgid "떠도는"
+msgstr "Wandering"
+
+msgid "외로운"
+msgstr "Lonely"
+
+msgid "행운의"
+msgstr "Lucky"
+
+msgid "꼼꼼한"
+msgstr "Tidy"
+
+msgid "수상한"
+msgstr "Shady"
+
+msgid "엄격한"
+msgstr "Strict"

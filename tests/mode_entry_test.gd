@@ -49,7 +49,7 @@ func run() -> void:
 		var action: Button
 		for b in cards[idx].find_children("*","Button",true,false):
 			if b.text == "?": help_button = b
-			else: action = b
+			elif b.text != "": action = b   # 글 없는 단추 = 도전 랭킹 트로피
 		help_button.pressed.emit()
 		assert(game.modal.visible and game.popup.buttons[0].text == "확인")
 		var guide = game.popup
@@ -76,7 +76,7 @@ func run() -> void:
 	assert(game.has_run_save())
 	game.mode_briefed.erase("challenge")
 	for button in cards[1].find_children("*","Button",true,false):
-		if button.text!="?": button.pressed.emit()
+		if button.text not in ["?",""]: button.pressed.emit()
 	assert(game.resume_panel and not game.popup)
 	game.back_pressed()
 	game.clear_run_save()
@@ -87,7 +87,7 @@ func run() -> void:
 		game.show_screen("modes")
 		for i in 3: await process_frame
 		for button in cards[idx].find_children("*","Button",true,false):
-			if button.text!="?": button.pressed.emit()
+			if button.text not in ["?",""]: button.pressed.emit()
 		assert(not game.modal.visible and game.tr_t0>=0)
 		for i in 60: await process_frame
 	print("PASS first entry, back, help, saved guide flags and repeat entry in both modes")

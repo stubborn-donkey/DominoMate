@@ -127,6 +127,7 @@ var pixel := true        # 도트 느낌 (3D를 절반 해상도로 + 계단 명
 var sfx: Sfx
 var first_light_pending := false
 var stall_watch := preload("res://web_stall.gd").new()
+var rank: Node   # 도전 랭킹 (rank.gd)
 var tele: Node   # 플레이 기록 보내기 (telemetry.gd, Firebase)
 var ui_root: Control
 var overlay: Control
@@ -212,6 +213,9 @@ func _ready() -> void:
 	tele = preload("res://telemetry.gd").new()
 	add_child(tele)
 	test_session = tele.testing
+	rank = preload("res://rank.gd").new()
+	add_child(rank)
+	rank.setup(self)
 	if not test_session: stall_watch.start(tele)
 	recover_stage_record()
 	load_lang()
@@ -521,6 +525,19 @@ func show_hint() -> void:
 	board.sol_only = hint_list.duplicate()
 	show_sol = true
 	board.show_solution(true)
+
+# 도전 랭킹 창: 모드 고르기와 도전 결과에서 엶
+func open_rank() -> void:
+	if modal.visible or tr_t0 >= 0: return
+	if title.visible: finish_mode_entry()
+	remove_popup()
+	modal_panel.hide()
+	var panel := preload("res://rank_panel.gd").new()
+	popup = panel
+	modal.get_child(1).add_child(panel)
+	panel.present(self)
+	modal.move_to_front()   # 도전 결과 창보다 위로
+	modal.show()
 
 func has_run_save() -> bool:
 	return not test_run_data.is_empty() if test_session else FileAccess.file_exists(RUN_PATH)
@@ -1868,7 +1885,7 @@ func back_pressed() -> void:
 	if logo_layer and logo_layer.visible:
 		return
 	if popup:
-		if title.visible or end_prompt: close_modal()
+		if title.visible or end_prompt or final_box: close_modal()
 		return
 	if help.visible:
 		help.hide()
@@ -1927,7 +1944,7 @@ func skip_anim() -> void:
 const ChallengeScore = preload("res://challenge_score.gd")
 const ChallengeResult = preload("res://challenge_result.gd")
 var run := ChallengeScore.new_run()
-var best := {stage = 0, kills = 0, chain = 0, clears = 0, score = 0}
+var best := {stage = 0, kills = 0, chain = 0, clears = 0, score = 0, score_stage = 0}   # score_stage = 최고 점수를 낸 도전의 단계
 var final_box: Control
 
 func run_over(_won: bool) -> void:
@@ -1944,8 +1961,11 @@ func run_over(_won: bool) -> void:
 		best.kills = maxi(run.kills, best.kills)
 		best.chain = maxi(run.chain, best.chain)
 		if not run.get("legacy", false):
-			best.score = maxi(score.total, best.score)
+			if score.total > best.score:
+				best.score = score.total
+				best.score_stage = stage
 	write_save()
+	if rank.unsent(): rank.refresh()
 	final_box = dim_layer()
 	var view := ChallengeResult.new()
 	final_box.get_child(1).add_child(view)
@@ -4340,6 +4360,19 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.offset_top = 5
 	q.offset_bottom = 32
 	qa.add_child(q)
+	if rec != "challenge": return
+	# 왼쪽 위 트로피: 누르면 도전 랭킹
+	var cup := ModeHelpButton.new()
+	cup.accessibility_name = "도전 랭킹"
+	cup.icon = icon_tex("trophy")
+	cup.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cup.focus_mode = Control.FOCUS_NONE
+	cup.pressed.connect(open_rank)
+	cup.offset_left = 5
+	cup.offset_right = 32
+	cup.offset_top = 5
+	cup.offset_bottom = 32
+	qa.add_child(cup)
 
 # 나무 테두리 안에 어두운 돌판 (시작화면 그림의 돌바닥·나무 상자 느낌)
 func slab(inner: Control, pad: Vector2) -> PanelContainer:
@@ -5734,6 +5767,7 @@ const ICON_PAL := {o = "#170d0e", r = "#e8323c", w = "#e5cfa1", y = "#f5c542", l
 	c = "#3aa0ff", a = "#9fe0ff", z = "#faf0ce",
 	x = "#803dc2", i = "#fff3ff"}   # x·i = 도전 별 가운데 보석
 const ICONS := {
+	trophy = [".ooooooooo.", "oolyyyyddoo", "oyolyyydoyo", "oyolyyydoyo", ".oolyyydoo.", "...olydo...", "....oyo....", "...oyydo...", "..ooooooo.."],
 	play = ["kk.....", "kkkk...", "kkkkkk.", "kkkkkkk", "kkkkkk.", "kkkk...", "kk....."],
 	book = ["ooooooooo", "okeeeeeeo", "okeyyyyeo", "okeeeeeeo", "okeyyyyeo", "okeeeeeeo", "okeeeeeeo", "ooooooooo", ".olllllll", ".oooooooo"],
 	gear = ["...ll...", ".l.ll.l.", "..llll..", "llloolll", "llloolll", "..llll..", ".l.ll.l.", "...ll..."],

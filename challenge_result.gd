@@ -22,8 +22,14 @@ func setup_view(game, old_best: Dictionary, summary: Dictionary) -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	for i in 2:
 		var btn = g.menu_btn("다시 도전" if i==0 else "처음 화면",i==1,g.leave_run_result.bind(i==0),self)
-		btn.position = Vector2(17+i*89,208)
-		btn.size = Vector2(87,39)
+		btn.position = Vector2(17+i*108,208)
+		btn.size = Vector2(68,39)
+	var cup = g.menu_btn("",true,g.open_rank,self)
+	cup.icon = g.icon_big("trophy")
+	cup.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cup.position = Vector2(87,208)
+	cup.size = Vector2(36,39)
+	cup.accessibility_name = "도전 랭킹"
 	for i in TABS.size():
 		var tab = g.mk_btn("",select_tab.bind(i),self)
 		tab.flat = true
