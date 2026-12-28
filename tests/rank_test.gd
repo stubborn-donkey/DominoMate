@@ -230,10 +230,18 @@ func run() -> void:
 	check(not acc.me.ready and game.best.score == 0, "새로 깐 상태")
 	game.show_screen("menu")
 	await create_timer(.2).timeout
-	check(game.modal.visible and game.popup.page == "start", "시작 화면보다 로그인이 먼저")
-	check(not game.home_buttons[2].visible and not game.popup.close.visible, "고르기 전에는 게임 시작 단추가 없음")
+	check(not game.modal.visible and game.login_buttons[0].is_visible_in_tree(), "창 없이 로그인 단추부터")
+	check(not game.home_buttons[2].visible, "고르기 전에는 게임 시작 단추가 없음")
+	game.login_buttons[1].pressed.emit()
+	check(game.modal.visible and game.popup.page == "name" and game.popup.close.visible, "로그인 없이 시작은 닉네임으로")
+	await shot("7a_guest")
 	game.back_pressed()
-	check(game.modal.visible, "뒤로 가기로 건너뛰지 못함")
+	check(not game.modal.visible and not acc.me.ready, "뒤로 가면 로그인 단추로")
+	acc.state = "google"
+	await shot("7c_wait")
+	check(game.login_cancel.visible and not game.login_buttons[0].visible, "로그인 창을 기다리는 동안은 취소만")
+	acc.state = "idle"
+	await create_timer(.1).timeout
 	await shot("7_start")
 	await google(acc, "donkey")
 	check(acc.found and acc.me.uid == gid and acc.me.name == before, "같은 번호표와 닉네임을 되찾음")

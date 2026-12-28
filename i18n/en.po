@@ -2474,9 +2474,6 @@ msgstr "Shady"
 msgid "엄격한"
 msgstr "Strict"
 
-msgid "시작 방법"
-msgstr "How to Start"
-
 msgid "구글로 시작"
 msgstr "Start with Google"
 
@@ -2683,3 +2680,6 @@ msgstr "Letters and numbers only"
 
 msgid "사용할 수 없는 닉네임"
 msgstr "This name is not allowed"
+
+msgid "구글로 시작하면 다시 설치해도 기록 유지"
+msgstr "Google keeps your progress after a reinstall"

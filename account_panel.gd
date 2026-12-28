@@ -1,11 +1,11 @@
-# 시작 방법·닉네임·계정 창 (내용은 account.gd). 처음 켰을 때 시작 화면보다 먼저, 그 뒤에는 설정의 "계정"에서 엶
+# 닉네임·계정 창 (내용은 account.gd). 처음에는 시작 화면의 로그인 단추(main.gd welcome)에서, 그 뒤에는 설정의 "계정"에서 엶
 extends "res://popup_panel.gd"
 
 const W := 304
 const H := 216
 var game
 var acc
-var page := ""        # start 시작 방법 · name 닉네임 · account 계정 · erase 삭제 확인
+var page := ""        # name 닉네임 · account 계정 · erase 삭제 확인
 var from_start := false
 var after: Callable   # 다 끝나면 이어서 할 일
 var close: Button
@@ -16,7 +16,7 @@ func present(g, first: String, done := Callable()) -> void:
 	acc = g.account
 	font = g.font_bold
 	after = done
-	from_start = first == "start"
+	from_start = not acc.me.ready
 	custom_minimum_size = Vector2(W, H)
 	texture_filter = TEXTURE_FILTER_NEAREST
 	close = g.icon_btn("close", back, self)
@@ -27,7 +27,7 @@ func present(g, first: String, done := Callable()) -> void:
 	acc.found = false
 	if acc.state == "error": acc.state = "idle"
 	acc.prepare_google()
-	show_page("name" if from_start and not acc.can_google() else first)
+	show_page(first)
 
 func show_page(n: String) -> void:
 	page = n
@@ -45,20 +45,14 @@ func button(label: String, wood: bool, cb: Callable, at: Rect2) -> void:
 
 func update() -> void:
 	if is_queued_for_deletion(): return
-	if page == "start" and acc.me.google and not waiting():
-		if acc.me.ready: return finish()   # 되찾은 닉네임이 있으면 바로 시작
-		page = "name"
 	if page == "erase" and acc.me.uid == "" and not waiting(): page = "account"
 	for b in buttons: b.queue_free()
 	buttons.clear()
-	close.visible = acc.state != "busy" and not from_start   # 처음에는 고르고 넘어감
+	close.visible = acc.state != "busy" and can_leave()
 	if acc.state == "google":
 		button("취소", true, acc.cancel_google, Rect2(92, 150, 120, 38))
 	elif not waiting():
 		match page:
-			"start":
-				button("구글로 시작", false, acc.google_login, Rect2(32, 54, 240, 42))
-				button("로그인 없이 시작", true, show_page.bind("name"), Rect2(32, 130, 240, 38))
 			"name":
 				button("직접 입력", true, write, Rect2(24, 122, 124, 34))
 				button("다시 뽑기", true, draw_name, Rect2(156, 122, 124, 34))
@@ -75,6 +69,10 @@ func update() -> void:
 				button("취소", false, show_page.bind("account"), Rect2(18, 158, 130, 38))
 				button("삭제", true, acc.erase, Rect2(156, 158, 130, 38))
 	queue_redraw()
+
+# 처음에는 닉네임을 정해야 넘어감. 로그인 없이 시작을 골랐을 때만 로그인 단추로 돌아갈 수 있음
+func can_leave() -> bool:
+	return not from_start or (acc.can_google() and not acc.me.google)
 
 func draw_name() -> void:
 	note = ""
@@ -99,15 +97,14 @@ func back() -> void:
 	if acc.state == "busy": return
 	if acc.state == "google": return acc.cancel_google()
 	if page == "erase": return show_page("account")
-	if page == "name" and from_start and acc.can_google() and not acc.me.google: return show_page("start")
 	if page == "name" and not from_start and not after.is_valid(): return show_page("account")
-	if from_start: return   # 아직 고르지 않음
+	if not can_leave(): return
 	game.close_modal()
 
 func _draw() -> void:
 	Frame.frame(self)
 	var mid := W / 2
-	txt(mid, 26, {start = "시작 방법", name = "닉네임", account = "계정", erase = "삭제 확인"}[page], "ffe6ae", 14)
+	txt(mid, 26, {name = "닉네임", account = "계정", erase = "삭제 확인"}[page], "ffe6ae", 14)
 	if waiting():
 		txt(mid, 92, "구글 로그인 창에서 계정 선택" if acc.state == "google" else "잠시 대기", "fff0cd", 12)
 		if acc.state == "google": txt(mid, 114, "창이 안 보이면 팝업 차단 확인", "c9ad8a", 12)
@@ -115,14 +112,11 @@ func _draw() -> void:
 	var bad: bool = acc.state == "error"
 	var lost := "브라우저 기록 삭제 시 게임 기록도 사라짐" if OS.has_feature("web") else "앱 삭제 시 기록 사라짐"
 	match page:
-		"start":
-			txt(mid, 114, "로그인 실패 · 다시 시도" if bad else "다시 설치해도 기록 유지", "ff9d84" if bad else "8ffadc", 12)
-			txt(mid, 187, lost, "f0b27a", 12)
 		"name":
 			bevel(24, 46, W - 48, 42, "1b1220", 3)
 			txt(mid, 73, acc.name_text(acc.me.name), "ffe08a", 16)
 			if note != "": txt(mid, 108, note, "ff9d84", 12)
-			elif from_start and not acc.can_google(): txt(mid, 108, lost, "f0b27a", 12)
+			elif from_start and not acc.me.google: txt(mid, 108, lost, "f0b27a", 12)
 			else: txt(mid, 108, "랭킹에 보이는 이름", "eadccd", 12)
 		"account":
 			bevel(18, 46, 196, 38, "1b1220", 3)

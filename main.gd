@@ -548,13 +548,48 @@ func start_game() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	go(func(): show_screen("intro"), "box")
 
-# 처음 켰을 때: 로그인과 닉네임을 정한 뒤에야 시작 화면의 단추가 나옴.
+# 처음 켰을 때: "게임 시작" 줄에 로그인 단추가 먼저 있고, 닉네임을 정하면 원래 단추들로 바뀜.
 # 그래야 되찾은 꾸미기와 진행이 시작 화면부터 맞음
 func welcome() -> void:
 	if screen != "menu" or not title.visible: return
 	var ready_to_play: bool = test_session or account.me.ready
 	for b in home_buttons: b.visible = ready_to_play
-	if not ready_to_play and logo_layer == null and tr_t0 < 0 and not modal.visible: open_account("start")
+	var asks: bool = not ready_to_play and not account.me.google and account.can_google()
+	var resting: bool = account.state in ["idle", "error"]
+	if asks and not login_box.visible: account.prepare_google()
+	login_box.visible = not ready_to_play and (asks or not resting)
+	for b in login_buttons: b.visible = resting
+	login_cancel.visible = account.state == "google"
+	login_note.text = {google = "구글 로그인 창에서 계정 선택", busy = "잠시 대기", error = "로그인 실패 · 다시 시도"}.get(account.state, "구글로 시작하면 다시 설치해도 기록 유지")
+	login_note.add_theme_color_override("font_color", Color("#ff9d84" if account.state == "error" else "#8ffadc"))
+	# 구글로 들어왔거나 로그인을 못 쓰는 곳이면 바로 닉네임
+	if not ready_to_play and not asks and resting and logo_layer == null and tr_t0 < 0 and not modal.visible: open_account("name")
+
+func build_login_row() -> void:
+	login_box = Control.new()
+	login_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	login_box.visible = false
+	title_stage.add_child(login_box)
+	var google := menu_btn("구글로 시작", false, func(): account.google_login(), login_box)
+	google.position = Vector2(50, 212)
+	var guest := menu_btn("로그인 없이 시작", true, open_account.bind("name"), login_box)
+	guest.position = Vector2(244, 212)
+	login_cancel = menu_btn("취소", true, func(): account.cancel_google(), login_box)
+	login_cancel.position = Vector2(150, 212)
+	login_buttons = [google, guest]
+	for b in [google, guest, login_cancel]:
+		b.size = Vector2(186 if b != login_cancel else 180, 48)
+		b.draw.connect(CourtArt.trim.bind(b, b == google))
+		b.add_theme_font_override("font", font_bold)
+	login_note = Label.new()
+	login_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	login_note.position = Vector2(0, 196)
+	login_note.size = Vector2(480, 16)
+	login_note.add_theme_font_override("font", font_bold)
+	login_note.add_theme_font_size_override("font_size", 12)
+	login_note.add_theme_color_override("font_outline_color", Color("#18101d"))
+	login_note.add_theme_constant_override("outline_size", 4)
+	login_box.add_child(login_note)
 
 func open_account(page: String, after := Callable()) -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -3457,6 +3492,10 @@ var title_hall: CourtArt
 var title_chain: TitleReaction
 var title_settings: Button
 var home_buttons: Array[Button] = []
+var login_box: Control
+var login_buttons: Array[Button] = []
+var login_cancel: Button
+var login_note: Label
 var title_time := 0.0
 
 func layout_title() -> void:
@@ -3587,6 +3626,7 @@ func build_home() -> void:
 	title_settings.add_theme_constant_override("icon_max_width", 15)
 	title_settings.size = Vector2(34, 34)
 	home_buttons = [guide, skins, start, title_settings]
+	build_login_row()
 	menu_box.resized.connect(layout_title)
 	layout_title()
 
