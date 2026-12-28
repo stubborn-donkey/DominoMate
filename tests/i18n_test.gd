@@ -114,6 +114,18 @@ func check_widths() -> void:
 	for t in ["스테이지 통과", "적 처치", "보너스", "힌트·재시도"]: fits("점수 줄", t, 96, 14)
 	for t in ["도달 단계", "최고 연쇄", "처치한 적", "모은 코인", "보스 격파", "다시 하기", "힌트 사용"]: fits("기록 줄", t, 78)
 	for k in Rules.TNAME: fits("테마 이름", Rules.TNAME[k], 60)
+	var Editor = load("res://arena_editor.gd")
+	for t in Editor.TABS + ["되돌리기", "지우개"]: fits("맵 만들기 단추", t, 54)
+	fits("맵 만들기 단추", "나가기", 66)
+	fits("맵 만들기 단추", "시험", 80, 17)
+	fits("맵 만들기 단추", "방향", 34)
+	for t in ["가로", "세로", "체력"]: fits("맵 만들기 숫자", t, 34, 11)
+	for t in ["노말", "연못", "공장", "용암", "왕궁"]: fits("맵 만들기 테마", t, 47 if t == "공장" else 39, 11)
+	for t in ["코드 복사", "삭제", "붙여넣기"]: fits("아레나 단추", t, 78)
+	for line in FileAccess.get_file_as_string("res://arena.gd").split("\n"):   # 알림창 본문: 줄마다 262점 안
+		if line.contains("show_modal("):
+			for m in RegEx.create_from_string('"([^"]*[가-힣][^"]*)"').search_all(line):
+				for t in tr(m.get_string(1).c_unescape()).split("\n"): fits("아레나 알림창", t, 262)
 	for t in ["판 보기", "다시보기", "결과 보기", "목록", "재도전", "다시 도전", "처음 화면", "무료 재도전"]: fits("결과 버튼", t, 76)
 	for t in ["남은 도미노는 최대 10개까지 반영", "감점 후 최저 점수는 0점", "최저 점수는 0점"]: fits("점수 설명", t, 201)
 	for L in Rules.LEVELS:

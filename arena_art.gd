@@ -1,0 +1,90 @@
+# ===== 맵 만들기: 칸과 말을 납작하게 그리는 도구 (고르는 칸과 작은 맵 그림이 함께 씀) =====
+# 모든 함수는 그림판(c)을 받아 그 위에 그려요. 크기는 정수 점으로만 써서 도트가 뭉개지지 않아요.
+extends RefCounted
+
+const Code = preload("res://arena_code.gd")
+const EL := {"": "fff0cd", "fire": "ff763c", "water": "4ddfff", "elec": "ffdc35"}
+const FLOOR := {normal = ["8d8794", "7b7583"], pond = ["6f8f8a", "5f7f7b"], elec = ["8a8078", "786f68"],
+	lava = ["7d5f5b", "6d504e"], boss = ["6f6286", "5f5375"]}
+# 지형마다 [바탕색, 무늬색]
+const TILE := {rock = ["57505c", "8b8391"], hole = ["0b070e", "1d1524"], water = ["2a6fc4", "6cc0f5"],
+	lily = ["2a6fc4", "5fbf59"], lava = ["c43d1c", "ffb03a"], wood = ["6b4428", "b07a45"],
+	wire = ["3c3a46", "f2b83c"], puddle = ["7b7583", "79b4dc"], sw = ["4b4452", "e4523c"], door = ["6b4428", "d8a24c"]}
+
+static func box(c: CanvasItem, x: float, y: float, w: float, h: float, col: String) -> void:
+	c.draw_rect(Rect2(x, y, w, h), Color(col))
+
+# 지형 한 칸. s = 한 변의 점 수
+static func tile(c: CanvasItem, x: float, y: float, s: int, id: int, theme: String, odd := false) -> void:
+	var t: String = Code.TILES[id]
+	box(c, x, y, s, s, FLOOR[theme][1 if odd else 0])
+	if t == "f":
+		return
+	var u := maxi(1, s / 6)
+	if t.begins_with("mir"):   # 비스듬한 거울: "/" 또는 "\"
+		for i in s - 2 * u:
+			var dx := s - 2 * u - 1 - i if t == "mir0" else i
+			box(c, x + u + dx, y + u + i, maxi(1, u), 1, "b9f0ff")
+			box(c, x + u + dx, y + u + i + 1, maxi(1, u), 1, "3e6f8c")
+		return
+	box(c, x, y, s, s, TILE[t][0])
+	var hi: String = TILE[t][1]
+	match t:
+		"rock":
+			box(c, x + u, y + u, s - 2 * u, s / 2, hi)
+		"hole":
+			box(c, x, y, s, u, hi)
+		"water", "lava":
+			box(c, x + u, y + 2 * u, s / 2, u, hi)
+			box(c, x + s - u - s / 2, y + s - 2 * u, s / 2, u, hi)
+		"lily":
+			box(c, x + u, y + u, s - 2 * u, s - 2 * u, hi)
+			box(c, x + s / 2, y + u, maxi(1, u / 2), s / 2 - u, TILE[t][0])
+		"wood":
+			for i in 3:
+				box(c, x + u, y + u + i * 2 * u - (u if s < 12 else 0), s - 2 * u, u, hi)
+		"wire":
+			box(c, x, y + s / 2 - u / 2, s, u, hi)
+			box(c, x + s / 2 - u / 2, y, u, s, hi)
+		"puddle":
+			box(c, x, y, s, s, FLOOR[theme][1 if odd else 0])
+			box(c, x + u, y + 2 * u, s - 2 * u, s - 4 * u, hi)
+		"sw":
+			box(c, x + s / 4, y + s / 4, s / 2, s / 2, hi)
+		"door":
+			box(c, x + u, y, u, s, hi)
+			box(c, x + s - 2 * u, y, u, s, hi)
+
+# 칸 위에 놓인 것 (작은 맵 그림용)
+static func thing(c: CanvasItem, x: float, y: float, s: int, v: Dictionary) -> void:
+	var m := maxi(1, s / 5)
+	match v.t:
+		"push":
+			c.draw_rect(Rect2(x + 0.5, y + 0.5, s - 1, s - 1), Color("ffca45"), false, maxi(1, s / 8))
+		"ball":
+			box(c, x + s / 4, y + s / 4, s / 2, s / 2, "160f1c")
+			box(c, x + s / 4 + 1, y + s / 4 + 1, s / 2 - 1, s / 2 - 1, "9fe0ff")
+		"dom":
+			var f: Vector2i = Rules.D8[v.dir]
+			box(c, x + m, y + m, s - 2 * m, s - 2 * m, "c9c0b0")
+			box(c, x + s / 2 - m / 2 + f.x * (s / 2 - m), y + s / 2 - m / 2 + f.y * (s / 2 - m), m, m, "160f1c")
+		"piece":
+			var big := Code.is_boss(v)
+			var w := s - 2 if big else s - 2 * m
+			var at := Vector2(x + (s - w) / 2, y + (s - w) / 2)
+			box(c, at.x, at.y, w, w, "160f1c")
+			box(c, at.x + 1, at.y + 1, w - 2, w - 2, EL[v.el])
+			if big:   # 퀸·킹: 가운데 어두운 점
+				box(c, x + s / 2 - m / 2, y + s / 2 - m / 2, m, m, "8e2323")
+
+# 맵 전체를 작게. area 안 가운데에 맞춤
+static func map(c: CanvasItem, area: Rect2, d: Dictionary) -> void:
+	var s := mini(int(area.size.x) / int(d.W), int(area.size.y) / int(d.H))
+	var o := (area.position + (area.size - Vector2(d.W, d.H) * s) / 2).floor()
+	box(c, o.x - 2, o.y - 2, d.W * s + 4, d.H * s + 4, "160f1c")
+	for i in d.tiles.size():
+		var x: int = i % d.W
+		var y: int = i / d.W
+		tile(c, o.x + x * s, o.y + y * s, s, d.tiles[i], d.theme, (x + y) % 2 == 1)
+		if d.things.has(i):
+			thing(c, o.x + x * s, o.y + y * s, s, d.things[i])

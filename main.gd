@@ -546,6 +546,18 @@ static func resume_price(d: Dictionary) -> Dictionary:
 	var price := RelicRules.price(d.relics,d.run,"hourglass",RETRY_COST)
 	return {coins=mini(d.coins,price),free=price==0}
 
+# ----- 메이트 아레나 (맵 만들기와 코드로 주고받기). 튜토리얼을 마치면 열림 -----
+const Arena = preload("res://arena.gd")
+var arena: Arena
+
+func open_arena() -> void:
+	if modal.visible or tr_t0 >= 0: return
+	finish_mode_entry()
+	if not theme_open("normal"):
+		show_modal("메이트 아레나", "직접 만든 맵을 코드로 주고받는 곳\n튜토리얼을 모두 깨면 열림", [["확인", close_modal]])
+		return
+	go(func(): show_screen("arena"))
+
 func open_challenge() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	if not has_run_save():
@@ -1178,6 +1190,8 @@ func reset_stage() -> void:
 			say("")
 		else:
 			say("처음 상태로 되돌림")
+	elif mode == "arena":
+		say("처음 상태로 되돌림")
 	else:
 		say(tr("처음 상태로, 코인 -%d") % retry_price() if retry_price() else "무료 다시 하기")
 	ui()
@@ -1188,10 +1202,12 @@ func retry_price() -> int:
 	return RelicRules.price(relics, run, "hourglass", RETRY_COST)
 
 func can_retry() -> bool:
-	return mode == "stage" or coins >= retry_price()
+	return mode != "challenge" or coins >= retry_price()
 
 func retry() -> void:
 	stall_watch.mark(self,"retry")
+	if mode == "arena":
+		return reset_stage()
 	if visit_on:
 		if not attempt_done and not pushed_this_try:
 			BoardRecord.attempt(record,int(try_ms/1000.0),BoardRecord.layout(map.doms),false)
@@ -1297,7 +1313,7 @@ func click_cell(x: int, y: int, dir) -> void:
 	if p == null:
 		return say("보관함에 남은 도미노 없음")
 	# 노말 테마: 속성 없는 1칸·2칸만 (2칸은 열린 문을 넘을 때 써요)
-	if map.get("theme", "") == "normal" and (p.k == "split" or p.el != ""):
+	if mode != "arena" and map.get("theme", "") == "normal" and (p.k == "split" or p.el != ""):
 		return say("노말 테마는 흰색 도미노만 사용")
 	if dir == null:
 		var ad = auto_dir(x, y)
@@ -1375,7 +1391,8 @@ func try_push() -> void:
 	phase = "anim"
 	run_chain(ds, false)
 	stall_watch.mark(self,"chain")
-	record_skin_kills(anim.hits)
+	if mode != "arena":   # 직접 만든 쉬운 맵으로 꾸미기를 여는 것을 막음
+		record_skin_kills(anim.hits)
 	say("")   # 밀 때는 안내 글 없음
 	ui()
 
@@ -1555,6 +1572,8 @@ func coin_burst(now: float) -> void:
 
 func end_stage() -> void:
 	stall_watch.mark(self,"settle")
+	if mode == "arena":
+		return arena.finish()
 	write_save()   # 처치 수(스킨 조건) 저장 + 새로 열린 스킨 알림
 	if mode == "stage":
 		return end_level()
@@ -1803,6 +1822,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		clear_board_input()
 		flush_drafts()
+		if arena: arena.flush()
 		play_away = true
 		if visit_on:
 			save_play_time()
@@ -1861,6 +1881,7 @@ func back_pressed() -> void:
 	if final_box and final_box.visible:
 		return
 	if title.visible:
+		if arena.back(): return
 		match screen:
 			"levels":
 				show_screen("themes")
@@ -2116,7 +2137,7 @@ func show_screen(n: String) -> void:
 	if screen == "modes": finish_mode_entry()
 	screen = n
 	title.visible = true
-	title_bg.visible = n not in ["menu", "modes", "themes"]
+	title_bg.visible = n not in ["menu", "modes", "themes", "arena", "arena_edit"]
 	menu_box.visible = n == "menu"
 	intro_box.visible = n == "intro"
 	modes_box.visible = n == "modes"
@@ -2139,6 +2160,7 @@ func show_screen(n: String) -> void:
 		refresh_levels()
 	if n == "themes":
 		refresh_themes()
+	arena.show_page(n)
 	if n == "modes":
 		refresh_modes()
 		if from_intro: begin_mode_entry()
@@ -4041,6 +4063,16 @@ func build_title() -> void:
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
 	selection_header(modes_box,"모드 선택","처음 화면","menu")
+	var arena_btn := menu_btn("메이트 아레나", true, open_arena, modes_box)
+	arena_btn.anchor_left = 1.0
+	arena_btn.anchor_right = 1.0
+	arena_btn.offset_left = -122
+	arena_btn.offset_right = -10
+	arena_btn.offset_top = 8
+	arena_btn.offset_bottom = 42
+	arena = Arena.new()
+	title.add_child(arena)
+	arena.setup(self)
 	themes_box = Control.new()
 	themes_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.add_child(themes_box)
@@ -4794,9 +4826,11 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	cam_box.size = Vector2.ZERO
 	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(1 + right, dh + 2)
 	# 카메라 목표: 기본은 판 전체가 화면에 꽉 차게
-	var top_pad := 11 if mode == "stage" else 4
+	var top_pad := 4 if mode == "challenge" else 11
 	var pad := 39 if mode == "challenge" and not relics.is_empty() and not animating and not res_panel.visible else 2
 	var area := Rect2(left + pad, top_pad, vp.x - left - right - 2 * pad - SIDE_W * res_k, vp.y - dh - top_pad - 2)   # 결과 패널이 나오면 왼쪽 남은 자리에 판을 맞춤
+	if title.visible and screen == "arena_edit":
+		area = arena.editor.board_area()
 	var pit := stage_pitch()
 	var tgt = board.fit_params(area, vp, pit)
 	var yaw := 0.0
@@ -4837,7 +4871,7 @@ func stage_pitch() -> float:
 
 func snap_camera() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var top_pad := 11 if mode == "stage" else 4
+	var top_pad := 4 if mode == "challenge" else 11
 	var pad := 39 if mode == "challenge" and not relics.is_empty() else 2
 	var tgt = board.fit_params(Rect2(edge_insets.x + pad, top_pad, vp.x - edge_insets.x - edge_insets.y - 2 * pad, vp.y - DOCK_H - top_pad - 2), vp, stage_pitch())
 	board.size = tgt.size
@@ -6311,7 +6345,9 @@ func build_side() -> void:
 	sv.add_child(exits)
 	tool_btns.finish = side_action("밀지 않고 끝내기", confirm_end_turn, exits)
 	tool_btns.finish.add_theme_color_override("font_color", Color("#ffab85"))
-	side_action("처음 화면으로", func(): show_title(mode == "stage"), exits)
+	tool_btns.leave = side_action("처음 화면으로", func():
+		if mode == "arena": arena.leave()
+		else: show_title(mode == "stage"), exits)
 	tool_btns.sol = wide_btn("", toggle_dev_solution, sv)
 	side_page(false)
 	var dev := VBoxContainer.new()
@@ -6772,7 +6808,7 @@ func ui() -> void:
 		c.queue_free()
 	# 아래 줄 정보는 꼭 필요한 것만: 스테이지 모드 = 목표 개수, 도전 모드 = 체력 · 코인
 	var chips := []
-	if mode == "stage":
+	if mode != "challenge":
 		coin_chip = side_btn
 	else:
 		chips = [run_chip(true), run_chip(false)]
@@ -6792,10 +6828,11 @@ func ui() -> void:
 	if not g.any(func(x): return x.k == sel_key):
 		sel_key = g[0].k if g.size() > 0 else ""
 	var placed_count := 0
-	if mode == "stage":
+	if mode != "challenge":
 		for d in map.get("doms", []):
 			if not d.get("fixed",false): placed_count += 1
-	dock.refresh(g, sel_key, mode == "stage", par(), placed_count, stars.get(level,0), fails.get(level,false))
+	if mode != "arena": dock.arena = {}
+	dock.refresh(g, sel_key, mode != "challenge", arena.goal() if mode == "arena" else par(), placed_count, stars.get(level,0), fails.get(level,false))
 	view_btn.symbol = BoardButton.Symbol.TOP if view == 1 else BoardButton.Symbol.TILT
 	view_btn.tooltip_text = "위에서 보기" if view == 1 else "비스듬히 보기"
 	push_btn.disabled = phase != "place"
@@ -6885,17 +6922,20 @@ func ui() -> void:
 	tool_btns.follow.get_parent().visible = dev_on
 	tool_btns.pixel.get_parent().visible = dev_on
 	tool_btns.prev.get_parent().visible = dev_on
-	tool_btns.side_title.text = ("%02d  %s" % [level+1, tr(Rules.LEVELS[level].n)]) if mode == "stage" else tr("도전  %s") % stage_name()
+	tool_btns.side_title.text = ("%02d  %s" % [level+1, tr(Rules.LEVELS[level].n)]) if mode == "stage" else (dock.arena.title if mode == "arena" else tr("도전  %s") % stage_name())
 	tool_btns.summary.visible = mode == "stage"
 	tool_btns.summary.queue_redraw()
-	tool_btns.retry.text = "다시 하기" if mode == "stage" else ""
-	tool_btns.retry.accessibility_name = "다시 하기" if mode == "stage" else tr("다시 하기 %d코인") % retry_price()
+	tool_btns.retry.text = "" if mode == "challenge" else "다시 하기"
+	tool_btns.retry.accessibility_name = "다시 하기" if mode != "challenge" else tr("다시 하기 %d코인") % retry_price()
 	if mode == "stage":
 		tool_btns.hint.accessibility_name = tr("힌트 무료") if stage_hint_price() == 0 else tr("힌트 도전 별 %d개") % stage_hint_price()
 	else:
 		tool_btns.hint.accessibility_name = tr("힌트 %d코인") % RelicRules.price(relics,run,"book",HINT_COST)
 	tool_btns.retry.queue_redraw()
 	tool_btns.hint.queue_redraw()
-	tool_btns.hint.visible = true   # 두 모드 모두: 도전은 코인, 스테이지는 첫 번째 무료 뒤 도전 별 (12-24 사용자)
+	tool_btns.finish.visible = mode != "arena"
+	tool_btns.leave.text = "나가기" if mode == "arena" else "처음 화면으로"
+	star_wallet.visible = mode != "arena"
+	tool_btns.hint.visible = mode != "arena"   # 두 모드 모두: 도전은 코인, 스테이지는 첫 번째 무료 뒤 도전 별 (12-24 사용자)
 	tool_btns.shop_card.get_parent().visible = mode == "challenge"
 	tool_btns.relic_card.get_parent().visible = mode == "challenge"

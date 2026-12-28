@@ -40,6 +40,7 @@ func mark_hint(key: String) -> void:
 
 var stage := true
 var goal_count := 0
+var arena := {}   # 직접 만든 맵을 할 때 명패에 쓸 {title, theme}. 비어 있으면 스테이지
 var stage_index := 0
 var initial_kinds := 0
 var placed := 0
@@ -73,6 +74,7 @@ func setup(face: Font, grid: GridContainer, action: Button) -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		add_child(button)
 	goal.pressed.connect(func():
+		if not arena.is_empty(): return   # 직접 만든 맵에는 별 조건이 없음
 		details.show()
 		details.queue_redraw())
 	details.hide()
@@ -129,7 +131,9 @@ func refresh(groups: Array, key: String, is_stage: bool, target: int, used := 0,
 	failed = missed
 	goal.visible = stage
 	if not stage: details.hide()
-	if stage:
+	if stage and not arena.is_empty():
+		goal.tooltip_text = tr("배치 %d개 / 제작자 %d개") % [placed, goal_count]
+	elif stage:
 		goal.tooltip_text = tr("%d. %s · 배치 %d개 / 목표 %d개 이하") % [stage_index+1, tr(Rules.LEVELS[stage_index].n), placed, goal_count]
 	chips.visible = not stage
 	layout(changed)
@@ -274,7 +278,7 @@ func star(x,y,fill,edge,canvas=self):
 				canvas.draw_rect(Rect2(x+j,y+i,1,1),Color(fill if inner else edge))
 
 func theme_mark(x,y):
-	var theme := Rules.group_of(stage_index)
+	var theme: String = arena.theme if not arena.is_empty() else Rules.group_of(stage_index)
 	var element: int = {"lava":1, "pond":2, "elec":3}.get(theme,0)
 	if not element:
 		star(x,y,"ffca52","ffe992")
@@ -304,6 +308,10 @@ func plaque():
 	box(left+4,y+1,w-8,1,"e4ab66")
 	if left<=240:
 		theme_mark(left+9,y+7)
+	if not arena.is_empty():
+		if left==148:   # 사용자가 지은 이름: 번역하지 않고 칸에 맞춰 자름
+			draw_string(font,Vector2(left+24,y+17),arena.title,HORIZONTAL_ALIGNMENT_CENTER,122,11,Color("fff0d4"))
+		return
 	if left==148:
 		var title=Rules.LEVELS[stage_index].n
 		txt((left+22+270)*.5,y+17,title,"fff0d4")
@@ -328,6 +336,7 @@ func draw_stage():
 	txt(x+28,y+17,str(placed),ink)
 	txt(x+41,y+17,"/",ink)
 	txt(x+54,y+17,str(goal_count),ink)
+	if not arena.is_empty(): return   # 눌러서 볼 별 조건이 없으니 화살표도 없음
 	box(x+66,y+12,5,1,"d19c68")
 	box(x+67,y+11,3,1,"d19c68")
 	box(x+68,y+10,1,1,"d19c68")

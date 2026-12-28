@@ -1,0 +1,423 @@
+# ===== 메이트 아레나: 맵 만들기와 코드로 주고받기 =====
+# 이 파일은 내 맵 목록, 코드 넣기, 시험과 플레이의 시작과 끝을 맡아요.
+#  맵 자료와 공유 코드 = arena_code.gd, 만들기 화면 = arena_editor.gd, 칸 그림 = arena_art.gd
+extends Control
+
+const Code = preload("res://arena_code.gd")
+const Art = preload("res://arena_art.gd")
+const Editor = preload("res://arena_editor.gd")
+const MenuArt = preload("res://menu_art.gd")
+const PATH := "user://arena.bin"
+const SLOTS := 20        # 내 맵 + 받은 맵
+
+var game
+var maps := []           # [{map, got 받은 맵인지, best 내 가장 적은 도미노 수(0 = 아직)}]
+var sel := -1            # 목록에서 고른 맵
+var editor: Editor
+var home: Control
+var list: VBoxContainer
+var side: Control        # 오른쪽: 고른 맵의 그림과 할 일
+var count_label: Label
+var testing := false     # 만들기 화면에서 시험 중
+var save_at := -1.0
+var asking: Control      # 글 넣는 창
+
+func setup(g) -> void:
+	game = g
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	load_maps()
+	home = Control.new()
+	home.set_anchors_preset(PRESET_FULL_RECT)
+	home.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(home)
+	game.selection_backdrop(home)
+	game.selection_header(home, "메이트 아레나", "모드 선택", "modes")
+	build_home()
+	editor = Editor.new()
+	add_child(editor)
+	editor.setup(game, self)
+	show_page("")
+
+# main.gd 의 show_screen 이 부름
+func show_page(n: String) -> void:
+	home.visible = n == "arena"
+	editor.visible = n == "arena_edit"
+	close_ask()
+	if n == "arena":
+		testing = false
+		refresh()
+	elif n == "arena_edit":
+		testing = false
+		if sel < 0 or sel >= maps.size() or maps[sel].got:
+			new_map()
+		editor.open(maps[sel].map)
+	elif n != "":
+		flush()
+
+func _process(_d: float) -> void:
+	if save_at >= 0.0 and game.clock > save_at:
+		flush()
+
+# ----- 저장 -----
+func load_maps() -> void:
+	maps = []
+	if game.test_session:
+		return
+	var r: Dictionary = game.SafeFile.read(PATH)
+	var saved = bytes_to_var(r.body) if r.ok and not r.old else null
+	if saved is Dictionary and saved.get("maps") is Array:
+		maps = saved.maps
+
+func save_soon() -> void:
+	save_at = game.clock + 500.0
+
+func flush() -> void:
+	if save_at < 0.0:
+		return
+	save_at = -1.0
+	if not game.test_session:
+		game.SafeFile.write(PATH, var_to_bytes({v = 1, maps = maps}), true)
+
+# ----- 목록 화면 -----
+func build_home() -> void:
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(PRESET_FULL_RECT)
+	row.offset_top = 48
+	row.offset_bottom = -8
+	row.offset_left = 10
+	row.offset_right = -10
+	row.add_theme_constant_override("separation", 8)
+	home.add_child(row)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 6)
+	left.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(left)
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 6)
+	left.add_child(tools)
+	game.menu_btn("새 맵 만들기", false, make_new, tools).size_flags_horizontal = SIZE_EXPAND_FILL
+	game.menu_btn("코드 입력", true, ask_code, tools).size_flags_horizontal = SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	var frame: Control = game.slab(scroll, Vector2(4, 4))
+	frame.size_flags_vertical = SIZE_EXPAND_FILL
+	left.add_child(frame)
+	list = VBoxContainer.new()
+	list.size_flags_horizontal = SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 3)
+	scroll.add_child(list)
+	side = VBoxContainer.new()
+	side.add_theme_constant_override("separation", 4)
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	var card: Control = game.slab(side, Vector2(8, 6))
+	card.custom_minimum_size = Vector2(190, 0)
+	row.add_child(card)
+
+func title_of(d: Dictionary) -> String:
+	return d.name if d.name != "" else tr("이름 없는 맵")
+
+# 맵 상태 한 줄: [글, 색]
+func state_of(e: Dictionary) -> Array:
+	if e.got:
+		return [tr("받은 맵 · %d개로 성공") % e.best, "8ffadc"] if e.best else [tr("받은 맵 · 도전 중"), "ffe293"]
+	return [tr("공유 가능"), "8ffadc"] if not e.map.sol.is_empty() else [tr("제작 중"), "c9a78c"]
+
+func plain_label(t: String, col: String) -> Label:
+	var l: Label = game.shadow_label(t, Color(col))
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # 사용자가 지은 이름은 번역하지 않음
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	return l
+
+func refresh() -> void:
+	sel = clampi(sel, -1, maps.size() - 1)
+	if sel < 0 and not maps.is_empty():
+		sel = 0
+	for box in [list, side]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
+	for i in maps.size():
+		var e: Dictionary = maps[i]
+		var b: Button = game.mk_btn("", func():
+			sel = i
+			refresh(), list)
+		b.custom_minimum_size.y = 34
+		b.mouse_filter = MOUSE_FILTER_PASS   # 목록을 끌어서 넘길 수 있게
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, game.pix_box(game.WOOD if i == sel else game.WSLAB))
+		var name_l := plain_label(title_of(e.map), "fff1cc")
+		name_l.position = Vector2(8, 3)
+		b.add_child(name_l)
+		var st2 := state_of(e)
+		var state := plain_label(st2[0], st2[1])
+		state.add_theme_font_size_override("font_size", 11)
+		state.position = Vector2(8, 17)
+		b.add_child(state)
+	if maps.is_empty():
+		var empty: Label = game.shadow_label("아직 맵 없음\n직접 만들거나 받은 코드 입력", Color("#c9a78c"))
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.custom_minimum_size.y = 90
+		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		list.add_child(empty)
+		var tip: Label = game.shadow_label("만든 맵을 직접 깨면\n친구에게 보낼 코드 생성", Color("#e5cfa1"))
+		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		side.add_child(tip)
+		return
+	var cur: Dictionary = maps[sel]
+	var pic := Control.new()
+	pic.custom_minimum_size = Vector2(170, 86)
+	pic.draw.connect(func(): Art.map(pic, Rect2(Vector2.ZERO, pic.size).grow(-2), cur.map))
+	side.add_child(pic)
+	var info := plain_label(tr("도미노 %d개") % Code.bag_total(cur.map) if cur.map.sol.is_empty()
+			else tr("도미노 %d개 · 제작자 %d개로 성공") % [Code.bag_total(cur.map), cur.map.sol.size()], "e5cfa1")
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 11)
+	side.add_child(info)
+	var r1 := HBoxContainer.new()
+	var r2 := HBoxContainer.new()
+	side.add_child(r1)
+	side.add_child(r2)
+	if cur.got:
+		wide(r1, "플레이", false, func(): play(false))
+	else:
+		wide(r1, "편집", false, func(): game.go(func(): game.show_screen("arena_edit")))
+	wide(r2, "코드 복사", true, copy_code)
+	wide(r2, "삭제", true, ask_delete)
+
+func wide(parent: Node, t: String, wood: bool, f: Callable) -> void:
+	var b: Button = game.menu_btn(t, wood, f, parent)
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = 32
+
+func full() -> bool:
+	if maps.size() < SLOTS:
+		return false
+	game.show_modal("맵 보관함 가득 참", tr("맵은 %d개까지 보관\n쓰지 않는 맵 삭제 필요") % SLOTS, [["확인", game.close_modal]])
+	return true
+
+func new_map() -> void:
+	maps.push_front({map = Code.blank(), got = false, best = 0})
+	sel = 0
+	save_soon()
+
+func make_new() -> void:
+	if full():
+		return
+	game.go(func():
+		new_map()
+		game.show_screen("arena_edit"))
+
+func ask_delete() -> void:
+	game.show_modal("맵 삭제", tr("%s\n삭제하면 되돌릴 수 없음") % title_of(maps[sel].map), [["취소", game.close_modal], ["삭제", func():
+		game.close_modal()
+		maps.remove_at(sel)
+		save_soon()
+		refresh()]])
+
+# ----- 코드 주고받기 -----
+func copy_code() -> void:
+	var e: Dictionary = maps[sel]
+	if e.map.sol.is_empty() or not Code.proven(e.map):
+		e.map.sol = []
+		return game.show_modal("아직 공유 불가", "편집 화면에서 시험을 눌러\n모든 말을 쓰러뜨리면 코드 생성", [["확인", game.close_modal]])
+	var code := Code.encode(e.map)
+	var text := "%s [%s]\n%s" % [tr("도미노 메이트 맵"), title_of(e.map), code]
+	if OS.has_feature("web"):
+		# 복사를 막는 브라우저에서는 코드가 담긴 창을 띄워 직접 복사하게 함
+		JavaScriptBridge.eval("(function(t){var f=function(){window.prompt('',t)};try{navigator.clipboard.writeText(t).catch(f)}catch(e){f()}})(%s)" % JSON.stringify(text), true)
+	else:
+		DisplayServer.clipboard_set(text)
+	game.show_modal("코드 복사 완료", "대화창에 붙여넣어 보내기\n받은 사람은 코드 입력에 붙여넣기", [["확인", game.close_modal]])
+
+func ask_code() -> void:
+	if full():
+		return
+	ask_text("받은 코드 입력", "", 1200, take_code)
+
+func take_code(text: String) -> void:
+	if text.strip_edges() == "":
+		return
+	var r := Code.decode(text)
+	if r.has("error"):
+		return game.show_modal("코드 확인 실패", r.error, [["확인", game.close_modal]])
+	var code := Code.encode(r.map)
+	for i in maps.size():   # 이미 받은 맵이면 그 맵을 고름
+		if not maps[i].map.sol.is_empty() and Code.encode(maps[i].map) == code:
+			sel = i
+			refresh()
+			return game.show_modal("이미 있는 맵", "보관함에 같은 맵이 있음", [["확인", game.close_modal]])
+	maps.push_front({map = r.map, got = true, best = 0})
+	sel = 0
+	save_soon()
+	refresh()
+	game.sfx.play("get_item", -3.0)
+
+func ask_name() -> void:
+	ask_text(tr("맵 이름 (%d자까지)") % Code.NAME_MAX, maps[sel].map.name, Code.NAME_MAX, func(t: String):
+		maps[sel].map.name = Code.clean_name(t)
+		save_soon()
+		editor.queue_redraw())
+
+# 글 넣기. 웹은 폰 자판이 게임 안에서 뜨지 않아 브라우저의 입력 창을 씀
+func ask_text(caption: String, now: String, most: int, done: Callable) -> void:
+	close_ask()
+	if OS.has_feature("web"):
+		# 입력 창이 떠 있는 동안 게임이 멈추는 것은 정상이라, 멈춤 감시를 잠깐 끔
+		var watch: bool = game.stall_watch.bridge != null
+		var js := "(function(){var w=%s&&window.dominoWatch;if(w)w.stop();var v=window.prompt(%s,%s);if(w)w.start();return v===null?'':'='+v})()"
+		var got = JavaScriptBridge.eval(js % ["true" if watch else "false", JSON.stringify(tr(caption)), JSON.stringify(now)], true)
+		if got is String and got.begins_with("="):
+			done.call(got.substr(1).left(most))
+		return
+	asking = Control.new()
+	asking.set_anchors_preset(PRESET_FULL_RECT)
+	asking.mouse_filter = MOUSE_FILTER_STOP
+	add_child(asking)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_preset(PRESET_FULL_RECT)
+	dim.mouse_filter = MOUSE_FILTER_IGNORE
+	asking.add_child(dim)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	var panel: Control = game.slab(v, Vector2(12, 8))
+	panel.set_anchors_preset(PRESET_CENTER_TOP)   # 폰 자판이 화면 아래를 가려서 위쪽에
+	panel.offset_left = -160
+	panel.offset_right = 160
+	panel.offset_top = 10
+	asking.add_child(panel)
+	var head: Label = game.shadow_label(caption, Color("#facb42"))
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+	var line := LineEdit.new()
+	line.text = now
+	line.max_length = most
+	line.custom_minimum_size.y = 28
+	line.add_theme_stylebox_override("normal", game.pix_box(game.WSLAB_D, Vector2(6, 4)))
+	line.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	line.add_theme_color_override("font_color", Color("#fff1cc"))
+	v.add_child(line)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	var accept := func():
+		var t := line.text
+		close_ask()
+		done.call(t)
+	wide(row, "취소", true, close_ask)
+	wide(row, "붙여넣기", true, func():
+		# 여러 줄로 복사된 글도 한 줄로 이어서 넣음
+		line.text = DisplayServer.clipboard_get().replace("\r", "").replace("\n", " ").left(most)
+		line.caret_column = line.text.length())
+	wide(row, "확인", false, accept)
+	line.text_submitted.connect(func(_t): accept.call())
+	line.grab_focus()
+
+func close_ask() -> void:
+	if asking:
+		asking.queue_free()
+		asking = null
+
+# 뒤로 가기 단추. 이 화면에서 처리했으면 true
+func back() -> bool:
+	if asking:
+		close_ask()
+		return true
+	if game.screen == "arena_edit":
+		leave_editor()
+		return true
+	if game.screen == "arena":
+		game.show_screen("modes")
+		return true
+	return false
+
+func leave_editor() -> void:
+	game.go(func(): game.show_screen("arena"))
+
+# ----- 시험과 플레이 -----
+func try_map() -> void:
+	var why := Code.missing(editor.map)
+	if why != "":
+		game.sfx.play("blocked", -12.0)
+		return editor.say(why)
+	play(true)
+
+func play(from_editor: bool) -> void:
+	flush()
+	game.go(func(): start(from_editor))
+
+func start(from_editor: bool) -> void:
+	testing = from_editor
+	var d: Dictionary = maps[sel].map
+	game.tele_visit_end("menu")
+	game.mode = "arena"
+	game.tries = 0
+	game.title.visible = false
+	game.screen = ""
+	game.close_modal()
+	game.relics = {}
+	game.hand = Code.to_hand(d)
+	game.uid = game.hand.size()
+	game.map = Code.to_board(d)
+	game.cur_theme = "mix" if d.theme == "boss" else d.theme
+	game.dock.arena = {title = title_of(d), theme = d.theme}
+	game.dock.enter_stage(0, game.groups().size())
+	game.begin_map("시험: 모두 쓰러뜨리면 공유 가능" if testing else "")
+
+# 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
+func goal() -> int:
+	var d: Dictionary = maps[sel].map
+	return d.sol.size() if not d.sol.is_empty() else Code.bag_total(d)
+
+func placed_now(m: Dictionary) -> Array:
+	var out := []
+	for q in m.get("doms", []):
+		if not q.get("fixed", false):
+			out.append({x = q.x, y = q.y, dir = q.dir, i = Code.kind_index(q.p.k, q.p.el)})
+	return out
+
+# 연쇄가 끝남 (main.gd 의 end_stage 가 부름)
+func finish() -> void:
+	game.phase = "result"
+	game.ui()
+	var alive: int = game.map.enemies.filter(func(e): return not e.get("dead", false)).size()
+	var used := placed_now(game.pre_push)
+	if alive > 0:
+		return game.show_modal(tr("남은 적 %d") % alive, "", [["다시 하기", again], ["나가기", leave]])
+	var e: Dictionary = maps[sel]
+	if testing:
+		if e.map.sol.is_empty() or used.size() < e.map.sol.size():
+			e.map.sol = used
+			save_soon()
+		return game.show_modal("검증 완료", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % used.size(),
+				[["코드 복사", func(): game.go(func():
+					game.show_screen("arena")
+					copy_code())], ["계속 편집", leave]])
+	var first: bool = e.best == 0
+	if first or used.size() < e.best:
+		e.best = used.size()
+		save_soon()
+	var note := tr("제작자보다 적은 도미노") if used.size() < e.map.sol.size() else \
+		(tr("제작자와 같은 개수") if used.size() == e.map.sol.size() else tr("제작자는 %d개로 성공") % e.map.sol.size())
+	game.show_modal("성공", tr("도미노 %d개로 성공") % used.size() + "\n" + note, [["나가기", leave], ["다시 하기", again]])
+
+# 다시 하기: 방금 민 배치를 그대로 놓아 두고 고쳐서 다시 밀 수 있게 함
+func again() -> void:
+	game.close_modal()
+	var before := placed_now(game.pre_push)
+	game.reset_stage()
+	for s in before:
+		var k := Code.kind_of(s.i)
+		var j: int = game.hand.find_custom(func(p): return p.k == k.k and p.el == k.el)
+		if j >= 0:
+			game.map.doms.append({x = s.x, y = s.y, dir = s.dir, p = game.hand[j]})
+			game.hand.remove_at(j)
+	game.board.build_dynamic()
+	game.settle_board()
+	game.say("앞서 놓은 배치 그대로")
+	game.ui()
+
+func leave() -> void:
+	var to := "arena_edit" if testing else "arena"
+	game.go(func(): game.show_screen(to))

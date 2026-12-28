@@ -2025,3 +2025,270 @@ msgstr "Use all elements"
 
 msgid "세 속성을 활용해"
 msgstr "to reach the king."
+
+msgid "메이트 아레나"
+msgstr "Mate Arena"
+
+msgid "직접 만든 맵을 코드로 주고받는 곳\n튜토리얼을 모두 깨면 열림"
+msgstr "Build maps and swap them by code\nFinish the tutorial to unlock"
+
+msgid "나가기"
+msgstr "Exit"
+
+msgid "새 맵 만들기"
+msgstr "New Map"
+
+msgid "코드 입력"
+msgstr "Enter Code"
+
+msgid "이름 없는 맵"
+msgstr "Untitled map"
+
+msgid "받은 맵 · %d개로 성공"
+msgstr "Received · cleared with %d"
+
+msgid "받은 맵 · 도전 중"
+msgstr "Received · not cleared"
+
+msgid "공유 가능"
+msgstr "Ready to share"
+
+msgid "제작 중"
+msgstr "In progress"
+
+msgid "아직 맵 없음\n직접 만들거나 받은 코드 입력"
+msgstr "No maps yet\nBuild one or enter a code"
+
+msgid "만든 맵을 직접 깨면\n친구에게 보낼 코드 생성"
+msgstr "Clear your own map\nto get a code to share"
+
+msgid "도미노 %d개"
+msgstr "%d dominoes"
+
+msgid "도미노 %d개 · 제작자 %d개로 성공"
+msgstr "%d dominoes · maker used %d"
+
+msgid "플레이"
+msgstr "Play"
+
+msgid "편집"
+msgstr "Edit"
+
+msgid "코드 복사"
+msgstr "Copy Code"
+
+msgid "삭제"
+msgstr "Delete"
+
+msgid "맵 보관함 가득 참"
+msgstr "Map Storage Full"
+
+msgid "맵은 %d개까지 보관\n쓰지 않는 맵 삭제 필요"
+msgstr "You can keep up to %d maps\nDelete one you don't need"
+
+msgid "맵 삭제"
+msgstr "Delete Map"
+
+msgid "%s\n삭제하면 되돌릴 수 없음"
+msgstr "%s\nThis can't be undone"
+
+msgid "아직 공유 불가"
+msgstr "Not Ready to Share"
+
+msgid "편집 화면에서 시험을 눌러\n모든 말을 쓰러뜨리면 코드 생성"
+msgstr "Press Test in the editor and\nclear your map to get a code"
+
+msgid "도미노 메이트 맵"
+msgstr "Domino Mate map"
+
+msgid "코드 복사 완료"
+msgstr "Code Copied"
+
+msgid "대화창에 붙여넣어 보내기\n받은 사람은 코드 입력에 붙여넣기"
+msgstr "Paste it into a chat to send\nFriends paste it in Enter Code"
+
+msgid "받은 코드 입력"
+msgstr "Enter a map code"
+
+msgid "코드 확인 실패"
+msgstr "Code Not Accepted"
+
+msgid "이미 있는 맵"
+msgstr "Already Saved"
+
+msgid "보관함에 같은 맵이 있음"
+msgstr "You already have this map"
+
+msgid "맵 이름 (%d자까지)"
+msgstr "Map name (up to %d letters)"
+
+msgid "붙여넣기"
+msgstr "Paste"
+
+msgid "시험: 모두 쓰러뜨리면 공유 가능"
+msgstr "Test: clear it to share it"
+
+msgid "검증 완료"
+msgstr "Map Verified"
+
+msgid "도미노 %d개로 성공\n이제 코드로 공유 가능"
+msgstr "Cleared with %d dominoes\nYou can now share the code"
+
+msgid "계속 편집"
+msgstr "Keep Editing"
+
+msgid "제작자보다 적은 도미노"
+msgstr "Fewer than the maker"
+
+msgid "제작자와 같은 개수"
+msgstr "Same as the maker"
+
+msgid "제작자는 %d개로 성공"
+msgstr "The maker used %d"
+
+msgid "성공"
+msgstr "Cleared"
+
+msgid "도미노 %d개로 성공"
+msgstr "Cleared with %d dominoes"
+
+msgid "앞서 놓은 배치 그대로"
+msgstr "Your last layout is back"
+
+msgid "금색 시작 칸이 필요함"
+msgstr "Add a gold start tile"
+
+msgid "쓰러뜨릴 말이 필요함"
+msgstr "Add a piece to knock down"
+
+msgid "가방에 도미노가 필요함"
+msgstr "Add dominoes to the bag"
+
+msgid "맵 코드가 아님"
+msgstr "This is not a map code"
+
+msgid "코드가 잘렸거나 잘못됨"
+msgstr "The code is cut off or wrong"
+
+msgid "코드 내용이 규칙에 안 맞음"
+msgstr "The code breaks the map rules"
+
+msgid "더 새로운 버전의 맵, 게임 업데이트 필요"
+msgstr "Update the game to open this"
+
+msgid "지금 규칙으로는 깰 수 없는 맵"
+msgstr "This map can't be cleared now"
+
+msgid "판"
+msgstr "Board"
+
+msgid "말"
+msgstr "Pieces"
+
+msgid "장치"
+msgstr "Gear"
+
+msgid "가방"
+msgstr "Bag"
+
+msgid "바닥"
+msgstr "Floor"
+
+msgid "바위"
+msgstr "Rock"
+
+msgid "구멍"
+msgstr "Hole"
+
+msgid "연잎"
+msgstr "Lily pad"
+
+msgid "나무더미"
+msgstr "Woodpile"
+
+msgid "전선"
+msgstr "Wire"
+
+msgid "물웅덩이"
+msgstr "Puddle"
+
+msgid "반사벽 /"
+msgstr "Mirror /"
+
+msgid "반사벽 \\"
+msgstr "Mirror \\"
+
+msgid "버튼"
+msgstr "Button"
+
+msgid "문"
+msgstr "Door"
+
+msgid "시작 칸은 %d개까지"
+msgstr "Up to %d start tiles"
+
+msgid "판 크기는 %d×%d에서 %d×%d까지"
+msgstr "Board size: %d×%d to %d×%d"
+
+msgid "도미노는 %d개까지"
+msgstr "Up to %d dominoes"
+
+msgid "되돌리기"
+msgstr "Undo"
+
+msgid "지우개"
+msgstr "Eraser"
+
+msgid "가로"
+msgstr "Cols"
+
+msgid "세로"
+msgstr "Rows"
+
+msgid "지우개: 칸을 누르거나 끌어서 비우기"
+msgstr "Eraser: tap or drag to clear tiles"
+
+msgid "테마와 판 크기"
+msgstr "Theme and board size"
+
+msgid "%s · 한 맵에 하나 · 약점 %s"
+msgstr "%s · one per map · weakness: %s"
+
+msgid "없음"
+msgstr "None"
+
+msgid "%s · %s 속성 · 약점 %s"
+msgstr "%s · %s · weakness: %s"
+
+msgid "금색 시작 칸 · 여기 놓인 도미노를 밀기"
+msgstr "Start tile · dominoes here get pushed"
+
+msgid "구슬 · 맞은 방향으로 굴러감"
+msgstr "Marble · rolls the way it is hit"
+
+msgid "버튼 · 눌리면 모든 문이 열림"
+msgstr "Button · opens every door"
+
+msgid "문 · 버튼이 눌리면 열림"
+msgstr "Door · opens when a button is hit"
+
+msgid "고정된 1칸 도미노 · 다시 누르면 회전"
+msgstr "Fixed 1-tile domino · tap again to turn"
+
+msgid "고정된 2칸 도미노 · 다시 누르면 회전"
+msgstr "Fixed 2-tile domino · tap again to turn"
+
+msgid "고정된 갈래 도미노 · 다시 누르면 회전"
+msgstr "Fixed split domino · tap again to turn"
+
+msgid "푸는 사람이 쓸 도미노 %d / %d"
+msgstr "Dominoes for the solver %d / %d"
+
+msgid "시험"
+msgstr "Test"
+
+msgid "방향"
+msgstr "Turn"
+
+msgid "배치 %d개 / 제작자 %d개"
+msgstr "%d placed / maker used %d"
