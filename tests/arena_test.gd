@@ -274,7 +274,7 @@ func run() -> void:
 	check(not m.sol.is_empty(), "크기를 되돌리면 검증도 돌아옴")
 	m.sol = []
 	arena.maps[0].map.name = "첫 맵"
-	await tool("text", "시험")
+	await tool("finish", 0)
 	await settle()
 	check(game.mode == "arena" and game.screen == "" and game.hand.size() == 6 and game.map.doms.is_empty(), "시험 시작")
 	game.sel_key = "n|"
@@ -292,6 +292,7 @@ func run() -> void:
 	game.try_push()
 	await until_result()
 	check(m.sol.size() == 3, "검증 완료")
+	await shot("10b_finished")
 	check(game.skin_kills == kills_before, "꾸미기 처치 수에 안 들어감")
 	var code := Code.encode(m)
 	await press("계속 편집")

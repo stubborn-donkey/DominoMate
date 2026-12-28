@@ -222,7 +222,7 @@ func copy_code() -> void:
 	var e: Dictionary = maps[sel]
 	if e.map.sol.is_empty() or not Code.proven(e.map):
 		e.map.sol = []
-		return game.show_modal("아직 공유 불가", "편집 화면에서 시험을 눌러\n모든 말을 쓰러뜨리면 코드 생성", [["확인", game.close_modal]])
+		return game.show_modal("아직 공유 불가", "편집 화면에서 완성 시험을 눌러\n모든 말을 쓰러뜨리면 코드 생성", [["확인", game.close_modal]])
 	var code := Code.encode(e.map)
 	var text := "%s [%s]\n%s" % [tr("도미노 메이트 맵"), title_of(e.map), code]
 	if OS.has_feature("web"):
@@ -387,7 +387,7 @@ func start(from_editor: bool) -> void:
 	game.cur_theme = "mix" if d.theme == "boss" else d.theme
 	game.dock.arena = {title = title_of(d), theme = d.theme}
 	game.dock.enter_stage(0, game.groups().size())
-	game.begin_map("시험: 모두 쓰러뜨리면 공유 가능" if testing else "")
+	game.begin_map("완성 시험: 모두 쓰러뜨리면 맵 완성" if testing else "")
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:
@@ -418,10 +418,12 @@ func finish() -> void:
 		if e.map.sol.is_empty() or used.size() < e.map.sol.size():
 			e.map.sol = used
 			save_soon()
-		return game.show_modal("검증 완료", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % used.size(),
-				[["코드 복사", func(): game.go(func():
-					game.show_screen("arena")
-					copy_code())], ["계속 편집", leave]])
+		var share := ["코드 복사", func(): game.go(func():
+			game.show_screen("arena")
+			copy_code())]
+		var stay := ["계속 편집", leave]
+		return game.show_modal("밀어 보기 성공" if sandbox else "맵 완성", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % used.size(),
+				[stay, share] if sandbox else [share, stay])   # 앞의 것이 금색 단추
 	var first: bool = e.best == 0
 	if first or used.size() < e.best:
 		e.best = used.size()

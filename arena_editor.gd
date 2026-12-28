@@ -371,14 +371,14 @@ func refresh() -> void:
 	spots.clear()
 	var left: float = game.edge_insets.x + 4
 	var right: float = size.x - game.edge_insets.y - 4
-	spot(Rect2(left, 3, 76, 27), "text", "나가기", false, arena.leave_editor)
-	spot(Rect2(left + 80, 3, 70, 27), "text", "되돌리기", false, undo_last)
-	spot(Rect2(right - 74, 3, 74, 27), "text", "지우개", erase, func():
+	spot(Rect2(left, 3, 60, 27), "text", "나가기", false, arena.leave_editor)
+	spot(Rect2(left + 63, 3, 62, 27), "text", "되돌리기", false, undo_last)
+	spot(Rect2(left + 128, 3, 54, 27), "text", "지우개", erase, func():
 		erase = not erase
 		menu = ""
 		refresh())
-	spot(Rect2(right - 134, 3, 56, 27), "text", "시험", false, arena.try_map)
-	spot(Rect2(left + 156, 3, right - left - 294, 27), "name", 0, false, arena.ask_name)
+	spot(Rect2(right - 92, 3, 92, 27), "finish", 0, false, arena.try_map)
+	spot(Rect2(left + 185, 3, right - left - 280, 27), "name", 0, false, arena.ask_name)
 	for i in TABS.size():
 		spot(Rect2(left, TOP + 3 + i * 32, TAB_W, 31), "tab", i, tab == i, func():
 			tab = i
@@ -585,6 +585,14 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 		bevel(x + 1, y + 1, r.size.x - 2, 30, "ffe495" if s.on else "bb7947", 2)
 		bevel(x + 2, y + 3, r.size.x - 4, 27, "ffca45" if s.on else "633638", 2)
 		txt(mid, y + 23, "밀기", "451d21" if s.on else "ffcc83", 17)
+		return
+	if s.kind == "finish":   # 만들기를 끝내는 단추: 다른 도구와 헷갈리지 않게 초록색과 깃발
+		bevel(x, r.position.y, r.size.x, 27, INK)
+		bevel(x + 1, r.position.y + 2, r.size.x - 2, 24, "153637")
+		bevel(x + 1, y + 1, r.size.x - 2, 22, "95edc6")
+		bevel(x + 2, y + 2, r.size.x - 4, 21, "2f7f6f")
+		draw_texture(game.icon_tex("flag"), Vector2(x + 8, y + 7))
+		txt(mid + 7, y + 17, "완성 시험", "f2fff4", 12)
 		return
 	if s.kind == "name":
 		bevel(x, y + 1, r.size.x, 25, "1c121d")

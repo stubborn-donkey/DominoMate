@@ -115,9 +115,10 @@ func check_widths() -> void:
 	for t in ["도달 단계", "최고 연쇄", "처치한 적", "모은 코인", "보스 격파", "다시 하기", "힌트 사용"]: fits("기록 줄", t, 78)
 	for k in Rules.TNAME: fits("테마 이름", Rules.TNAME[k], 60)
 	var Editor = load("res://arena_editor.gd")
-	for t in Editor.TABS + ["되돌리기", "지우개"]: fits("맵 만들기 단추", t, 54)
-	fits("맵 만들기 단추", "나가기", 66)
-	fits("맵 만들기 단추", "시험", 80, 17)
+	for t in Editor.TABS + ["되돌리기", "지우개"]: fits("맵 만들기 단추", t, 48 if t == "지우개" else 56)
+	fits("맵 만들기 단추", "나가기", 54)
+	fits("맵 만들기 단추", "완성 시험", 66)
+	fits("맵 만들기 단추", "밀기", 80, 17)
 	for t in ["메이트 아레나", "데일리 메이트", "스테이지", "도전"]: fits("모드 단추", t, 86)
 	for t in [tr("최고 %d단계") % 99, tr("진행 %d단계") % 99, "150 / 150", tr("내 맵 %d") % 20, "준비 중"]: fits("모드 기록", t, 76)
 	for t in ["퍼즐을 풀고\n별 모으기", "무작위 8판\n뒤 보스전", "맵을 만들어\n코드로 교환", "하루 한 판\n새로운 퍼즐"]:
