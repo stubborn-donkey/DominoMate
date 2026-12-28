@@ -12,7 +12,7 @@ const TABS := ["판", "지형", "장치", "말", "도미노"]
 enum Tab {BOARD, GROUND, GEAR, PIECE, MINE}
 const TAB_W := 60
 const TOP := 32          # 위 줄 높이
-const BAR := 42          # 아래 도구 줄 높이
+const BAR := 50          # 아래 도구 줄 높이
 const TILE_NAMES := {f = "바닥", rock = "바위", hole = "구멍", water = "물", lily = "연잎", lava = "용암", wood = "나무더미", puddle = "물웅덩이"}
 const PIECE_NAMES := {pawn = "폰", bishop = "비숍", knight = "나이트", rook = "룩", queen = "퀸", king = "킹"}
 const EL_NAMES := {"": "무속성", "fire": "불", "water": "물", "elec": "전기"}
@@ -22,6 +22,18 @@ const GEAR := ["ball", "mir0", "mir1", "sw", "door", "wire", "n", "big", "split"
 const SHORT := {f = "바닥", rock = "바위", hole = "구멍", water = "물", lily = "연잎", puddle = "웅덩이", lava = "용암", wood = "장작",
 	ball = "구슬", mir0 = "반사벽", mir1 = "반사벽", sw = "버튼", door = "문", wire = "전선", push = "시작"}
 const UNDO_MAX := 40
+# 아이콘은 실제 게임 판을 찍은 그림 (tests/arena_icons.gd 가 만듦). 한 장에 ICON 크기로 이어 붙어 있음
+const ICON := Vector2i(40, 28)
+const ICON_COLS := 10
+const SHEET := preload("res://art/arena/icons.png")
+
+static func icon_keys() -> Array:
+	var out := GROUND + ["ball", "mir0", "mir1", "sw", "door", "wire", "push"]
+	for k in Code.DOMS:
+		for el in Code.ELS: out.append("dom_%s_%s" % [k, el])
+	for pc in Code.PIECES:
+		for el in Code.ELS: out.append("piece_%s_%s" % [pc, el])
+	return out
 
 var game
 var arena
@@ -31,11 +43,11 @@ var undo := []
 var ground := "rock"
 var gear := "ball"
 var pen := {pc = "pawn", el = "", hp = 1}
-var gear_el := ""        # 고정 도미노의 속성
+var gear_el := ""        # 중립 도미노의 속성
 var mine := 0            # 놓아 볼 도미노 종류 (Code.kind_of 번호)
 var bag_open := false    # 도미노 묶음에서 가방 개수판을 펼침
 var starting := false    # 도미노 묶음에서 시작 칸을 놓는 중
-var menu := ""            # 속성 고르는 줄이 열린 도미노 모양 ("" = 닫힘)
+var menu := ""            # 속성 고르는 줄이 열린 도미노·말 모양 ("" = 닫힘)
 var menu_x := 0.0
 var els := {}            # 모양마다 마지막에 고른 속성. 열쇠 = "묶음 번호 + 모양"
 var hold = null          # 도미노를 놓으려고 누르고 있는 칸 {c, p, dir}
@@ -48,7 +60,7 @@ var stale := false       # 판을 다시 그려야 함
 var spots := []          # 누를 수 있는 자리 [{r = 사각형, f = 할 일, on, kind, v}]
 var hot := -1
 var aims := Control.new()  # 도미노가 볼 방향 화살표 (카메라가 움직일 때도 맞도록 매번 다시 그림)
-var pics := {}           # 말 그림. 여기 담아 두지 않으면 그린 뒤 바로 지워져 하얗게 나옴
+var keys := icon_keys()   # 아이콘 그림의 차례
 
 func setup(g, a) -> void:
 	game = g
@@ -390,7 +402,7 @@ func refresh() -> void:
 	spot(Rect2(right - 92, 3, 92, 27), "finish", 0, false, arena.try_map)
 	spot(Rect2(left + 185, 3, right - left - 280, 27), "name", 0, false, arena.ask_name)
 	for i in TABS.size():
-		spot(Rect2(left, TOP + 3 + i * 38, TAB_W, 36), "tab", i, tab == i, func():
+		spot(Rect2(left, TOP + 3 + i * 37, TAB_W, 35), "tab", i, tab == i, func():
 			tab = i
 			erase = false
 			bag_open = false
@@ -398,13 +410,13 @@ func refresh() -> void:
 			menu = ""
 			refresh())
 	var y := size.y - BAR + 2
-	spot(Rect2(right - 92, y, 92, 37), "try", 0, ready_to_push(), arena.push_now)
+	spot(Rect2(right - 92, y, 92, 45), "try", 0, ready_to_push(), arena.push_now)
 	var x := left
 	match tab:
 		Tab.BOARD:
 			for th in Code.THEMES:
 				var tw := 49 if th == "elec" else 41   # 영어 Factory 가 길어서 이 칸만 넓게
-				spot(Rect2(x, y, tw, 37), "theme", th, map.theme == th, func():
+				spot(Rect2(x, y, tw, 45), "theme", th, map.theme == th, func():
 					if map.theme != th:
 						remember()
 						map.theme = th
@@ -412,47 +424,39 @@ func refresh() -> void:
 				x += tw + 2
 			x += 2
 			for row in [["가로", 1, 0, map.W], ["세로", 0, 1, map.H]]:
-				spot(Rect2(x, y, 20, 37), "step", "-", false, resize_map.bind(-row[1], -row[2]))
-				spot(Rect2(x + 21, y, 32, 37), "count", [row[0], row[3]], false, func(): pass)
-				spot(Rect2(x + 54, y, 20, 37), "step", "+", false, resize_map.bind(row[1], row[2]))
+				spot(Rect2(x, y, 20, 45), "step", "-", false, resize_map.bind(-row[1], -row[2]))
+				spot(Rect2(x + 21, y, 32, 45), "count", [row[0], row[3]], false, func(): pass)
+				spot(Rect2(x + 54, y, 20, 45), "step", "+", false, resize_map.bind(row[1], row[2]))
 				x += 76
 		Tab.PIECE:
 			for pc in Code.PIECES:
-				spot(Rect2(x, y, 33, 37), "piece", pc, pen.pc == pc and not erase, func():
-					pen.pc = pc
-					pick())
-				x += 34
-			x += 4
-			for el in Code.ELS:
-				spot(Rect2(x, y, 26, 37), "el", el, pen.el == el, func():
-					pen.el = el
-					pick())
-				x += 27
-			x += 4
-			spot(Rect2(x, y, 38, 37), "hp", ["체력", pen.hp], false, func():
-				pen.hp = pen.hp % Code.HP_MAX + 1
-				pick())
+				shape_spot(x, pc, pen.pc == pc)
+				x += 45
+			x += 6
+			spot(Rect2(x, y, 25, 45), "step", "-", false, change_hp.bind(-1))
+			spot(Rect2(x + 26, y, 34, 45), "count", ["체력", pen.hp], false, func(): pass)
+			spot(Rect2(x + 61, y, 25, 45), "step", "+", false, change_hp.bind(1))
 		Tab.GROUND:
 			for t in GROUND:
-				spot(Rect2(x, y, 44, 37), "tile", t, ground == t and not erase, func():
+				spot(Rect2(x, y, 44, 45), "tile", t, ground == t and not erase, func():
 					ground = t
 					pick())
 				x += 46
 		Tab.GEAR:
 			for t in GEAR:
 				if t in Code.DOMS:
-					shape_spot(x + 6, t, gear == t)   # 고정 도미노: 조금 띄우고 자물쇠를 붙임
-					x += 45
+					shape_spot(x + 6, t, gear == t)   # 중립 도미노: 조금 띄움
+					x += 41
 				else:
-					var wide := 41 if t == "sw" else 38   # 영어 Button 이 길어서 이 칸만 넓게
-					spot(Rect2(x, y, wide, 37), "gear", t, gear == t and not erase, func():
+					var wide := 42 if t == "sw" else 40   # 영어 Button 이 길어서 이 칸만 넓게
+					spot(Rect2(x, y, wide, 45), "gear", t, gear == t and not erase, func():
 						gear = t
 						menu = ""
 						pick())
 					x += wide + 1
 		Tab.MINE:
 			x += TAB_W + 4   # 속성 줄이 왼쪽 묶음 단추를 가리지 않게
-			spot(Rect2(x, y, 44, 37), "gear", "push", starting and not erase, func():
+			spot(Rect2(x, y, 44, 45), "gear", "push", starting and not erase, func():
 				starting = true
 				menu = ""
 				bag_open = false
@@ -461,7 +465,7 @@ func refresh() -> void:
 			for t in Code.DOMS:
 				shape_spot(x, t, Code.kind_of(mine).k == t and not starting and not bag_open)
 				x += 46
-			spot(Rect2(x + 4, y, 60, 37), "bag", 0, bag_open, func():
+			spot(Rect2(x + 4, y, 60, 45), "bag", 0, bag_open, func():
 				bag_open = not bag_open
 				starting = false
 				menu = ""
@@ -474,21 +478,21 @@ func refresh() -> void:
 			spot(Rect2(p + Vector2(54, 0), Vector2(28, 40)), "step", "+", false, add_bag.bind(i, 1))
 	if menu != "":
 		for i in Code.ELS.size():
-			spot(Rect2(menu_x + i * 38, y - 48, 37, 40), "choice", {k = menu, el = Code.ELS[i]}, el_of(menu) == Code.ELS[i], func():
+			spot(Rect2(menu_x + i * 48, y - 54, 47, 45), "choice", {k = menu, el = Code.ELS[i]}, el_of(menu) == Code.ELS[i], func():
 				choose(menu, Code.ELS[i])
 				menu = ""
 				refresh())
 	queue_redraw()
 
-# ----- 도미노 고르기: 아래에는 모양 셋, 누르면 그 위로 속성 넷 -----
+# ----- 도미노와 말 고르기: 아래에는 모양만, 누르면 그 위로 속성 넷 -----
 func shape_spot(x: float, k: String, on: bool) -> void:
-	spot(Rect2(x, size.y - BAR + 2, 44, 37), "shape", k, on and not erase, func():
+	spot(Rect2(x, size.y - BAR + 2, 40 if tab == Tab.GEAR else 44, 45), "shape", k, on and not erase, func():
 		var opened := menu == k
 		starting = false
 		bag_open = false
 		choose(k, el_of(k))
 		menu = "" if opened else k
-		menu_x = x
+		menu_x = minf(x, size.x - game.edge_insets.y - 199)
 		pick())
 
 func el_of(k: String) -> String:
@@ -498,9 +502,16 @@ func choose(k: String, el: String) -> void:
 	els[str(tab) + k] = el
 	if tab == Tab.MINE:
 		mine = Code.kind_index(k, el)
+	elif tab == Tab.PIECE:
+		pen.pc = k
+		pen.el = el
 	else:
 		gear = k
 		gear_el = el
+
+func change_hp(step: int) -> void:
+	pen.hp = clampi(pen.hp + step, 1, Code.HP_MAX)
+	pick()
 
 # 게임 화면과 같은 방향 화살표: 놓은 도미노는 옅게, 끌고 있는 도미노는 또렷하게
 func draw_aims() -> void:
@@ -574,7 +585,7 @@ func hint() -> String:
 		Tab.GROUND: return tr(TILE_NAMES[ground])
 		Tab.GEAR:
 			if gear in Code.DOMS:
-				return tr("고정 %s · 끌면 방향") % Rules.pname({k = gear, el = gear_el})
+				return tr("중립 %s · 끌면 방향") % Rules.pname({k = gear, el = gear_el})
 			return tr({mir0 = "반사벽 · 구슬을 튕겨 방향을 바꿈", mir1 = "반사벽 · 구슬을 튕겨 방향을 바꿈", wire = "전선 · 전기가 이어져 흐름", ball = "구슬 · 맞은 방향으로 굴러감",
 				sw = "버튼 · 눌리면 모든 문이 열림", door = "문 · 버튼이 눌리면 열림"}[gear])
 		Tab.MINE:
@@ -623,10 +634,10 @@ func _draw() -> void:
 	bevel(ix, TOP + 2, iw, 17, "160f1cd8")
 	draw_string(font, Vector2(ix + 8, TOP + 15), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffe9a8"))
 	if menu != "":
-		var my := size.y - BAR - 50
-		bevel(menu_x - 4, my, 159, 49, INK)
-		bevel(menu_x - 3, my + 1, 157, 47, "bc7950")
-		bevel(menu_x - 2, my + 2, 155, 45, "472635")
+		var my := size.y - BAR - 56
+		bevel(menu_x - 4, my, 199, 53, INK)
+		bevel(menu_x - 3, my + 1, 197, 51, "bc7950")
+		bevel(menu_x - 2, my + 2, 195, 49, "472635")
 	for i in spots.size():
 		draw_spot(spots[i], i == hot)
 
@@ -636,11 +647,11 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 	var y := r.position.y + (1 if down else 0)
 	var mid := x + floorf(r.size.x / 2)
 	if s.kind == "try":
-		bevel(x, r.position.y, r.size.x, 37, INK, 3)
-		bevel(x + 1, r.position.y + 2, r.size.x - 2, 33, "9a441d" if s.on else "381c26", 2)
-		bevel(x + 1, y + 1, r.size.x - 2, 30, "ffe495" if s.on else "bb7947", 2)
-		bevel(x + 2, y + 3, r.size.x - 4, 27, "ffca45" if s.on else "633638", 2)
-		txt(mid, y + 23, "밀기", "451d21" if s.on else "ffcc83", 17)
+		bevel(x, r.position.y, r.size.x, 45, INK, 3)
+		bevel(x + 1, r.position.y + 2, r.size.x - 2, 41, "9a441d" if s.on else "381c26", 2)
+		bevel(x + 1, y + 1, r.size.x - 2, 38, "ffe495" if s.on else "bb7947", 2)
+		bevel(x + 2, y + 3, r.size.x - 4, 35, "ffca45" if s.on else "633638", 2)
+		txt(mid, y + 27, "밀기", "451d21" if s.on else "ffcc83", 17)
 		return
 	if s.kind == "finish":   # 만들기를 끝내는 단추: 다른 도구와 헷갈리지 않게 초록색과 깃발
 		bevel(x, r.position.y, r.size.x, 27, INK)
@@ -658,11 +669,9 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 		if ok:
 			draw_texture(game.icon_tex("check"), Vector2(x + r.size.x - 18, y + 9))
 		return
-	if s.kind in ["count", "hp"]:
-		if s.kind == "hp":   # 누르면 1~4로 바뀌는 단추
-			plate(Rect2(x, y, r.size.x, r.size.y - (1 if down else 0)), false, down)
-		txt(mid, y + 14, s.v[0], "c9a78c", 11)
-		txt(mid, y + 31, str(s.v[1]), "ffe9a8", 12)
+	if s.kind == "count":
+		txt(mid, y + 17, s.v[0], "c9a78c", 11)
+		txt(mid, y + 34, str(s.v[1]), "ffe9a8", 12)
 		return
 	plate(Rect2(x, y, r.size.x, r.size.y - (1 if down else 0)), s.on, down)
 	match s.kind:
@@ -674,33 +683,37 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 			label(mid, y + 22, TABS[s.v], s.on)
 		"theme":
 			var names := {normal = "노말", pond = "연못", elec = "공장", lava = "용암", boss = "왕궁"}
-			box(x + 5, y + 5, r.size.x - 10, 8, Art.FLOOR[s.v][0])
-			box(x + 5, y + 5, floorf(r.size.x / 2) - 5, 8, Art.FLOOR[s.v][1])
-			txt(mid, y + 29, names[s.v], "ffe9a8" if s.on else "f0dcc0", 11)
-		"piece":
-			var el: String = pen.el if pen.el != "" else "none"
-			var path := "res://art/pieces/%s_%s.png" % [s.v, el]
-			if not pics.has(path):
-				pics[path] = load(path)
-			draw_texture_rect_region(pics[path], Rect2(mid - 12, y - 1, 24, 36), Rect2(0, 12, 24, 36))
-		"el":
-			bevel(x + 6, y + 11, r.size.x - 12, 14, INK)
-			bevel(x + 7, y + 12, r.size.x - 14, 12, Art.EL[s.v])
+			box(x + 5, y + 5, r.size.x - 10, 14, Art.FLOOR[s.v][0])
+			box(x + 5, y + 5, floorf(r.size.x / 2) - 5, 14, Art.FLOOR[s.v][1])
+			txt(mid, y + 36, names[s.v], "ffe9a8" if s.on else "f0dcc0", 11)
 		"tile", "gear":
-			var thing: bool = s.v in ["push", "ball"]
-			Art.tile(self, mid - 9, y + 4, 18, 0 if thing else Code.TILES.find(s.v), map.theme)
-			if thing:
-				Art.thing(self, mid - 9, y + 4, 18, {t = s.v})
-			txt(mid, y + 33, tr(SHORT[s.v], "icon") if s.v == "ball" else SHORT[s.v],   # 영어 "구슬"은 판 이름으로도 쓰여 따로 옮김
-					 "ffe9a8" if s.on else "f0dcc0", 11)
+			icon(s.v, mid, y, r.size.x)
+			txt(mid, y + 41, tr(SHORT[s.v], "icon") if s.v == "ball" else SHORT[s.v],   # 영어 "구슬"은 판 이름으로도 쓰여 따로 옮김
+					"ffe9a8" if s.on else "f0dcc0", 11)
 		"bag":
-			txt(mid, y + 15, "가방", "ffe9a8" if s.on else "f0dcc0", 11)
-			txt(mid, y + 31, "%d / %d" % [Code.bag_total(map), Code.BAG_MAX], "ffe9a8", 12)
+			txt(mid, y + 17, "가방", "ffe9a8" if s.on else "f0dcc0", 11)
+			txt(mid, y + 34, "%d / %d" % [Code.bag_total(map), Code.BAG_MAX], "ffe9a8", 12)
 		"shape":
-			draw_piece({k = s.v, el = el_of(s.v)}, mid - 5, y + 33)
-			if tab == Tab.GEAR:   # 고정 도미노라는 표시
-				draw_texture(game.icon_tex("lock"), Vector2(x + 3, y + 3))
+			if tab == Tab.MINE:   # 푸는 사람의 도미노는 게임 가방 그림 그대로
+				draw_piece({k = s.v, el = el_of(s.v)}, mid - 4, y + 38)
+			else:
+				icon(icon_key(s.v, el_of(s.v)), mid, y, r.size.x)
+				txt(mid, y + 41, PIECE_NAMES[s.v] if tab == Tab.PIECE else "중립", "ffe9a8" if s.on else "f0dcc0", 11)
 			for i in 4:   # 위로 열린다는 표시
-				box(x + r.size.x - 8 - i, y + 15 + i, 1 + i * 2, 1, "ffe9a8" if s.on else "c9a78c")
+				box(x + r.size.x - 8 - i, y + 5 + i, 1 + i * 2, 1, "ffe9a8")
 		"choice":
-			draw_piece(s.v, mid - 1, y + 34)
+			if tab == Tab.MINE:
+				draw_piece(s.v, mid - 1, y + 38)
+			else:
+				icon(icon_key(s.v.k, s.v.el), mid, y, r.size.x)
+				txt(mid, y + 41, EL_NAMES[s.v.el], "ffe9a8" if s.on else "f0dcc0", 11)
+
+func icon_key(k: String, el: String) -> String:
+	return "%s_%s_%s" % ["piece" if tab == Tab.PIECE else "dom", k, el]
+
+# 게임 판을 찍은 그림을 단추 위쪽에 그림. 단추가 좁으면 양옆을 잘라 냄
+func icon(key: String, mid: float, y: float, room: float) -> void:
+	var n := keys.find(key)
+	var w := mini(ICON.x, int(room) - 4)
+	draw_texture_rect_region(SHEET, Rect2(mid - w / 2, y + 2, w, ICON.y),
+			Rect2(n % ICON_COLS * ICON.x + (ICON.x - w) / 2, n / ICON_COLS * ICON.y, w, ICON.y))

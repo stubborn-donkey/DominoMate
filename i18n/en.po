@@ -2305,7 +2305,7 @@ msgstr "A domino can't stand here"
 msgid "판에 놓은 도미노를 먼저 회수"
 msgstr "Pick up the ones on the board first"
 
-msgid "고정 %s · 끌면 방향"
+msgid "중립 %s · 끌면 방향"
 msgstr "Fixed: %s · drag to aim"
 
 msgid "%s 놓아 보기 · 끌면 방향"
@@ -2374,3 +2374,6 @@ msgstr "Wire · carries electricity"
 msgctxt "icon"
 msgid "구슬"
 msgstr "Ball"
+
+msgid "중립"
+msgstr "Fixed"
