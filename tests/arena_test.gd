@@ -276,6 +276,13 @@ func run() -> void:
 	for i in 3:
 		await tap(plus[0].r.get_center())
 	check(m.bag[0] == 5 and Code.proven(m), "여분을 넣어도 검증은 남음")
+	var minus: Array = ed.spots.filter(func(s): return s.kind == "step" and s.v == "-")
+	for j in range(1,12):
+		var old: int = m.bag[j]
+		await tap(plus[j].r.position + Vector2(16,20))
+		check(m.bag[j] == old + 1, "도미노를 눌러 가방에 추가")
+		await tap(minus[j].r.get_center())
+		check(m.bag[j] == old, "해당 수량만 감소")
 	await shot("07_bag")
 
 	# 판 크기: 줄여도 남은 칸은 그대로
@@ -345,6 +352,16 @@ func run() -> void:
 	arena.refresh()
 	await wait(5)
 	await shot("14_list")
+	await tap(arena.shelves.get_child(0).get_global_rect().get_center())
+	check(arena.sel == 1 and arena.list.get_child_count() == 1, "내 맵만 표시")
+	check(arena.side.get_child(-1).get_child_count() == 1, "제작 중 코드 복사 숨김")
+	await press("관리")
+	await press("삭제",game.popup)
+	check(game.modal.visible and arena.maps.size()==2,"삭제 전 재확인")
+	await press("취소",game.popup)
+	await tap(arena.shelves.get_child(1).get_global_rect().get_center())
+	check(arena.sel == 0 and arena.list.get_child_count() == 1, "받은 맵 선택")
+	check(arena.side.get_child(-1).get_child_count() == 2, "받은 맵은 복사 가능")
 
 	# 받은 맵 플레이
 	await press("플레이")
@@ -373,4 +390,10 @@ func run() -> void:
 	await wait(5)
 	check(game.dock.arena.is_empty() and game.mode == "stage" and game.dock.goal_count == game.par(), "스테이지 명패")
 	print("아레나 검사 ", "통과" if bad == 0 else "실패 %d개" % bad)
+	# 고정 프레임 검사는 오디오 재생보다 빨리 끝날 수 있다.
+	for player in game.find_children("*", "AudioStreamPlayer", true, false):
+		player.stop()
+	await wait(3)
+	game.queue_free()
+	await wait(6)
 	quit(1 if bad else 0)

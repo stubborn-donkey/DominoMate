@@ -23,9 +23,9 @@ const SHORT := {f = "바닥", rock = "바위", hole = "구멍", water = "물", l
 	ball = "구슬", mir0 = "반사벽", mir1 = "반사벽", sw = "버튼", door = "문", wire = "전선", push = "시작"}
 const UNDO_MAX := 40
 # 아이콘은 실제 게임 판을 찍은 그림 (tests/arena_icons.gd 가 만듦). 한 장에 ICON 크기로 이어 붙어 있음
-const ICON := Vector2i(40, 28)
-const ICON_COLS := 10
-const SHEET := preload("res://art/arena/icons.png")
+const ICON := Art.ICON
+const ICON_COLS := Art.ICON_COLS
+const SHEET := Art.SHEET
 
 static func icon_keys() -> Array:
 	var out := GROUND + ["ball", "mir0", "mir1", "sw", "door", "wire", "push"]
@@ -392,15 +392,15 @@ func refresh() -> void:
 	spots.clear()
 	var left: float = game.edge_insets.x + 4
 	var right: float = size.x - game.edge_insets.y - 4
-	spot(Rect2(left, 3, 60, 27), "text", "나가기", false, arena.leave_editor)
-	spot(Rect2(left + 63, 3, 62, 27), "text", "되돌리기", false, undo_last)
-	spot(Rect2(left + 128, 3, 54, 27), "text", "지우개", erase, func():
+	spot(Rect2(left, 3, 54, 27), "text", "나가기", false, arena.leave_editor)
+	spot(Rect2(left + 57, 3, 66, 27), "text", "되돌리기", false, undo_last)
+	spot(Rect2(left + 126, 3, 58, 27), "text", "지우개", erase, func():
 		erase = not erase
 		menu = ""
 		bag_open = false
 		refresh())
 	spot(Rect2(right - 92, 3, 92, 27), "finish", 0, false, arena.try_map)
-	spot(Rect2(left + 185, 3, right - left - 280, 27), "name", 0, false, arena.ask_name)
+	spot(Rect2(left + 187, 3, right - left - 282, 27), "name", 0, false, arena.ask_name)
 	for i in TABS.size():
 		spot(Rect2(left, TOP + 3 + i * 37, TAB_W, 35), "tab", i, tab == i, func():
 			tab = i
@@ -474,8 +474,8 @@ func refresh() -> void:
 		var o := bag_origin()
 		for i in Code.DOMS.size() * Code.ELS.size():
 			var p := o + Vector2(i % 4 * 86, i / 4 * 44)
-			spot(Rect2(p, Vector2(28, 40)), "step", "-", false, add_bag.bind(i, -1))
-			spot(Rect2(p + Vector2(54, 0), Vector2(28, 40)), "step", "+", false, add_bag.bind(i, 1))
+			spot(Rect2(p, Vector2(54, 40)), "step", "+", false, add_bag.bind(i, 1))
+			spot(Rect2(p + Vector2(54, 0), Vector2(28, 40)), "step", "-", false, add_bag.bind(i, -1))
 	if menu != "":
 		for i in Code.ELS.size():
 			spot(Rect2(menu_x + i * 48, y - 54, 47, 45), "choice", {k = menu, el = Code.ELS[i]}, el_of(menu) == Code.ELS[i], func():
@@ -563,7 +563,7 @@ func pick() -> void:
 
 func bag_origin() -> Vector2:
 	var a := board_area()
-	return (a.position + (a.size - Vector2(340, 128)) / 2).floor()
+	return (a.position + (a.size - Vector2(340, 112)) / 2).floor()
 
 # 지금 고른 도구를 말로 (판 위 가운데에 작게)
 func hint() -> String:
@@ -572,7 +572,7 @@ func hint() -> String:
 	if erase:
 		return tr("지우개: 칸을 누르거나 끌어서 비우기")
 	if bag_open:
-		return tr("푸는 사람이 쓸 도미노 %d / %d") % [Code.bag_total(map), Code.BAG_MAX]
+		return tr("도미노를 눌러 추가 · %d / %d") % [Code.bag_total(map), Code.BAG_MAX]
 	match tab:
 		Tab.BOARD: return tr("테마와 판 크기")
 		Tab.PIECE:
@@ -618,16 +618,15 @@ func _draw() -> void:
 	var area := board_area()
 	if bag_open:
 		var o := bag_origin()
-		bevel(o.x - 12, o.y - 10, 364, 148, INK)
-		bevel(o.x - 11, o.y - 9, 362, 146, "87523d")
-		bevel(o.x - 10, o.y - 8, 360, 144, "2a1c28")
-		for i in map.bag.size():
-			var p := o + Vector2(i % 4 * 86, i / 4 * 44)
-			var n: int = map.bag[i]
-			bevel(p.x + 28, p.y, 26, 40, "4a2c33" if n else "1c121d")
-			draw_piece(Code.kind_of(i), p.x + 40, p.y + 34)
-			bevel(p.x + 42, p.y + 25, 14, 15, INK)
-			txt(p.x + 49, p.y + 37, str(n), "ffe9a8" if n else "8d7a80", 11)
+		bevel(o.x - 10, o.y - 22, 360, 158, INK)
+		bevel(o.x - 9, o.y - 21, 358, 156, "478b80")
+		bevel(o.x - 8, o.y - 20, 356, 154, "19282d")
+		var total := Code.bag_total(map)
+		for slot in Code.BAG_MAX:
+			box(o.x+3+slot*21,o.y-13,19,6,"0e151f")
+			if slot < total:
+				box(o.x+3+slot*21,o.y-13,19,5,"ffca45" if total == Code.BAG_MAX else "58d8b6")
+
 	var info := hint()
 	var iw := font.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16
 	var ix := roundf(area.get_center().x - iw / 2)
@@ -651,36 +650,78 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 		bevel(x + 1, r.position.y + 2, r.size.x - 2, 41, "9a441d" if s.on else "381c26", 2)
 		bevel(x + 1, y + 1, r.size.x - 2, 38, "ffe495" if s.on else "bb7947", 2)
 		bevel(x + 2, y + 3, r.size.x - 4, 35, "ffca45" if s.on else "633638", 2)
-		txt(mid, y + 27, "밀기", "451d21" if s.on else "ffcc83", 17)
+		txt(mid, y + 26, "밀어 보기", "451d21" if s.on else "ffcc83", 13)
 		return
 	if s.kind == "finish":   # 만들기를 끝내는 단추: 다른 도구와 헷갈리지 않게 초록색과 깃발
 		bevel(x, r.position.y, r.size.x, 27, INK)
 		bevel(x + 1, r.position.y + 2, r.size.x - 2, 24, "153637")
 		bevel(x + 1, y + 1, r.size.x - 2, 22, "95edc6")
 		bevel(x + 2, y + 2, r.size.x - 4, 21, "2f7f6f")
-		draw_texture(game.icon_tex("flag"), Vector2(x + 8, y + 7))
+		draw_texture(game.icon_tex("check"), Vector2(x + 8, y + 7))
 		txt(mid + 7, y + 17, "완성 시험", "f2fff4", 12)
 		return
 	if s.kind == "name":
 		bevel(x, y + 1, r.size.x, 25, "1c121d")
 		var title: String = map.name if map.name != "" else tr("이름 없는 맵")
 		var ok: bool = not map.sol.is_empty()
-		draw_string(font, Vector2(x + 6, y + 18), title, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 12 - (18 if ok else 0), 12, Color("fff0cd"))
-		if ok:
-			draw_texture(game.icon_tex("check"), Vector2(x + r.size.x - 18, y + 9))
+		var room := r.size.x - 38
+		if font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > room:
+			while title.length() and font.get_string_size(title+"...",HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > room:
+				title = title.left(-1)
+			title += "..."
+		draw_string(font,Vector2(x+19,y+18), title,HORIZONTAL_ALIGNMENT_CENTER, room,12,Color("fff0cd"))
+		var tip := x + r.size.x - 16
+		for i in 9:
+			box(tip+i,y+15-i,3,3,"ffa66c" if i>6 else "ffdb81")
+		box(tip-1,y+17,2,2,"fff1cc")
+		if ok: draw_texture(game.icon_tex("check"),Vector2(x+5,y+9))
 		return
 	if s.kind == "count":
 		txt(mid, y + 17, s.v[0], "c9a78c", 11)
 		txt(mid, y + 34, str(s.v[1]), "ffe9a8", 12)
 		return
+	if bag_open and s.kind == "step":
+		var o := bag_origin()
+		var i := int((r.position.y-o.y)/44)*4 + int((x-o.x)/86)
+		var n: int = map.bag[i]
+		if s.v == "+":
+			bevel(x,y,54,40,"3c635d" if down else ("29443f" if n else "211e2a"))
+			draw_piece(Code.kind_of(i), x+16,y+33)
+			if not n: box(x,y,54,40,"18172288")
+			txt(x+41,y+25,str(n),"ffe7aa" if n else "a09ca7",12)
+		else:
+			bevel(x,y,28,40,"815044" if down else ("53353b" if n else "252430"))
+			box(x+9,y+19,10,2,"ffdeb2" if n else "5d5662")
+		return
 	plate(Rect2(x, y, r.size.x, r.size.y - (1 if down else 0)), s.on, down)
 	match s.kind:
 		"text":
-			label(mid, y + 18, s.v, s.on)
+			if s.v == "지우개":
+				for j in 6: box(x+4+j,y+15-j,5,4,"ff9276" if j>2 else "f7dcac")
+			elif s.v == "되돌리기":
+				for j in 4: box(x+4+j,y+12-j,1,1+j*2,"ffcf81")
+				box(x+8,y+11,5,2,"ffcf81")
+				box(x+12,y+12,2,5,"ffcf81")
+				box(x+9,y+16,4,2,"ffcf81")
+			else:
+				draw_texture(game.icon_tex("arrow_l"),Vector2(x+4,y+9))
+			txt(mid+7,y+18,s.v,"ffe9a8" if s.on else "fff1db",11)
 		"step":
 			label(mid, y + floorf(r.size.y / 2) + 5, s.v, false)
 		"tab":
-			label(mid, y + 22, TABS[s.v], s.on)
+			if s.on:
+				box(x+2,y+2,r.size.x-4,31,"20564f")
+				box(x+2,y+4,3,27,"80efd0")
+			if s.v == Tab.MINE:
+				bevel(mid-4,y+3,8,13,"ffe9b2",1)
+				box(mid-1,y+6,2,2,INK)
+				box(mid-3,y+9,6,1,INK)
+			elif s.v == Tab.PIECE:
+				draw_texture_rect_region(SHEET,Rect2(mid-10,y+2,20,14),Art.icon_rect(keys.find("piece_king_")))
+			else:
+				var tex: Texture2D = game.icon_tex(["v_top","drop","gear"][s.v])
+				draw_texture(tex,Vector2(mid-floorf(tex.get_width()/2.0),y+4))
+			txt(mid,y+29,TABS[s.v],"fff2bc" if s.on else "ecd7bc",11)
 		"theme":
 			var names := {normal = "노말", pond = "연못", elec = "공장", lava = "용암", boss = "왕궁"}
 			box(x + 5, y + 5, r.size.x - 10, 14, Art.FLOOR[s.v][0])
@@ -716,4 +757,4 @@ func icon(key: String, mid: float, y: float, room: float) -> void:
 	var n := keys.find(key)
 	var w := mini(ICON.x, int(room) - 4)
 	draw_texture_rect_region(SHEET, Rect2(mid - w / 2, y + 2, w, ICON.y),
-			Rect2(n % ICON_COLS * ICON.x + (ICON.x - w) / 2, n / ICON_COLS * ICON.y, w, ICON.y))
+			Art.icon_rect(n,w))
