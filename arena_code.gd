@@ -4,8 +4,9 @@
 #   tiles 칸마다 지형 번호(TILES의 순서),
 #   things 칸 번호 → 그 위에 놓인 것 하나,
 #   bag 도미노 종류마다 개수(KINDS의 순서),
+#   trial 만드는 사람이 만들기 화면에서 놓아 본 도미노 (sol과 같은 모양, 코드에는 안 담김),
 #   sol 만든 사람이 직접 전멸한 배치 [{x, y, dir, i 종류 번호}]}
-# things 의 값: {t = "push"} 밀기 칸 / {t = "ball"} 구슬 / {t = "dom", k, dir} 회색 도미노 /
+# things 의 값: {t = "push"} 밀기 칸 / {t = "ball"} 구슬 / {t = "dom", k, el, dir} 고정 도미노 /
 #              {t = "piece", pc 말 모양, el 속성, hp 체력}
 #
 # 공유 코드는 이 내용을 비트(0과 1)로 촘촘히 담고 글자로 바꾼 거예요. 앞의 "DM1-"은 코드 형식 번호예요.
@@ -48,8 +49,7 @@ static func blank(theme := "normal", w := 9, h := 6) -> Dictionary:
 	var bag := []
 	bag.resize(DOMS.size() * ELS.size())
 	bag.fill(0)
-	bag[0] = 5
-	return {name = "", theme = theme, W = w, H = h, tiles = tiles, things = {}, bag = bag, sol = []}
+	return {name = "", theme = theme, W = w, H = h, tiles = tiles, things = {}, bag = bag, trial = [], sol = []}
 
 static func bag_total(d: Dictionary) -> int:
 	var n := 0
@@ -102,7 +102,7 @@ static func to_board(d: Dictionary) -> Dictionary:
 		match v.t:
 			"push": cells[k].push = true
 			"ball": out.balls.append({x = x, y = y})
-			"dom": out.doms.append({x = x, y = y, dir = v.dir, p = {k = v.k, el = "", id = -1}, fixed = true})
+			"dom": out.doms.append({x = x, y = y, dir = v.dir, p = {k = v.k, el = v.el, id = -1}, fixed = true})
 			"piece":
 				if is_boss(v):   # 퀸·킹은 면역이 없고, 고른 속성이 약점
 					out.enemies.append({x = x, y = y, type = "boss", imm = "", weak = v.el, hp = v.hp, max = v.hp,
@@ -218,6 +218,7 @@ static func encode(d: Dictionary) -> String:
 			b.put(v.hp - 1, 2)
 		elif v.t == "dom":
 			b.put(DOMS.find(v.k), 2)
+			b.put(ELS.find(v.el), 2)
 			b.put(v.dir, 3)
 	for n in d.bag:
 		b.put(1 if n else 0, 1)
@@ -311,6 +312,7 @@ static func read_map(b: Bits) -> Dictionary:
 			if k >= DOMS.size():
 				return {}
 			v.k = DOMS[k]
+			v.el = ELS[b.take(2)]
 			v.dir = b.take(3)
 		if not fits(tile, v):
 			return {}

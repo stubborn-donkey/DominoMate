@@ -54,6 +54,21 @@ func tap(at: Vector2) -> void:
 	mouse(at, false)
 	await wait(2)
 
+func motion(at: Vector2) -> void:
+	var mv := InputEventMouseMotion.new()
+	mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+	mv.position = at
+	root.push_input(mv, true)
+
+func drag(at: Vector2, by: Vector2) -> void:
+	mouse(at, true)
+	motion(at + by)
+	mouse(at + by, false)
+	await wait(2)
+
+func press_push() -> void:
+	await tap(ed.spots.filter(func(s): return s.kind == "try")[0].r.get_center())
+
 # 이름이 같은 단추를 실제 위치에서 누름
 func press(t: String, inside: Node = game) -> void:
 	for b in inside.find_children("*", "Button", true, false):
@@ -88,7 +103,7 @@ func until_result() -> void:
 
 func run() -> void:
 	game = load("res://main.tscn").instantiate()
-	if game.get_script() == null or not game.get_script().can_instantiate():
+	if not load("res://arena_editor.gd").can_instantiate() or not game.get_script().can_instantiate():
 		return quit(1)
 	root.add_child(game)
 	current_scene = game
@@ -103,6 +118,9 @@ func run() -> void:
 	await shot("01_modes")
 	await press("메이트 아레나")
 	check(game.modal.visible and game.screen == "modes", "튜토리얼 전에는 잠김")
+	game.close_modal()
+	await press("데일리 메이트")
+	check(game.modal.visible and game.screen == "modes", "데일리는 준비 중")
 	game.close_modal()
 	for i in Rules.theme_levels("tutorial"):
 		game.stars[i] = 1
@@ -165,18 +183,72 @@ func run() -> void:
 	await tool("tile", "wood")
 	await tap(cell_pos(0, 0))
 	await shot("05_ground")
+	# 고정 도미노: 끌면 그 방향, 그냥 누르면 회수. 속성도 고를 수 있음
 	await tool("tab", 3)
 	await tool("gear", "split")
-	await tap(cell_pos(6, 1))
-	await tap(cell_pos(6, 1))
-	check(m.things[1 * 9 + 6].dir == 1, "회색 도미노 돌리기")
+	await tool("el", "fire")
+	await drag(cell_pos(6, 1), Vector2(-30, 0))
+	check(m.things.get(15) == {t = "dom", k = "split", el = "fire", dir = 4}, "고정 도미노 끌어서 놓기 %s" % [m.things.get(15)])
+	await drag(cell_pos(6, 1), Vector2(25, 20))
+	check(m.things[15].dir == 1, "고정 도미노 끌어서 돌리기")
 	await shot("06_gear")
-	await tool("text", "지우개")
 	await tap(cell_pos(6, 1))
+	check(not m.things.has(15), "고정 도미노 회수")
+
+	# 도미노 놓아 보기: 가방이 함께 채워지고 줄어듦
 	await tool("tab", 4)
+	await tool("mine", 0)
+	await press_push()
+	check(game.screen == "arena_edit" and ed.note != "", "시작 칸이 비면 밀 수 없음")
+	await drag(cell_pos(1, 2), Vector2(30, 0))
+	await tool("mine", 1)
+	await tap(cell_pos(2, 2))
+	check(m.trial.size() == 2 and m.trial[1].dir == 0 and m.trial[1].i == 1, "옆 도미노를 따라 방향이 정해짐")
+	check(m.bag[0] == 1 and m.bag[1] == 1, "가방이 놓은 만큼 채워짐")
+	await tool("mine", 0)
+	await tap(cell_pos(8, 3))
+	await tap(cell_pos(8, 3))
+	check(m.trial.size() == 2 and m.bag[0] == 1, "회수하면 가방도 줄어듦")
+	await shot("07_place")
+	var ghost_at := cell_pos(4, 4)
+	mouse(ghost_at, true)
+	motion(ghost_at + Vector2(0, -25))
+	await wait(3)
+	await shot("07b_drag")
+	motion(ghost_at)
+	mouse(ghost_at, false)
+	await wait(2)
+	await tool("text", "되돌리기")
+
+	# 바로 밀어 보기: 모자라면 남고, 고쳐서 다시 밀면 검증 완료
+	var kills_before: Dictionary = game.skin_kills.duplicate()
+	await press_push()
+	check(game.mode == "arena" and game.phase == "anim", "바로 밀림")
+	await until_result()
+	check(game.modal.visible and m.sol.is_empty(), "실패하면 검증 안 됨")
+	await shot("08_push_fail")
+	await press("다시보기")
+	check(game.phase == "anim", "다시보기")
+	await until_result()
+	await press("계속 편집")
+	await wait(5)
+	check(game.screen == "arena_edit" and ed.tab == 4 and not ed.undo.is_empty() and m.trial.size() == 2, "편집이 그대로 이어짐")
+	await tap(cell_pos(3, 2))
+	await press_push()
+	await wait(75)
+	await shot("09_pushing")
+	await until_result()
+	check(m.sol.size() == 3, "밀어 보기로 검증 완료")
+	await shot("10_proven")
+	await press("계속 편집")
+	await wait(5)
+	await tap(cell_pos(3, 2))
+	check(m.trial.size() == 2 and m.bag[0] == 2 and Code.proven(m), "도미노를 거둬도 검증은 남음")
+	await tool("tab", 5)
 	var plus: Array = ed.spots.filter(func(s): return s.kind == "step" and s.v == "+")
-	await tap(plus[1].r.get_center())
-	check(m.bag[1] == 1 and m.bag[0] == 5, "가방")
+	for i in 3:
+		await tap(plus[0].r.get_center())
+	check(m.bag[0] == 5 and Code.proven(m), "여분을 넣어도 검증은 남음")
 	await shot("07_bag")
 
 	# 판 크기: 줄여도 남은 칸은 그대로
@@ -185,40 +257,34 @@ func run() -> void:
 	ed.undo_last()
 	check(ed.map.W == 9 and ed.map == arena.maps[0].map, "넓히기 되돌리기")
 
-	# 시험: 안 맞게 밀면 남고, 맞게 밀면 검증 완료
+	# 시험: 푸는 사람처럼 빈 판에서 시작
+	check(not m.sol.is_empty(), "크기를 되돌리면 검증도 돌아옴")
+	m.sol = []
 	arena.maps[0].map.name = "첫 맵"
-	await tap(ed.spots.filter(func(s): return s.kind == "try")[0].r.get_center())
+	await tool("text", "시험")
 	await settle()
-	check(game.mode == "arena" and game.screen == "" and not game.title.visible, "시험 시작")
-	game.set_dir(0)
+	check(game.mode == "arena" and game.screen == "" and game.hand.size() == 6 and game.map.doms.is_empty(), "시험 시작")
 	game.sel_key = "n|"
 	game.click_cell(1, 2, 0)
 	await wait(20)
-	await shot("08_try")
-	var kills_before: Dictionary = game.skin_kills.duplicate()
 	game.try_push()
 	await until_result()
-	check(game.modal.visible and arena.maps[0].map.sol.is_empty(), "실패하면 검증 안 됨")
+	check(m.sol.is_empty(), "실패하면 검증 안 됨")
 	await shot("09_fail")
 	await press("다시 하기")
 	check(game.phase == "place" and game.map.doms.size() == 1 and game.hand.size() == 5, "배치 그대로 다시 하기")
 	game.click_cell(2, 2, 0)
 	game.click_cell(3, 2, 0)
-	game.click_cell(3, 1, 0)
-	game.click_cell(3, 1, null)   # 놓았다 회수
 	await wait(5)
 	game.try_push()
 	await until_result()
-	print("시험 결과 남은 말: ", game.map.enemies.filter(func(e): return not e.get("dead", false)).size())
-	check(arena.maps[0].map.sol.size() == 3, "검증 완료")
+	check(m.sol.size() == 3, "검증 완료")
 	check(game.skin_kills == kills_before, "꾸미기 처치 수에 안 들어감")
-	await shot("10_proven")
-	var code := Code.encode(arena.maps[0].map)
+	var code := Code.encode(m)
 	await press("계속 편집")
 	await settle()
 	check(game.screen == "arena_edit" and not ed.map.sol.is_empty(), "편집으로 돌아옴")
 	await shot("11_stamp")
-	ed.say("")
 	await tool("text", "나가기")
 	await settle()
 	check(game.screen == "arena", "목록으로")

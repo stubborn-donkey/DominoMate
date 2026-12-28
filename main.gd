@@ -550,6 +550,11 @@ static func resume_price(d: Dictionary) -> Dictionary:
 const Arena = preload("res://arena.gd")
 var arena: Arena
 
+func open_daily() -> void:
+	if modal.visible or tr_t0 >= 0: return
+	finish_mode_entry()
+	show_modal("데일리 메이트", "준비 중", [["확인", close_modal]])
+
 func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
@@ -2194,16 +2199,21 @@ func refresh_modes() -> void:
 	if mode_rec.has("stage"):
 		var score := collection_stars()
 		mode_rec.stage[0].texture = icon_tex("star")
-		mode_rec.stage[1].text = tr("별 %d / %d") % [score.x, score.y]
+		mode_rec.stage[1].text = "%d / %d" % [score.x, score.y]
 	if mode_rec.has("challenge"):
 		mode_rec.challenge[0].texture = icon_tex("flag")
 		var has_rec: bool = best.stage > 0
 		mode_rec.challenge[1].text = tr("최고 %d단계") % best.stage if has_rec else "첫 도전"
 		var saved := read_run_save()
 		if not saved.is_empty():
-			mode_rec.challenge[1].text = tr("%d단계 진행 중") % saved.stage
+			mode_rec.challenge[1].text = tr("진행 %d단계") % saved.stage
 			has_rec = true
 		mode_rec.challenge[1].add_theme_color_override("font_color", Color("#facb42") if has_rec else Color("#e5cfa1"))
+	var open := theme_open("normal")
+	mode_rec.arena[0].texture = icon_tex("chest" if open else "lock")
+	mode_rec.arena[1].text = tr("내 맵 %d") % arena.maps.size() if open else "잠김"
+	mode_rec.daily[0].texture = icon_tex("lock")
+	mode_rec.daily[1].text = "준비 중"
 
 # 메인 화면 뒤에 보이는 판: 마지막 스테이지 맵에 정답 도미노를 세워 둔 모습
 func load_showcase() -> void:
@@ -4048,28 +4058,23 @@ func build_title() -> void:
 	mcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modes_box.add_child(mcc)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 12)
+	hb.add_theme_constant_override("separation", 6)
 	mcc.add_child(hb)
-	mode_card(hb, "스테이지", "퍼즐을 풀고 별 모으기", [
+	mode_card(hb, "스테이지", "퍼즐을 풀고\n별 모으기", [
 		"적을 모두 쓰러뜨리면 별 1개",
 		"힌트 없이 첫 시도에 성공하면 별 +1",
 		"목표 개수 이내로 깨면 별 1개 추가",
 		"스테이지마다 첫 힌트 무료",
 	], func(): go(func(): show_screen("themes")), "stage")
-	mode_card(hb, "도전", "무작위 8판 뒤 보스전", [
+	mode_card(hb, "도전", "무작위 8판\n뒤 보스전", [
 		"무작위 8판 후 보스 등장",
 		"남은 적마다 체력 1 감소 (보스는 3)",
 		"캡슐 %d코인 · 나온 카드 중 1장 선택",
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
+	mode_card(hb, "메이트 아레나", "맵을 만들어\n코드로 교환", [], open_arena, "arena")
+	mode_card(hb, "데일리 메이트", "하루 한 판\n새로운 퍼즐", [], open_daily, "daily")
 	selection_header(modes_box,"모드 선택","처음 화면","menu")
-	var arena_btn := menu_btn("메이트 아레나", true, open_arena, modes_box)
-	arena_btn.anchor_left = 1.0
-	arena_btn.anchor_right = 1.0
-	arena_btn.offset_left = -122
-	arena_btn.offset_right = -10
-	arena_btn.offset_top = 8
-	arena_btn.offset_bottom = 42
 	arena = Arena.new()
 	title.add_child(arena)
 	arena.setup(self)
@@ -4229,14 +4234,40 @@ func show_mode_guide(key: String, lines: Array, enter := Callable()) -> void:
 	guide.present(self, key == "stage", lines, enter.is_valid(), confirm)
 	modal.show()
 
+# 모드 칸의 그림. art/modes/이름.png (94×84, stage·challenge·arena·daily) 를 넣으면 그 그림을 씀
+func mode_art(rec: String) -> Control:
+	var frame := Control.new()
+	frame.custom_minimum_size = Vector2(94, 84)
+	frame.clip_contents = true
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var path := "res://art/modes/%s.png" % rec
+	if ResourceLoader.exists(path):
+		var pic := TextureRect.new()
+		pic.texture = load(path)
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(pic)
+	elif rec in ["stage", "challenge"]:   # 180점 너비 그림의 가운데만 보임
+		var art := CourtArt.new(CourtArt.Scene.ROAD if rec == "stage" else CourtArt.Scene.THRONE, icon_tex("star"))
+		art.size = Vector2(180, 84)
+		art.position.x = -43
+		frame.add_child(art)
+	else:   # 그림이 정해지기 전까지 쓰는 빈 판
+		frame.draw.connect(func():
+			frame.draw_rect(Rect2(0, 0, 94, 84), Color("#292244"))
+			frame.draw_rect(Rect2(0, 62, 94, 22), Color("#211829"))
+			var icon := icon_x("king" if rec == "arena" else "star", 4)
+			frame.draw_texture(icon, ((Vector2(94, 78) - icon.get_size()) / 2).floor()))
+	return frame
+
 func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: Callable, rec: String) -> void:
 	var stage_mode := rec == "stage"
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pc := slab(v, Vector2(9, 6))
-	pc.custom_minimum_size = Vector2(204, 198)
+	var pc := slab(v, Vector2(5, 6))
+	pc.custom_minimum_size = Vector2(110, 198)
 	# 고정된 칸은 등장 중에도 최종 위치에서 선택할 수 있다.
 	var slot := Control.new()
 	parent.add_child(slot)
@@ -4245,16 +4276,17 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	pc.minimum_size_changed.connect(func(): slot.custom_minimum_size = pc.get_combined_minimum_size())
 	slot.custom_minimum_size = pc.get_combined_minimum_size()
 	mode_cards.append(pc)
-	var art := CourtArt.new(CourtArt.Scene.ROAD if stage_mode else CourtArt.Scene.THRONE, icon_tex("star"))
-	art.custom_minimum_size = Vector2(180,84)
-	v.add_child(art)
+	v.add_child(mode_art(rec))
 	var label := shadow_label(caption, Color("#fff1cc"))
+	label.custom_minimum_size = Vector2(94, 30)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 11)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(label)
 	# 내 기록: 어두운 홈 안에 아이콘 + 한 줄 (모드 화면을 열 때마다 새로 채움)
 	var rp := PanelContainer.new()
-	rp.add_theme_stylebox_override("panel", pix_box(WSLAB_D, Vector2(6, 2)))
+	rp.add_theme_stylebox_override("panel", pix_box(WSLAB_D, Vector2(3, 2)))
 	rp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(rp)
@@ -4274,12 +4306,11 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	var select := func():
 		if modal.visible or tr_t0 >= 0: return
 		finish_mode_entry()
-		if mode_briefed.has(rec) or (not stage_mode and has_run_save()):
+		if rec in ["arena", "daily"] or mode_briefed.has(rec) or (not stage_mode and has_run_save()):
 			cb.call()
 		else:
 			show_mode_guide(rec,lines,cb)
 	var action := menu_btn(name_, not stage_mode, select, v)
-	action.add_theme_font_size_override("font_size", 24)
 	action.custom_minimum_size.y = 44
 	# 설명 및 버튼 외의 빈 공간을 눌러도 입장
 	var tap := func(ev):
@@ -4287,6 +4318,7 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 			select.call()
 	slot.gui_input.connect(tap)
 	pc.gui_input.connect(tap)
+	if lines.is_empty(): return   # 설명 창이 아직 없는 모드
 	# 오른쪽 위 [?]: 누르면 설명 창
 	var q := ModeHelpButton.new()
 	q.accessibility_name = tr("%s 모드 설명") % tr(name_)
@@ -4920,16 +4952,16 @@ func text_at(p: Vector2, t: String, col: Color, fsize := 16, outline := Color("#
 	overlay.draw_string_outline(f, pos, t, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 4, outline)
 	overlay.draw_string(f, pos, t, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
 
-func arrow(a: Vector2, b: Vector2, col: Color, w := 1.0, dashed := false) -> void:
+func arrow(a: Vector2, b: Vector2, col: Color, w := 1.0, dashed := false, c: CanvasItem = overlay) -> void:
 	a = a.round()
 	b = b.round()
 	if dashed:
-		overlay.draw_dashed_line(a, b, col, w, 4.0)
+		c.draw_dashed_line(a, b, col, w, 4.0)
 	else:
-		overlay.draw_line(a, b, col, w)
+		c.draw_line(a, b, col, w)
 	var ang := (b - a).angle()
 	var hs := 5.0 + w
-	overlay.draw_colored_polygon(PackedVector2Array([b, b - Vector2(hs, 0).rotated(ang - 0.5), b - Vector2(hs, 0).rotated(ang + 0.5)]), col)
+	c.draw_colored_polygon(PackedVector2Array([b, b - Vector2(hs, 0).rotated(ang - 0.5), b - Vector2(hs, 0).rotated(ang + 0.5)]), col)
 
 # 말 모양 표시: 작은 칸 그림. 가운데 아래 회색 = 말, 노란 칸 = 쓰러지며 칠 곳 (아래에서 위로 맞았을 때)
 const GLYPH := {

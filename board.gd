@@ -984,11 +984,13 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 	var Wd := 0.84 if fixed else 0.9   # 넓적하게: 기둥이 아니라 도미노 패로 보이게 (칸 폭 1.0, 옆 칸과 0.1 틈)
 	var h: float = Rules.KIND[p.k].h
 	var col: Color = FIXED_COL if fixed else Rules.EL[p.el].c
+	if fixed and p.el != "":   # 속성이 있는 고정 도미노 (직접 만든 맵): 회색에 속성 색을 섞음
+		col = FIXED_COL.lerp(Rules.EL[p.el].c, 0.45)
 	col.a = ghost_alpha
 	tilt.position = Vector3(T / 2, 0, 0)
 	var skn: int = int(p.get("skin", skin_eq.get("none" if p.el == "" else p.el, 0))) if not fixed else 0
 	if ghost_alpha >= 1.0 and p.k in ["big", "split"]:
-		var body := preload("res://special_skin.gd").build(tilt, "" if fixed else p.el, p.k == "big", skn, col)
+		var body := preload("res://special_skin.gd").build(tilt, p.el, p.k == "big", skn, col)
 		body.position.x = -T / 2
 		body.scale = Vector3(Wd / 0.9, 1.0, T / DOM_T)
 		var special := preload("res://special_chain.gd").new()

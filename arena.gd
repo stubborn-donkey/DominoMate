@@ -18,7 +18,8 @@ var home: Control
 var list: VBoxContainer
 var side: Control        # 오른쪽: 고른 맵의 그림과 할 일
 var count_label: Label
-var testing := false     # 만들기 화면에서 시험 중
+var testing := false     # 만들기 화면에서 시작함
+var sandbox := false     # 놓아 둔 도미노를 바로 밀어 보는 중
 var save_at := -1.0
 var asking: Control      # 글 넣는 창
 
@@ -343,12 +344,35 @@ func try_map() -> void:
 		return editor.say(why)
 	play(true)
 
+# 밀어 보기: 만들기 화면에 놓아 둔 도미노를 그대로 밀어 결과를 봄. 말이 없거나 덜 만든 맵도 됨
+func push_now() -> void:
+	if not editor.ready_to_push():
+		game.sfx.play("blocked", -12.0)
+		return editor.say("금색 시작 칸에 도미노 먼저 놓기")
+	flush()
+	start(true)
+	sandbox = true
+	put_back(maps[sel].map.trial)
+	game.try_push()
+
+# 배치대로 판에 도미노를 놓음
+func put_back(layout: Array) -> void:
+	for s in layout:
+		var k := Code.kind_of(s.i)
+		var j: int = game.hand.find_custom(func(p): return p.k == k.k and p.el == k.el)
+		if j >= 0:
+			game.map.doms.append({x = s.x, y = s.y, dir = s.dir, p = game.hand[j]})
+			game.hand.remove_at(j)
+	game.board.build_dynamic()
+	game.settle_board()
+
 func play(from_editor: bool) -> void:
 	flush()
 	game.go(func(): start(from_editor))
 
 func start(from_editor: bool) -> void:
 	testing = from_editor
+	sandbox = false
 	var d: Dictionary = maps[sel].map
 	game.tele_visit_end("menu")
 	game.mode = "arena"
@@ -383,6 +407,10 @@ func finish() -> void:
 	game.ui()
 	var alive: int = game.map.enemies.filter(func(e): return not e.get("dead", false)).size()
 	var used := placed_now(game.pre_push)
+	if sandbox and (alive > 0 or game.map.enemies.is_empty()):
+		var fell: int = game.map.doms.filter(func(q): return q.get("fell", false)).size()
+		return game.show_modal(tr("남은 적 %d") % alive if alive else "밀어 보기", tr("넘어진 도미노 %d개") % fell,
+				[["계속 편집", leave], ["다시보기", watch]])
 	if alive > 0:
 		return game.show_modal(tr("남은 적 %d") % alive, "", [["다시 하기", again], ["나가기", leave]])
 	var e: Dictionary = maps[sel]
@@ -407,17 +435,16 @@ func again() -> void:
 	game.close_modal()
 	var before := placed_now(game.pre_push)
 	game.reset_stage()
-	for s in before:
-		var k := Code.kind_of(s.i)
-		var j: int = game.hand.find_custom(func(p): return p.k == k.k and p.el == k.el)
-		if j >= 0:
-			game.map.doms.append({x = s.x, y = s.y, dir = s.dir, p = game.hand[j]})
-			game.hand.remove_at(j)
-	game.board.build_dynamic()
-	game.settle_board()
+	put_back(before)
 	game.say("앞서 놓은 배치 그대로")
 	game.ui()
 
+func watch() -> void:
+	game.close_modal()
+	game.replay()
+
 func leave() -> void:
+	if sandbox:   # 여러 번 고쳐 가며 밀어 보니, 전환 연출 없이 바로 돌아감
+		return game.show_screen("arena_edit")
 	var to := "arena_edit" if testing else "arena"
 	game.go(func(): game.show_screen(to))

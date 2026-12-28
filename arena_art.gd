@@ -66,7 +66,7 @@ static func thing(c: CanvasItem, x: float, y: float, s: int, v: Dictionary) -> v
 			box(c, x + s / 4 + 1, y + s / 4 + 1, s / 2 - 1, s / 2 - 1, "9fe0ff")
 		"dom":
 			var f: Vector2i = Rules.D8[v.dir]
-			box(c, x + m, y + m, s - 2 * m, s - 2 * m, "c9c0b0")
+			box(c, x + m, y + m, s - 2 * m, s - 2 * m, EL[v.el] if v.el != "" else "c9c0b0")
 			box(c, x + s / 2 - m / 2 + f.x * (s / 2 - m), y + s / 2 - m / 2 + f.y * (s / 2 - m), m, m, "160f1c")
 		"piece":
 			var big := Code.is_boss(v)

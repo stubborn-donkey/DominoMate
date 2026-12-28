@@ -30,8 +30,7 @@ func from_level(i: int) -> Dictionary:
 	for b in m.balls:
 		d.things[b.y * m.W + b.x] = {t = "ball"}
 	for q in m.doms:
-		d.things[q.y * m.W + q.x] = {t = "dom", k = q.p.k, dir = q.dir}
-	d.bag[0] = 0
+		d.things[q.y * m.W + q.x] = {t = "dom", k = q.p.k, el = q.p.el, dir = q.dir}
 	for s in m.sol[0]:
 		var n: int = Code.kind_index(s.p.k, s.p.el)
 		d.bag[n] += 1
@@ -104,7 +103,7 @@ func every_part() -> void:
 			k += 1
 	for kind in Code.DOMS:
 		for dir in 8:
-			d.things[k] = {t = "dom", k = kind, dir = dir}
+			d.things[k] = {t = "dom", k = kind, el = Code.ELS[dir % 4], dir = dir}
 			k += 1
 	d.things[k] = {t = "ball"}
 	d.things[k + 1] = {t = "push"}
@@ -127,6 +126,7 @@ func every_part() -> void:
 func hand_made() -> void:
 	var d := Code.blank("normal", 8, 5)
 	d.name = "거울"
+	d.bag[0] = 1
 	d.things[1 * 8 + 0] = {t = "push"}
 	d.things[1 * 8 + 1] = {t = "ball"}
 	d.tiles[1 * 8 + 5] = Code.TILES.find("mir1")
@@ -135,7 +135,6 @@ func hand_made() -> void:
 	check(Code.proven(d), "반사벽 맵")
 	check(Code.decode(Code.encode(d)).has("map"), "반사벽 코드")
 	var s := Code.blank("normal", 8, 5)
-	s.bag[0] = 0
 	s.bag[Code.kind_index("split", "")] = 1
 	s.things[2 * 8 + 1] = {t = "push"}
 	s.things[1 * 8 + 2] = {t = "piece", pc = "pawn", el = "", hp = 1}

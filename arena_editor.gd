@@ -1,12 +1,14 @@
 # ===== 맵 만들기 화면 =====
 # 실제 3D 판을 뒤에 그대로 보여 주고, 그 위에 이 화면이 도구 줄을 얹어요.
-#  왼쪽: 도구 묶음(판·말·지형·장치·가방)  아래: 고른 묶음의 도구  오른쪽 아래: 시험
+#  왼쪽: 도구 묶음  아래: 고른 묶음의 도구  오른쪽 아래: 밀기 (놓아 둔 도미노를 그 자리에서 밀어 봄)
 #  칸을 누르면 고른 도구를 놓고, 같은 것을 다시 누르면 치워요. 지형은 끌어서 이어 칠할 수 있어요.
+#  도미노는 게임과 똑같이: 누르면 놓기·회수, 누른 채 끌면 그 방향을 봐요.
 extends "res://domino_icon.gd"
 
 const Code = preload("res://arena_code.gd")
 const Art = preload("res://arena_art.gd")
-const TABS := ["판", "말", "지형", "장치", "가방"]
+const TABS := ["판", "말", "지형", "장치", "도미노", "가방"]
+enum Tab {BOARD, PIECE, GROUND, GEAR, MINE, BAG}
 const TAB_W := 60
 const TOP := 32          # 위 줄 높이
 const BAR := 42          # 아래 도구 줄 높이
@@ -26,7 +28,9 @@ var undo := []
 var ground := "rock"
 var gear := "push"
 var pen := {pc = "pawn", el = "", hp = 1}
-var face := 0            # 회색 도미노가 볼 방향
+var gear_el := ""        # 고정 도미노의 속성
+var mine := 0            # 놓아 볼 도미노 종류 (Code.kind_of 번호)
+var hold = null          # 도미노를 놓으려고 누르고 있는 칸 {c, p, dir}
 var erase := false
 var note := ""
 var note_until := 0.0
@@ -35,6 +39,7 @@ var stroke := false
 var stale := false       # 판을 다시 그려야 함
 var spots := []          # 누를 수 있는 자리 [{r = 사각형, f = 할 일, on, kind, v}]
 var hot := -1
+var aims := Control.new()  # 도미노가 볼 방향 화살표 (카메라가 움직일 때도 맞도록 매번 다시 그림)
 var pics := {}           # 말 그림. 여기 담아 두지 않으면 그린 뒤 바로 지워져 하얗게 나옴
 
 func setup(g, a) -> void:
@@ -44,12 +49,19 @@ func setup(g, a) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	resized.connect(refresh)
+	aims.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	aims.mouse_filter = MOUSE_FILTER_IGNORE
+	aims.show_behind_parent = true
+	aims.draw.connect(draw_aims)
+	add_child(aims)
 
 func open(d: Dictionary) -> void:
+	if not is_same(map, d):   # 밀어 보고 돌아왔을 때는 도구와 되돌리기 기록을 그대로 둠
+		undo.clear()
+		tab = Tab.PIECE
+		erase = false
 	map = d
-	undo.clear()
-	tab = 1
-	erase = false
+	hold = null
 	last_cell = null
 	stroke = false
 	say("")
@@ -68,6 +80,8 @@ func board_area() -> Rect2:
 func rebuild() -> void:
 	stale = false
 	game.map = Code.to_board(map)
+	for s in map.trial:
+		game.map.doms.append({x = s.x, y = s.y, dir = s.dir, p = Code.kind_of(s.i)})
 	game.phase = "place"
 	game.show_sol = false
 	game.cam_man = null
@@ -83,6 +97,7 @@ func _process(_d: float) -> void:
 		return
 	if stale:
 		rebuild()
+	aims.queue_redraw()
 	if note != "" and game.clock > note_until:
 		note = ""
 		queue_redraw()
@@ -96,35 +111,123 @@ func remember() -> void:
 # 고친 뒤 꼭 부름: 맵이 달라졌으니 '검증 완료'를 떼고 저장 예약
 func changed() -> void:
 	map.sol = []
+	# 놓아 본 도미노가 설 수 없게 된 칸이면 거둠
+	for s in map.trial.duplicate():
+		var k: int = s.y * map.W + s.x
+		if s.x >= map.W or s.y >= map.H or not can_stand(k):
+			drop_trial(s)
+	touched()
+
+# 맵은 그대로이고 놓아 본 도미노만 달라짐
+func touched() -> void:
+	note = ""
 	stale = true
 	arena.save_soon()
 	refresh()
+
+func can_stand(k: int) -> bool:
+	var t: String = Code.TILES[map.tiles[k]]
+	return not Rules.NOSTAND.has(t.left(3)) and not Rules.NOSTAND.has(t) and map.things.get(k, {t = "push"}).t == "push"
+
+# ----- 놓아 보는 도미노. 가방은 놓은 만큼 저절로 채워짐 -----
+func trial_at(c: Vector2i):
+	for s in map.trial:
+		if s.x == c.x and s.y == c.y:
+			return s
+	return null
+
+func trial_count(i: int) -> int:
+	return map.trial.filter(func(s): return s.i == i).size()
+
+func drop_trial(s: Dictionary) -> void:
+	# 가방에 따로 더 넣은 것이 없으면 같이 줄임. 검증한 배치가 쓰는 개수보다는 줄이지 않음
+	var used: int = map.sol.filter(func(q): return q.i == s.i).size()
+	if map.bag[s.i] == trial_count(s.i) and map.bag[s.i] > used:
+		map.bag[s.i] -= 1
+	map.trial.erase(s)
+
+# 도미노 칸에서 손을 뗌. dir: null = 그냥 누름, 0~7 = 끈 방향
+func drop_domino(c: Vector2i, dir) -> void:
+	var k: int = c.y * map.W + c.x
+	var own := tab == Tab.MINE
+	var had = map.things.get(k)
+	var here = trial_at(c) if own else (had if had != null and had.t == "dom" else null)
+	if here != null:
+		if dir == null:   # 회수
+			remember()
+			if own:
+				drop_trial(here)
+			else:
+				map.things.erase(k)
+			game.sfx.play("recall")
+		elif dir != here.dir:
+			remember()
+			here.dir = dir
+			game.set_dir(dir)
+			game.sfx.play("turn")
+		else:
+			return
+		if own:
+			return touched()
+		return changed()
+	if own and not can_stand(k):
+		game.sfx.play("blocked", -12.0)
+		return say("여기엔 도미노 세우기 불가")
+	if own and trial_count(mine) >= map.bag[mine] and Code.bag_total(map) >= Code.BAG_MAX:
+		game.sfx.play("blocked", -12.0)
+		return say(tr("도미노는 %d개까지") % Code.BAG_MAX)
+	remember()
+	var d: int = facing(c, dir)
+	game.set_dir(d)
+	game.sfx.play("place", -5.0)
+	if own:
+		map.trial.append({x = c.x, y = c.y, dir = d, i = mine})
+		map.bag[mine] = maxi(map.bag[mine], trial_count(mine))
+		return touched()
+	if not Code.fits(map.tiles[k], {t = "dom"}):
+		map.tiles[k] = 0
+	map.things[k] = {t = "dom", k = gear, el = gear_el, dir = d}
+	changed()
+
+# 볼 방향: 끈 방향 → 옆 도미노가 이어지는 방향 → 마지막 방향 (게임과 같음)
+func facing(c: Vector2i, dir) -> int:
+	if dir != null:
+		return dir
+	var ad = game.auto_dir(c.x, c.y)
+	return ad if ad != null else game.last_dir
+
+func domino_tool() -> bool:
+	return not erase and (tab == Tab.MINE or (tab == Tab.GEAR and gear in Code.DOMS))
+
+func show_ghost() -> void:
+	if hold == null or trial_at(hold.c) != null or map.things.get(hold.c.y * map.W + hold.c.x, {}).get("t") == "dom":
+		return game.board.set_ghost(null, 0, null)
+	game.board.set_ghost(hold.c, facing(hold.c, hold.dir), Code.kind_of(mine) if tab == Tab.MINE else {k = gear, el = gear_el})
 
 func undo_last() -> void:
 	if undo.is_empty():
 		return say("되돌릴 것 없음")
 	var old: Dictionary = undo.pop_back()
 	map.assign(old)
-	stale = true
-	arena.save_soon()
-	refresh()
+	touched()
 
 func brush() -> Dictionary:
 	match tab:
-		1: return {t = "piece", pc = pen.pc, el = pen.el, hp = pen.hp}
-		3:
-			if gear in ["push", "ball"]:
-				return {t = gear}
-			if gear in ["sw", "door"]:
-				return {tile = gear}
-			return {t = "dom", k = gear, dir = face}
+		Tab.PIECE: return {t = "piece", pc = pen.pc, el = pen.el, hp = pen.hp}
+		Tab.GEAR: return {t = gear} if gear in ["push", "ball"] else {tile = gear}
 	return {tile = ground}
 
 func paint(c: Vector2i, first: bool) -> void:
 	var k: int = c.y * map.W + c.x
 	var had = map.things.get(k)
-	if tab in [0, 4] and not erase:
+	if tab in [Tab.BOARD, Tab.BAG] and not erase:
 		return
+	var set_down = trial_at(c)
+	if erase and set_down != null:
+		remember_once()
+		drop_trial(set_down)
+		game.sfx.play("recall")
+		return touched()
 	var b := {tile = "f"} if erase else brush()
 	if b.has("tile"):
 		var id: int = Code.TILES.find(b.tile)
@@ -142,20 +245,11 @@ func paint(c: Vector2i, first: bool) -> void:
 		return changed()
 	if not first:
 		return
-	if had != null and had.t == b.t:
-		if b.t == "dom" and had.k == b.k:   # 회색 도미노를 다시 누르면 45도씩 돌아감
-			remember_once()
-			had = had.duplicate()
-			had.dir = (had.dir + 1) % 8
-			face = had.dir
-			map.things[k] = had
-			game.sfx.play("turn")
-			return changed()
-		if had == b:
-			remember_once()
-			map.things.erase(k)
-			game.sfx.play("recall")
-			return changed()
+	if had == b:
+		remember_once()
+		map.things.erase(k)
+		game.sfx.play("recall")
+		return changed()
 	if b.t == "push" and Code.count_things(map, "push") >= Code.PUSH_MAX:
 		game.sfx.play("blocked", -12.0)
 		return say(tr("시작 칸은 %d개까지") % Code.PUSH_MAX)
@@ -199,11 +293,15 @@ func resize_map(dw: int, dh: int) -> void:
 func add_bag(i: int, step: int) -> void:
 	if step > 0 and Code.bag_total(map) >= Code.BAG_MAX:
 		return say(tr("도미노는 %d개까지") % Code.BAG_MAX)
-	if map.bag[i] + step < 0:
+	if step < 0 and map.bag[i] <= trial_count(i):
+		if map.bag[i] > 0:
+			say("판에 놓은 도미노를 먼저 회수")
 		return
 	remember()
 	map.bag[i] += step
-	changed()
+	if not Code.proven(map):   # 검증한 배치에 쓴 도미노를 뺐으면 다시 검증
+		map.sol = []
+	touched()
 
 # ----- 입력 -----
 func _gui_input(ev: InputEvent) -> void:
@@ -217,6 +315,11 @@ func _gui_input(ev: InputEvent) -> void:
 				touch_board(ev.position, true)
 		else:
 			var hit := hot
+			if hold != null:
+				var put: Dictionary = hold
+				hold = null
+				game.board.set_ghost(null, 0, null)
+				drop_domino(put.c, put.dir)
 			hot = -1
 			last_cell = null
 			stroke = false
@@ -224,15 +327,23 @@ func _gui_input(ev: InputEvent) -> void:
 			if hit >= 0 and spot_at(ev.position) == hit:
 				game.sfx.play("click", -4.0)
 				spots[hit].f.call()
+	elif ev is InputEventMouseMotion and hold != null:
+		var dv: Vector2 = ev.position - hold.p
+		if dv.length() > 10:   # 게임과 같은 거리
+			hold.dir = game.screen_dir(hold.c, dv)
+		show_ghost()
 	elif ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT and last_cell != null:
 		touch_board(ev.position, false)
 
 func touch_board(at: Vector2, first: bool) -> void:
-	if tab == 4:
+	if tab == Tab.BAG:
 		return
 	var c = game.board.cell_at(at)
 	if c == null or (last_cell != null and c == last_cell):
 		return
+	if first and domino_tool():
+		hold = {c = c, p = at, dir = null}
+		return show_ghost()
 	last_cell = c
 	paint(c, first)
 
@@ -258,17 +369,18 @@ func refresh() -> void:
 	spot(Rect2(right - 74, 3, 74, 27), "text", "지우개", erase, func():
 		erase = not erase
 		refresh())
-	spot(Rect2(left + 156, 3, right - left - 236, 27), "name", 0, false, arena.ask_name)
+	spot(Rect2(right - 134, 3, 56, 27), "text", "시험", false, arena.try_map)
+	spot(Rect2(left + 156, 3, right - left - 294, 27), "name", 0, false, arena.ask_name)
 	for i in TABS.size():
-		spot(Rect2(left, TOP + 4 + i * 37, TAB_W, 35), "tab", i, tab == i, func():
+		spot(Rect2(left, TOP + 3 + i * 32, TAB_W, 31), "tab", i, tab == i, func():
 			tab = i
 			erase = false
 			refresh())
 	var y := size.y - BAR + 2
-	spot(Rect2(right - 92, y, 92, 37), "try", 0, true, arena.try_map)
+	spot(Rect2(right - 92, y, 92, 37), "try", 0, ready_to_push(), arena.push_now)
 	var x := left
 	match tab:
-		0:
+		Tab.BOARD:
 			for th in Code.THEMES:
 				var tw := 49 if th == "elec" else 41   # 영어 Factory 가 길어서 이 칸만 넓게
 				spot(Rect2(x, y, tw, 37), "theme", th, map.theme == th, func():
@@ -283,7 +395,7 @@ func refresh() -> void:
 				spot(Rect2(x + 21, y, 32, 37), "count", [row[0], row[3]], false, func(): pass)
 				spot(Rect2(x + 54, y, 20, 37), "step", "+", false, resize_map.bind(row[1], row[2]))
 				x += 76
-		1:
+		Tab.PIECE:
 			for pc in Code.PIECES:
 				spot(Rect2(x, y, 33, 37), "piece", pc, pen.pc == pc and not erase, func():
 					pen.pc = pc
@@ -299,28 +411,60 @@ func refresh() -> void:
 			spot(Rect2(x, y, 38, 37), "hp", ["체력", pen.hp], false, func():
 				pen.hp = pen.hp % Code.HP_MAX + 1
 				pick())
-		2:
+		Tab.GROUND:
 			for t in GROUND:
 				spot(Rect2(x, y, 32, 37), "tile", t, ground == t and not erase, func():
 					ground = t
 					pick())
 				x += 33.5
-		3:
+		Tab.GEAR:
 			for t in GEAR:
-				spot(Rect2(x, y, 38, 37), "gear", t, gear == t and not erase, func():
+				spot(Rect2(x, y, 35, 37), "gear", t, gear == t and not erase, func():
 					gear = t
 					pick())
-				x += 40
-			spot(Rect2(x + 4, y, 62, 37), "face", 0, false, func():
-				face = (face + 1) % 8
-				pick())
-		4:
+				x += 36
+			x += 6
+			for el in Code.ELS:   # 고정 도미노의 속성
+				spot(Rect2(x, y, 26, 37), "el", el, gear_el == el and gear in Code.DOMS, func():
+					gear_el = el
+					if gear not in Code.DOMS:
+						gear = "n"
+					pick())
+				x += 27
+		Tab.MINE:
+			for i in Code.DOMS.size() * Code.ELS.size():
+				spot(Rect2(x, y, 30, 37), "mine", i, mine == i and not erase, func():
+					mine = i
+					pick())
+				x += 31
+		Tab.BAG:
 			var o := bag_origin()
 			for i in Code.DOMS.size() * Code.ELS.size():
 				var p := o + Vector2(i % 4 * 86, i / 4 * 44)
 				spot(Rect2(p, Vector2(28, 40)), "step", "-", false, add_bag.bind(i, -1))
 				spot(Rect2(p + Vector2(54, 0), Vector2(28, 40)), "step", "+", false, add_bag.bind(i, 1))
 	queue_redraw()
+
+# 게임 화면과 같은 방향 화살표: 놓은 도미노는 옅게, 끌고 있는 도미노는 또렷하게
+func draw_aims() -> void:
+	if map.is_empty() or tab == Tab.BAG:
+		return
+	var rows := []
+	for d in game.map.doms:
+		if hold == null or hold.dir == null or hold.c != Vector2i(d.x, d.y):
+			rows.append([d, 0.55, 1.0])
+	if hold != null:
+		var there = game.dom_at(hold.c.x, hold.c.y)
+		if there == null or hold.dir != null:
+			var p: Dictionary = there.p if there != null else (Code.kind_of(mine) if tab == Tab.MINE else {k = gear, el = gear_el})
+			rows.append([{x = hold.c.x, y = hold.c.y, dir = facing(hold.c, hold.dir), p = p}, 0.95, 2.0])
+	for r in rows:
+		var d: Dictionary = r[0]
+		for t in game.targets_of(d):
+			game.arrow(game.cpos(d.x, d.y), game.cpos(lerpf(d.x, t.x, 0.8), lerpf(d.y, t.y, 0.8)), Color(1, 1, 1, r[1]), r[2], false, aims)
+
+func ready_to_push() -> bool:
+	return map.trial.any(func(s): return map.things.get(s.y * map.W + s.x, {}).get("t") == "push")
 
 func pick() -> void:
 	erase = false
@@ -337,19 +481,21 @@ func hint() -> String:
 	if erase:
 		return tr("지우개: 칸을 누르거나 끌어서 비우기")
 	match tab:
-		0: return tr("테마와 판 크기")
-		1:
+		Tab.BOARD: return tr("테마와 판 크기")
+		Tab.PIECE:
 			var el := tr(EL_NAMES[pen.el])
 			if pen.pc in ["queen", "king"]:
 				return tr("%s · 한 맵에 하나 · 약점 %s") % [tr(PIECE_NAMES[pen.pc]), el if pen.el != "" else tr("없음")]
 			if pen.el == "":
 				return "%s · %s" % [tr(PIECE_NAMES[pen.pc]), el]
 			return tr("%s · %s 속성 · 약점 %s") % [tr(PIECE_NAMES[pen.pc]), el, tr(EL_NAMES[Code.COUNTER[pen.el]])]
-		2: return tr(TILE_NAMES[ground])
-		3: return tr({push = "금색 시작 칸 · 여기 놓인 도미노를 밀기", ball = "구슬 · 맞은 방향으로 굴러감",
-			sw = "버튼 · 눌리면 모든 문이 열림", door = "문 · 버튼이 눌리면 열림",
-			n = "고정된 1칸 도미노 · 다시 누르면 회전", big = "고정된 2칸 도미노 · 다시 누르면 회전",
-			split = "고정된 갈래 도미노 · 다시 누르면 회전"}[gear])
+		Tab.GROUND: return tr(TILE_NAMES[ground])
+		Tab.GEAR:
+			if gear in Code.DOMS:
+				return tr("고정 %s · 끌면 방향") % Rules.pname({k = gear, el = gear_el})
+			return tr({push = "금색 시작 칸 · 여기 놓인 도미노를 밀기", ball = "구슬 · 맞은 방향으로 굴러감",
+				sw = "버튼 · 눌리면 모든 문이 열림", door = "문 · 버튼이 눌리면 열림"}[gear])
+		Tab.MINE: return tr("%s 놓아 보기 · 끌면 방향") % Rules.pname(Code.kind_of(mine))
 	return tr("푸는 사람이 쓸 도미노 %d / %d") % [Code.bag_total(map), Code.BAG_MAX]
 
 func plate(r: Rect2, on: bool, down: bool) -> void:
@@ -372,7 +518,7 @@ func _draw() -> void:
 	box(0, y - 1, w, 1, "bc7950")
 	box(0, y, w, BAR, "472635")
 	var area := board_area()
-	if tab == 4:
+	if tab == Tab.BAG:
 		var o := bag_origin()
 		bevel(o.x - 12, o.y - 10, 364, 148, INK)
 		bevel(o.x - 11, o.y - 9, 362, 146, "87523d")
@@ -399,10 +545,10 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 	var mid := x + floorf(r.size.x / 2)
 	if s.kind == "try":
 		bevel(x, r.position.y, r.size.x, 37, INK, 3)
-		bevel(x + 1, r.position.y + 2, r.size.x - 2, 33, "9a441d", 2)
-		bevel(x + 1, y + 1, r.size.x - 2, 30, "ffe495", 2)
-		bevel(x + 2, y + 3, r.size.x - 4, 27, "ffca45", 2)
-		txt(mid, y + 23, "시험", "451d21", 17)
+		bevel(x + 1, r.position.y + 2, r.size.x - 2, 33, "9a441d" if s.on else "381c26", 2)
+		bevel(x + 1, y + 1, r.size.x - 2, 30, "ffe495" if s.on else "bb7947", 2)
+		bevel(x + 2, y + 3, r.size.x - 4, 27, "ffca45" if s.on else "633638", 2)
+		txt(mid, y + 23, "밀기", "451d21" if s.on else "ffcc83", 17)
 		return
 	if s.kind == "name":
 		bevel(x, y + 1, r.size.x, 25, "1c121d")
@@ -425,7 +571,7 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 		"step":
 			label(mid, y + floorf(r.size.y / 2) + 5, s.v, false)
 		"tab":
-			label(mid, y + 22, TABS[s.v], s.on)
+			label(mid, y + 20, TABS[s.v], s.on)
 		"theme":
 			var names := {normal = "노말", pond = "연못", elec = "공장", lava = "용암", boss = "왕궁"}
 			box(x + 5, y + 5, r.size.x - 10, 8, Art.FLOOR[s.v][0])
@@ -444,15 +590,11 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 			Art.tile(self, x + 5, y + 8, 22, Code.TILES.find(s.v), map.theme)
 		"gear":
 			if s.v in ["sw", "door"]:
-				Art.tile(self, x + 8, y + 8, 22, Code.TILES.find(s.v), map.theme)
+				Art.tile(self, x + 6, y + 8, 22, Code.TILES.find(s.v), map.theme)
 			elif s.v in ["push", "ball"]:
-				Art.tile(self, x + 8, y + 8, 22, 0, map.theme)
-				Art.thing(self, x + 8, y + 8, 22, {t = s.v})
+				Art.tile(self, x + 6, y + 8, 22, 0, map.theme)
+				Art.thing(self, x + 6, y + 8, 22, {t = s.v})
 			else:
-				draw_piece({k = s.v, el = ""}, mid - 1, y + 33)
-		"face":
-			var f: Vector2i = Rules.D8[face]
-			var c := Vector2(x + 14, y + 18)
-			for i in 5:   # 볼 방향 화살표
-				box(c.x + f.x * (i * 2 - 4) - 1, c.y + f.y * (i * 2 - 4) - 1, 3, 3, "fff0cd" if i == 4 else "c9a78c")
-			label(x + 42, y + 23, "방향", false)
+				draw_piece({k = s.v, el = gear_el}, mid - 1, y + 33)
+		"mine":
+			draw_piece(Code.kind_of(s.v), mid - 1, y + 33)
