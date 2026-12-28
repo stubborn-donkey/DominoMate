@@ -2620,3 +2620,51 @@ msgstr "Cleared with %d"
 
 msgid "도전 중"
 msgstr "In progress"
+
+msgid "말을 놓고 도미노로 길을 연결"
+msgstr "Place pieces and line up dominoes"
+
+msgid "밀어 보기로 연쇄 확인"
+msgstr "Test Push shows the chain"
+
+msgid "완성 시험으로 전멸 확인 후 공유"
+msgstr "Finish checks the map for sharing"
+
+msgid "받은 맵은 코드 입력으로 열기"
+msgstr "Enter a code to play a map"
+
+msgid "메이트 아레나 도움말"
+msgstr "Mate Arena help"
+
+msgid "공방 입장"
+msgstr "Enter Workshop"
+
+msgid "이전 기록 유지"
+msgstr "Previous Solution Kept"
+
+msgid "현재 배치는 미완성\n이전에 성공한 배치로 공유 가능"
+msgstr "This layout didn’t clear the map\nYou can share the saved solution"
+
+msgid "코드로 공유 가능"
+msgstr "Ready to share"
+
+msgid "제작자보다 %d개 절약"
+msgstr "Beat the maker by %d"
+
+msgid "내 최고 기록 %d개"
+msgstr "Personal best · %d"
+
+msgid "이번 배치"
+msgstr "Used"
+
+msgid "내 기록"
+msgstr "My best"
+
+msgid "제작자"
+msgstr "Maker"
+
+msgid "입력 칸을 길게 눌러 붙여넣기"
+msgstr "Press and hold to paste"
+
+msgid "선택된 코드를 길게 눌러 복사"
+msgstr "Press and hold to copy"

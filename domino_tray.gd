@@ -330,7 +330,12 @@ func draw_stage():
 	bevel(x,y,78,26,"9d603f")
 	bevel(x,y,78,25,D)
 	bevel(x+1,y+1,76,23,"53232a" if over else "35202a")
-	star(x+6,y+7,"35202a" if not over else "773c42","ffe07b" if not over else "ff8875")
+	if arena.is_empty():
+		star(x+6,y+7,"35202a" if not over else "773c42","ffe07b" if not over else "ff8875")
+	else:
+		bevel(x+8,y+5,9,15,"f2dbab",1)
+		box(x+11,y+8,3,3,D)
+		box(x+9,y+12,7,1,D)
 	# 한 자리에서 두 자리로 넘어가도 별과 화살표 사이에서 각 숫자의 중심을 유지한다.
 	var ink := "ff9b81" if over else G
 	txt(x+28,y+17,str(placed),ink)

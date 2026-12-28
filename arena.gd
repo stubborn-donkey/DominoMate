@@ -25,6 +25,7 @@ var received := false
 const Court = preload("res://court_art.gd")
 var sandbox := false     # 놓아 둔 도미노를 바로 밀어 보는 중
 var save_at := -1.0
+var web_field := preload("res://arena_web.gd").new()
 var asking: Control      # 글 넣는 창
 
 func setup(g) -> void:
@@ -38,6 +39,11 @@ func setup(g) -> void:
 	add_child(home)
 	game.selection_backdrop(home)
 	game.selection_header(home, "메이트 아레나", "모드 선택", "modes")
+	var help: Button = game.menu_btn("?",true,guide,home)
+	help.accessibility_name = tr("메이트 아레나 도움말")
+	help.set_anchors_preset(PRESET_TOP_RIGHT)
+	help.position = Vector2(home.size.x-49,8)
+	help.size = Vector2(39,34)
 	build_home()
 	editor = Editor.new()
 	add_child(editor)
@@ -45,6 +51,14 @@ func setup(g) -> void:
 	show_page("")
 
 # main.gd 의 show_screen 이 부름
+func guide(enter := Callable()) -> void:
+	game.show_mode_guide("arena", [
+		"말을 놓고 도미노로 길을 연결",
+		"밀어 보기로 연쇄 확인",
+		"완성 시험으로 전멸 확인 후 공유",
+		"받은 맵은 코드 입력으로 열기"
+	],enter)
+
 func show_page(n: String) -> void:
 	home.visible = n == "arena"
 	editor.visible = n == "arena_edit"
@@ -59,6 +73,12 @@ func show_page(n: String) -> void:
 		flush()
 
 func _process(_d: float) -> void:
+	web_field.poll()
+	if home.visible and size.x>0:
+		var pad: Vector2 = game.edge_insets
+		if home.offset_left != pad.x or home.offset_right != -pad.y:
+			home.offset_left = pad.x
+			home.offset_right = -pad.y
 	if save_at >= 0.0 and game.clock > save_at:
 		flush()
 
@@ -319,10 +339,16 @@ func copy_code() -> void:
 	var code := Code.encode(e.map)
 	var text := "%s [%s]\n%s" % [tr("도미노 메이트 맵"), title_of(e.map), code]
 	if OS.has_feature("web"):
-		# 복사를 막는 브라우저에서는 코드가 담긴 창을 띄워 직접 복사하게 함
-		JavaScriptBridge.eval("(function(t){var f=function(){window.prompt('',t)};try{navigator.clipboard.writeText(t).catch(f)}catch(e){f()}})(%s)" % JSON.stringify(text), true)
-	else:
-		DisplayServer.clipboard_set(text)
+		web_field.open(tr("코드 복사"),text,1200,copy_complete,true)
+		return
+	DisplayServer.clipboard_set(text)
+	if DisplayServer.clipboard_get().replace("\r","") != text:
+		ask_text("선택된 코드를 길게 눌러 복사",text,1200,Callable())
+		return
+	copy_complete("copied")
+
+func copy_complete(status: String) -> void:
+	if status != "copied": return
 	game.show_modal("코드 복사 완료", "대화창에 붙여넣어 보내기\n받은 사람은 코드 입력에 붙여넣기", [["확인", game.close_modal]])
 
 func ask_code() -> void:
@@ -354,16 +380,11 @@ func ask_name() -> void:
 		save_soon()
 		editor.queue_redraw())
 
-# 글 넣기. 웹은 폰 자판이 게임 안에서 뜨지 않아 브라우저의 입력 창을 씀
+# 글 넣기. 웹은 모바일 자판이 열리는 HTML 입력 칸을 사용
 func ask_text(caption: String, now: String, most: int, done: Callable) -> void:
 	close_ask()
 	if OS.has_feature("web"):
-		# 입력 창이 떠 있는 동안 게임이 멈추는 것은 정상이라, 멈춤 감시를 잠깐 끔
-		var watch: bool = game.stall_watch.bridge != null
-		var js := "(function(){var w=%s&&window.dominoWatch;if(w)w.stop();var v=window.prompt(%s,%s);if(w)w.start();return v===null?'':'='+v})()"
-		var got = JavaScriptBridge.eval(js % ["true" if watch else "false", JSON.stringify(tr(caption)), JSON.stringify(now)], true)
-		if got is String and got.begins_with("="):
-			done.call(got.substr(1).left(most))
+		web_field.open(tr(caption),now,most,done)
 		return
 	asking = Control.new()
 	asking.set_anchors_preset(PRESET_FULL_RECT)
@@ -388,9 +409,9 @@ func ask_text(caption: String, now: String, most: int, done: Callable) -> void:
 	var line := LineEdit.new()
 	line.text = now
 	line.max_length = most
-	line.custom_minimum_size.y = 28
+	line.custom_minimum_size.y = 36
 	line.add_theme_stylebox_override("normal", game.pix_box(game.WSLAB_D, Vector2(6, 4)))
-	line.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	line.add_theme_stylebox_override("focus", game.pix_box(game.JADE,Vector2(6,4)))
 	line.add_theme_color_override("font_color", Color("#fff1cc"))
 	v.add_child(line)
 	var row := HBoxContainer.new()
@@ -398,7 +419,13 @@ func ask_text(caption: String, now: String, most: int, done: Callable) -> void:
 	var accept := func():
 		var t := line.text
 		close_ask()
-		done.call(t)
+		if done.is_valid(): done.call(t)
+	if not done.is_valid():
+		line.editable = false
+		wide(row, "확인", false, close_ask)
+		line.grab_focus()
+		line.select_all()
+		return
 	wide(row, "취소", true, close_ask)
 	wide(row, "붙여넣기", true, func():
 		# 여러 줄로 복사된 글도 한 줄로 이어서 넣음
@@ -409,13 +436,14 @@ func ask_text(caption: String, now: String, most: int, done: Callable) -> void:
 	line.grab_focus()
 
 func close_ask() -> void:
+	web_field.close()
 	if asking:
 		asking.queue_free()
 		asking = null
 
 # 뒤로 가기 단추. 이 화면에서 처리했으면 true
 func back() -> bool:
-	if asking:
+	if asking or web_field.pending != null:
 		close_ask()
 		return true
 	if game.screen == "arena_edit":
@@ -442,7 +470,11 @@ func try_map() -> void:
 	var alive := Code.left_after(d, d.trial)
 	if alive == 0:
 		prove(d.trial)
-	elif d.sol.is_empty():   # 전에 성공한 배치도 없음
+	elif not d.sol.is_empty():
+		# 저장된 정답과 방금 시험한 배치를 구분한다.
+		return game.show_modal("이전 기록 유지", "현재 배치는 미완성\n이전에 성공한 배치로 공유 가능",
+				[["계속 편집", game.close_modal], ["코드 복사", share]])
+	else:
 		if alive < 0:
 			editor.pick_domino()
 			game.sfx.play("blocked", -12.0)
@@ -451,9 +483,16 @@ func try_map() -> void:
 				[["계속 편집", game.close_modal], ["밀어 보기", func():
 					game.close_modal()
 					push_now()]])
-	game.sfx.play("clear")
-	game.show_modal("맵 완성", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % d.sol.size(),
-			[["코드 복사", share], ["계속 편집", game.close_modal]])
+	result(d.trial.size(), [["코드 복사", share], ["계속 편집", game.close_modal]])
+
+func result(used: int, actions: Array) -> void:
+	game.remove_popup()
+	game.modal_panel.hide()
+	var panel := preload("res://arena_result.gd").new()
+	game.popup = panel
+	game.modal.get_child(1).add_child(panel)
+	panel.present(game, maps[sel], used, actions)
+	game.modal.show()
 
 # 성공한 배치를 정답으로 적어 둠. 더 적은 수로 성공했을 때만 바꿈
 func prove(used: Array) -> void:
@@ -465,9 +504,8 @@ func prove(used: Array) -> void:
 
 func share() -> void:
 	game.close_modal()
-	game.go(func():
-		game.show_screen("arena")
-		copy_code())
+	game.show_screen("arena")
+	copy_code()
 
 # 밀어 보기: 만들기 화면에 놓아 둔 도미노를 그대로 밀어 결과를 봄. 말이 없거나 덜 만든 맵도 됨
 func push_now() -> void:
@@ -541,15 +579,12 @@ func finish() -> void:
 	var e: Dictionary = maps[sel]
 	if sandbox:
 		prove(used)
-		return game.show_modal("밀어 보기 성공", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % used.size(),
-				[["계속 편집", leave], ["코드 복사", share]])
+		return result(used.size(), [["계속 편집", leave], ["코드 복사", share]])
 	var first: bool = e.best == 0
 	if first or used.size() < e.best:
 		e.best = used.size()
 		save_soon()
-	var note := tr("제작자보다 적은 도미노") if used.size() < e.map.sol.size() else \
-		(tr("제작자와 같은 개수") if used.size() == e.map.sol.size() else tr("제작자는 %d개로 성공") % e.map.sol.size())
-	game.show_modal("성공", tr("도미노 %d개로 성공") % used.size() + "\n" + note, [["나가기", leave], ["다시 하기", again]])
+	result(used.size(), [["나가기", leave], ["다시 하기", again]])
 
 # 다시 하기: 방금 민 배치를 그대로 놓아 두고 고쳐서 다시 밀 수 있게 함
 func again() -> void:

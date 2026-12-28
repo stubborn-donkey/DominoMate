@@ -2,21 +2,28 @@ extends "res://popup_panel.gd"
 
 const KING = preload("res://art/title/cascade.png")
 var stage_mode: bool
+var arena_mode: bool
 var rise := 10
 var hint_cost: int
 
-func present(game, stage: bool, rules: Array, first: bool, confirm: Callable) -> void:
+func present(game, key_name: String, rules: Array, first: bool, confirm: Callable) -> void:
+	var stage := key_name == "stage"
+	arena_mode = key_name == "arena"
 	stage_mode = stage
 	hint_cost = game.STAGE_HINT_STARS
 	font = game.font_bold
 	heading = "스테이지 모드" if stage else "도전 모드"
+	if arena_mode: heading = "메이트 아레나"
 	lines = PackedStringArray(rules)
-	if not stage: lines[2] = tr(lines[2]) % game.COST
-	for key in (["star","star","star","book"] if stage else ["king","heart","coin2","star_dare"]):
+	if not stage and not arena_mode: lines[2] = tr(lines[2]) % game.COST
+	var symbols := ["star","star","star","book"] if stage else ["king","heart","coin2","star_dare"]
+	if arena_mode: symbols = ["gear","play","check","book"]
+	for key in symbols:
 		icons.append(game.icon_tex(key))
 	custom_minimum_size = Vector2(376,240)
 	texture_filter = TEXTURE_FILTER_NEAREST
 	var label := "시작하기" if stage else "도전하기"
+	if arena_mode: label = "공방 입장"
 	var action: Button = game.menu_btn(label if first else "확인",false,confirm,self)
 	action.position = Vector2(112,189)
 	action.size = Vector2(152,38)
@@ -78,6 +85,9 @@ func _draw() -> void:
 	txt(188,26,heading,"ffe6ae",15)
 	var trim := "e4a447" if stage_mode else "c695f2"
 	var cloth := "833536" if stage_mode else "573769"
+	if arena_mode:
+		trim = "86eaca"
+		cloth = "21564f"
 	bevel(15,43,346,138,"221824",3)
 	box(21,43,84,104,trim)
 	box(23,43,80,102,cloth)
@@ -86,6 +96,17 @@ func _draw() -> void:
 		box(21+i*6,146+i*2,84-i*12,3,trim)
 		box(23+i*6,144+i*2,80-i*12,3,cloth)
 	draw_guide_king()
+	if arena_mode:
+		for i in lines.size():
+			var cy := 60 + i * 34
+			if i: box(118,cy-17,232,1,"435054")
+			if row == i:
+				draw_rect(Rect2(112,cy-16,244,32),Color(trim,0.13))
+				box(112,cy-13,2,26,trim)
+			bevel(118,cy-9,18,18,"70bca9" if i==1 else "263b3a",2)
+			draw_texture(icons[i],(Vector2(127,cy)-icons[i].get_size()*.5).floor())
+			draw_string(font,Vector2(142,cy+4),tr(lines[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0cd"))
+		return
 	if stage_mode: txt(63,174,"다시 하기 무료",trim,11)
 	var centers := [57,84,111,151] if stage_mode else [56,81,113,155]
 	for i in lines.size():

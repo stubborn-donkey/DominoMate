@@ -133,7 +133,19 @@ func run() -> void:
 	for i in Rules.theme_levels("tutorial"):
 		game.stars[i] = 1
 	await press("메이트 아레나")
+	check(game.popup != null and not game.mode_briefed.has("arena"), "첫 안내")
+	game.back_pressed()
+	await press("메이트 아레나")
+	await press("공방 입장")
 	await settle()
+	check(game.read_save().get_value("mode_guide","arena",false), "첫 안내 완료 저장")
+	await press("?", arena)
+	check(game.modal.visible,"도움말 다시 열기")
+	await press("확인")
+	game.back_pressed()
+	await press("메이트 아레나")
+	await settle()
+	check(not game.modal.visible, "재입장 시 안내 생략")
 	check(game.screen == "arena", "아레나 열림")
 	await shot("02_empty")
 
@@ -313,7 +325,7 @@ func run() -> void:
 	var kept: Array = m.trial.duplicate(true)
 	m.trial.clear()
 	await tool("finish", 0)
-	check(game.modal.visible, "도미노를 거둬도 완성은 남음")
+	check(game.modal.visible and game.popup.heading == "이전 기록 유지" and Code.proven(m), "도미노를 거둬도 완성은 남음")
 	await press("계속 편집")
 	m.trial.assign(kept)
 	check(game.screen == "arena_edit" and not ed.map.sol.is_empty(), "편집으로 돌아옴")

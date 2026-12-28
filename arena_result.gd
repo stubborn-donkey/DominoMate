@@ -1,0 +1,87 @@
+extends "res://popup_panel.gd"
+
+# 완성한 판과 기록은 즉시 보이고, 도장은 조금 늦게 찍힌다.
+const Art = preload("res://arena_art.gd")
+var board: Dictionary
+var keys: Array
+var creator: bool
+var used: int
+var record: int
+var clock := 0.0
+var sfx
+const IMPACT := 0.31
+
+func present(game, entry: Dictionary, amount: int, actions: Array) -> void:
+	board = entry.map
+	keys = game.arena.editor.keys
+	creator = not entry.got
+	used = amount
+	record = entry.best
+	sfx = game.sfx
+	font = game.font_bold
+	heading = "맵 완성" if creator else "체크메이트"
+	custom_minimum_size = Vector2(372,215)
+	for i in actions.size():
+		var button: Button = game.menu_btn(actions[i][0], i == 1, actions[i][1], self)
+		button.position = Vector2(16+i*174,160)
+		button.size = Vector2(166,40)
+		buttons.append(button)
+
+func _process(delta: float) -> void:
+	var before := clock
+	clock += delta
+	if before < IMPACT and clock >= IMPACT:
+		sfx.play("box_thud",-5.0,1.12)
+		sfx.play("ting",-7.0,1.1,0.09)
+	queue_redraw()
+	if clock > IMPACT + 0.65: set_process(false)
+
+func _draw() -> void:
+	Frame.frame(self)
+	txt(186,26,heading,"ffe6ae",16)
+	bevel(14,44,344,108,"211925",3)
+	bevel(18,48,154,100,"12292e",3)
+	Art.map(self,Rect2(26,55,138,84),board,keys)
+	var best: int = board.sol.size()
+	var note: String
+	if creator:
+		note = tr("코드로 공유 가능")
+	elif used == best:
+		note = tr("제작자와 같은 개수")
+	elif used < best:
+		note = tr("제작자보다 %d개 절약") % (best-used)
+	else:
+		note = tr("내 최고 기록 %d개") % record
+	var title: String = board.name if board.name != "" else tr("이름 없는 맵")
+	draw_string(font,Vector2(179,64),title,HORIZONTAL_ALIGNMENT_CENTER,172,12,Color("fff1cc"))
+	box(184,72,162,1,"543743")
+	txt(224,90,"이번 배치","e5cfa1")
+	txt(306,90,"내 기록" if creator else "제작자","e5cfa1")
+	box(265,80,1,36,"543743")
+	txt(224,113,str(used),"ffdc7c",20)
+	txt(306,113,str(best),"fff1cc",20)
+	bevel(182,122,166,21,"19443e")
+	txt(265,137,note,"97f2cd",11)
+	seal()
+
+func seal() -> void:
+	if clock < 0.14: return
+	var t := clock - IMPACT
+	var scale_factor := 1.0 + 0.65 * pow(clampf(-t/0.17,0,1),2)
+	var center := Vector2(153,125)
+	draw_set_transform(center,0,Vector2.ONE * scale_factor)
+	for side in [-1,1]:
+		box(side*6-4,8,8,12,"8a3632")
+		box(side*6-3,8,6,10,"dd5032")
+	for layer in 4:
+		var r := 16-layer*2
+		var col: String = ["241421","ffcf61","a25823","216455"][layer]
+		bevel(-r,-r,r*2,r*2,col,5)
+	for i in 6: box(-8+i,-1+i,3,3,"fff1b3")
+	for i in 11: box(-3+i,4-i,3,3,"fff1b3")
+	draw_set_transform(Vector2.ZERO)
+	if t < 0 or t > 0.55: return
+	for i in 14:
+		var dir := Vector2.from_angle(i*TAU/14)
+		var p := center + dir*(19+(22+i%4*5)*t*2) + Vector2(0,50*t*t)
+		draw_rect(Rect2(p.round(),Vector2(2+i%2,2)),Color("ffda76",1-t/0.55))

@@ -603,7 +603,11 @@ func open_arena() -> void:
 	if not theme_open("normal"):
 		show_modal("메이트 아레나", "직접 만든 맵을 코드로 주고받는 곳\n튜토리얼을 모두 깨면 열림", [["확인", close_modal]])
 		return
-	go(func(): show_screen("arena"))
+	var enter := func(): go(func(): show_screen("arena"))
+	if mode_briefed.has("arena"):
+		enter.call()
+	else:
+		arena.guide(enter)
 
 func open_challenge() -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -2051,7 +2055,7 @@ func load_save() -> void:
 		challenge_stars = START_STARS   # 처음 시작
 		return
 	mode_briefed.clear()
-	for key in ["stage","challenge"]:
+	for key in ["stage","challenge","arena"]:
 		if cf.get_value("mode_guide",key,false): mode_briefed[key] = true
 	for i in Rules.LEVELS.size():
 		stars[i] = int(cf.get_value("stars2", Rules.level_id(i), 0))
@@ -4338,7 +4342,7 @@ func show_mode_guide(key: String, lines: Array, enter := Callable()) -> void:
 		mode_briefed[key] = true
 		write_save()
 		enter.call()
-	guide.present(self, key == "stage", lines, enter.is_valid(), confirm)
+	guide.present(self, key, lines, enter.is_valid(), confirm)
 	modal.show()
 
 # 모드 칸의 그림. art/modes/이름.png (94×84, stage·challenge·arena·daily) 를 넣으면 그 그림을 씀
