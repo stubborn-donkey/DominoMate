@@ -66,6 +66,14 @@ func drag(at: Vector2, by: Vector2) -> void:
 	mouse(at + by, false)
 	await wait(2)
 
+# 도미노 모양을 누르고, 위로 뜬 줄에서 속성을 누름
+func choose(k: String, el: String) -> void:
+	await tool("shape", k)
+	if ed.menu == "":   # 이미 열려 있어서 닫혔으면 다시 엶
+		await tool("shape", k)
+	await tool("choice", {k = k, el = el})
+	check(ed.menu == "", "고르면 속성 줄이 닫힘")
+
 func press_push() -> void:
 	await tap(ed.spots.filter(func(s): return s.kind == "try")[0].r.get_center())
 
@@ -185,8 +193,7 @@ func run() -> void:
 	await shot("05_ground")
 	# 고정 도미노: 끌면 그 방향, 그냥 누르면 회수. 속성도 고를 수 있음
 	await tool("tab", 3)
-	await tool("gear", "split")
-	await tool("el", "fire")
+	await choose("split", "fire")
 	await drag(cell_pos(6, 1), Vector2(-30, 0))
 	check(m.things.get(15) == {t = "dom", k = "split", el = "fire", dir = 4}, "고정 도미노 끌어서 놓기 %s" % [m.things.get(15)])
 	await drag(cell_pos(6, 1), Vector2(25, 20))
@@ -197,19 +204,25 @@ func run() -> void:
 
 	# 도미노 놓아 보기: 가방이 함께 채워지고 줄어듦
 	await tool("tab", 4)
-	await tool("mine", 0)
+	await choose("n", "")
 	await press_push()
 	check(game.screen == "arena_edit" and ed.note != "", "시작 칸이 비면 밀 수 없음")
 	await drag(cell_pos(1, 2), Vector2(30, 0))
-	await tool("mine", 1)
+	await choose("n", "fire")
 	await tap(cell_pos(2, 2))
 	check(m.trial.size() == 2 and m.trial[1].dir == 0 and m.trial[1].i == 1, "옆 도미노를 따라 방향이 정해짐")
 	check(m.bag[0] == 1 and m.bag[1] == 1, "가방이 놓은 만큼 채워짐")
-	await tool("mine", 0)
+	await choose("n", "")
 	await tap(cell_pos(8, 3))
 	await tap(cell_pos(8, 3))
 	check(m.trial.size() == 2 and m.bag[0] == 1, "회수하면 가방도 줄어듦")
 	await shot("07_place")
+	await tool("shape", "big")
+	await shot("07c_menu")
+	await tap(cell_pos(8, 5))
+	check(ed.menu == "" and m.trial.size() == 3 and Code.kind_of(m.trial[2].i).k == "big", "속성 줄이 떠 있어도 판을 누르면 바로 놓임")
+	await tool("text", "되돌리기")
+	await choose("n", "")
 	var ghost_at := cell_pos(4, 4)
 	mouse(ghost_at, true)
 	motion(ghost_at + Vector2(0, -25))

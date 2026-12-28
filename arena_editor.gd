@@ -30,6 +30,9 @@ var gear := "push"
 var pen := {pc = "pawn", el = "", hp = 1}
 var gear_el := ""        # 고정 도미노의 속성
 var mine := 0            # 놓아 볼 도미노 종류 (Code.kind_of 번호)
+var menu := ""            # 속성 고르는 줄이 열린 도미노 모양 ("" = 닫힘)
+var menu_x := 0.0
+var els := {}            # 모양마다 마지막에 고른 속성. 열쇠 = "묶음 번호 + 모양"
 var hold = null          # 도미노를 놓으려고 누르고 있는 칸 {c, p, dir}
 var erase := false
 var note := ""
@@ -62,6 +65,7 @@ func open(d: Dictionary) -> void:
 		erase = false
 	map = d
 	hold = null
+	menu = ""
 	last_cell = null
 	stroke = false
 	say("")
@@ -310,6 +314,9 @@ func _gui_input(ev: InputEvent) -> void:
 			stroke = false
 			last_cell = null
 			hot = spot_at(ev.position)
+			if menu != "" and hot < 0:   # 판을 누르면 닫고, 고른 도미노를 바로 놓음
+				menu = ""
+				refresh()
 			queue_redraw()
 			if hot < 0 and board_area().grow(6).has_point(ev.position):
 				touch_board(ev.position, true)
@@ -368,6 +375,7 @@ func refresh() -> void:
 	spot(Rect2(left + 80, 3, 70, 27), "text", "되돌리기", false, undo_last)
 	spot(Rect2(right - 74, 3, 74, 27), "text", "지우개", erase, func():
 		erase = not erase
+		menu = ""
 		refresh())
 	spot(Rect2(right - 134, 3, 56, 27), "text", "시험", false, arena.try_map)
 	spot(Rect2(left + 156, 3, right - left - 294, 27), "name", 0, false, arena.ask_name)
@@ -375,6 +383,7 @@ func refresh() -> void:
 		spot(Rect2(left, TOP + 3 + i * 32, TAB_W, 31), "tab", i, tab == i, func():
 			tab = i
 			erase = false
+			menu = ""
 			refresh())
 	var y := size.y - BAR + 2
 	spot(Rect2(right - 92, y, 92, 37), "try", 0, ready_to_push(), arena.push_now)
@@ -419,31 +428,53 @@ func refresh() -> void:
 				x += 33.5
 		Tab.GEAR:
 			for t in GEAR:
-				spot(Rect2(x, y, 35, 37), "gear", t, gear == t and not erase, func():
-					gear = t
-					pick())
-				x += 36
-			x += 6
-			for el in Code.ELS:   # 고정 도미노의 속성
-				spot(Rect2(x, y, 26, 37), "el", el, gear_el == el and gear in Code.DOMS, func():
-					gear_el = el
-					if gear not in Code.DOMS:
-						gear = "n"
-					pick())
-				x += 27
+				if t in Code.DOMS:
+					shape_spot(x, t, gear == t)
+					x += 46
+				else:
+					spot(Rect2(x, y, 38, 37), "gear", t, gear == t and not erase, func():
+						gear = t
+						menu = ""
+						pick())
+					x += 40
 		Tab.MINE:
-			for i in Code.DOMS.size() * Code.ELS.size():
-				spot(Rect2(x, y, 30, 37), "mine", i, mine == i and not erase, func():
-					mine = i
-					pick())
-				x += 31
+			x += TAB_W + 4   # 속성 줄이 왼쪽 묶음 단추를 가리지 않게
+			for t in Code.DOMS:
+				shape_spot(x, t, Code.kind_of(mine).k == t)
+				x += 46
 		Tab.BAG:
 			var o := bag_origin()
 			for i in Code.DOMS.size() * Code.ELS.size():
 				var p := o + Vector2(i % 4 * 86, i / 4 * 44)
 				spot(Rect2(p, Vector2(28, 40)), "step", "-", false, add_bag.bind(i, -1))
 				spot(Rect2(p + Vector2(54, 0), Vector2(28, 40)), "step", "+", false, add_bag.bind(i, 1))
+	if menu != "":
+		for i in Code.ELS.size():
+			spot(Rect2(menu_x + i * 38, y - 48, 37, 40), "choice", {k = menu, el = Code.ELS[i]}, el_of(menu) == Code.ELS[i], func():
+				choose(menu, Code.ELS[i])
+				menu = ""
+				refresh())
 	queue_redraw()
+
+# ----- 도미노 고르기: 아래에는 모양 셋, 누르면 그 위로 속성 넷 -----
+func shape_spot(x: float, k: String, on: bool) -> void:
+	spot(Rect2(x, size.y - BAR + 2, 44, 37), "shape", k, on and not erase, func():
+		var opened := menu == k
+		choose(k, el_of(k))
+		menu = "" if opened else k
+		menu_x = x
+		pick())
+
+func el_of(k: String) -> String:
+	return els.get(str(tab) + k, "")
+
+func choose(k: String, el: String) -> void:
+	els[str(tab) + k] = el
+	if tab == Tab.MINE:
+		mine = Code.kind_index(k, el)
+	else:
+		gear = k
+		gear_el = el
 
 # 게임 화면과 같은 방향 화살표: 놓은 도미노는 옅게, 끌고 있는 도미노는 또렷하게
 func draw_aims() -> void:
@@ -535,6 +566,11 @@ func _draw() -> void:
 	var ix := roundf(area.get_center().x - iw / 2)
 	bevel(ix, TOP + 2, iw, 17, "160f1cd8")
 	draw_string(font, Vector2(ix + 8, TOP + 15), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffe9a8"))
+	if menu != "":
+		var my := size.y - BAR - 50
+		bevel(menu_x - 4, my, 159, 49, INK)
+		bevel(menu_x - 3, my + 1, 157, 47, "bc7950")
+		bevel(menu_x - 2, my + 2, 155, 45, "472635")
 	for i in spots.size():
 		draw_spot(spots[i], i == hot)
 
@@ -594,7 +630,9 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 			elif s.v in ["push", "ball"]:
 				Art.tile(self, x + 6, y + 8, 22, 0, map.theme)
 				Art.thing(self, x + 6, y + 8, 22, {t = s.v})
-			else:
-				draw_piece({k = s.v, el = gear_el}, mid - 1, y + 33)
-		"mine":
-			draw_piece(Code.kind_of(s.v), mid - 1, y + 33)
+		"shape":
+			draw_piece({k = s.v, el = el_of(s.v)}, mid - 5, y + 33)
+			for i in 4:   # 위로 열린다는 표시
+				box(x + r.size.x - 8 - i, y + 15 + i, 1 + i * 2, 1, "ffe9a8" if s.on else "c9a78c")
+		"choice":
+			draw_piece(s.v, mid - 1, y + 34)
