@@ -7,10 +7,11 @@ const LONG := 2.3
 const LAND := .34        # 킹이 내려앉는 때
 const CALL := .62        # 이름이 한 글자씩 나오기 시작하는 때
 const LETTER := .055
-const STAMP := 1.3       # 킹의 말
+const STAMP := 1.3       # 넘을 기록
 var game
 var scene := Control.new()
 var name_line := ""
+var goal := ""           # 넘을 내 최고 점수. 처음이면 "첫 도전"
 var px := 26
 var t := 0.0
 var landed := false
@@ -25,6 +26,7 @@ func begin(owner_game) -> void:
 	scene.mouse_filter = Control.MOUSE_FILTER_STOP
 	scene.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	name_line = game.account.call_name()
+	goal = tr("첫 도전") if game.best.score <= 0 else tr("최고 점수  %d") % game.best.score
 	for size in [32, 26, 20, 16]:
 		px = size
 		if width(name_line) <= 250: break
@@ -90,4 +92,4 @@ func draw_scene() -> void:
 	c.draw_string(font, Vector2(x0, base), name_line.left(letters), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Color("#fff1d4"), a))
 	if t >= STAMP:
 		var hit := roundf(sin(60 * (t - STAMP)) * 3 * maxf(0., 1. - (t - STAMP) / .15))
-		c.draw_string(font, Vector2(196, 178 + hit), tr("「왕좌까지 와 봐라!」"), HORIZONTAL_ALIGNMENT_CENTER, 264, 12, Color(gold, a * .85))
+		c.draw_string(font, Vector2(196, 178 + hit), goal, HORIZONTAL_ALIGNMENT_CENTER, 264, 12, Color(gold, a * .85))

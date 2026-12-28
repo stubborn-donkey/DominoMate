@@ -2561,9 +2561,6 @@ msgstr "Delete failed · try again"
 msgid "도전자"
 msgstr "Challenger"
 
-msgid "「왕좌까지 와 봐라!」"
-msgstr "“Reach my throne!”"
-
 msgid "「%s, 시작은 하나면 돼.」"
 msgstr "“%s, one is all it takes.”"
 
