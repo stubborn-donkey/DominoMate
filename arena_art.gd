@@ -86,13 +86,39 @@ static func thing(c: CanvasItem, x: float, y: float, s: int, v: Dictionary) -> v
 				box(c, x + s / 2 - m / 2, y + s / 2 - m / 2, m, m, "8e2323")
 
 # 맵 전체를 작게. area 안 가운데에 맞춤
-static func map(c: CanvasItem, area: Rect2, d: Dictionary) -> void:
+static func map(c: CanvasItem, area: Rect2, d: Dictionary, keys: Array = []) -> void:
 	var s := mini(int(area.size.x) / int(d.W), int(area.size.y) / int(d.H))
 	var o := (area.position + (area.size - Vector2(d.W, d.H) * s) / 2).floor()
-	box(c, o.x - 2, o.y - 2, d.W * s + 4, d.H * s + 4, "160f1c")
+	box(c, o.x - 3, o.y - 3, d.W * s + 6, d.H * s + 8, "160f1c")
+	box(c, o.x - 2, o.y - 2, d.W * s + 4, d.H * s + 6, FLOOR[d.theme][0])
+	box(c, o.x-1,o.y-1,d.W*s+2,d.H*s+2,"302536")
 	for i in d.tiles.size():
 		var x: int = i % d.W
 		var y: int = i / d.W
-		tile(c, o.x + x * s, o.y + y * s, s, d.tiles[i], d.theme, (x + y) % 2 == 1)
+		var p := o + Vector2(x*s, y*s)
+		if keys.is_empty():
+			tile(c, p.x, p.y, s, d.tiles[i], d.theme, (x+y)%2 == 1)
+			if d.things.has(i): thing(c,p.x,p.y,s,d.things[i])
+			continue
+		box(c,p.x,p.y,s-1,s-1,FLOOR[d.theme][(x+y)%2])
+		var t: String = Code.TILES[d.tiles[i]]
+		if t != "f": stamp(c,p,s,keys.find(t))
 		if d.things.has(i):
-			thing(c, o.x + x * s, o.y + y * s, s, d.things[i])
+			var obj: Dictionary = d.things[i]
+			var key: String = obj.t
+			if key == "piece": key = "piece_%s_%s" % [obj.pc,obj.el]
+			if key == "dom": key = "dom_%s_%s" % [obj.k,obj.el]
+			stamp(c,p,s,keys.find(key))
+
+# 지도 미리보기에도 편집기의 실제 게임 그림을 쓴다. 풀이 배치는 그리지 않는다.
+const ICON := Vector2i(40, 28)
+const ICON_COLS := 10
+const SHEET := preload("res://art/arena/icons.png")
+
+static func icon_rect(index: int, width := ICON.x) -> Rect2:
+	return Rect2(index % ICON_COLS * ICON.x + (ICON.x - width)/2, index/ICON_COLS * ICON.y, width, ICON.y)
+
+static func stamp(c: CanvasItem, p: Vector2, s: int, index: int) -> void:
+	if index < 0: return
+	var src := icon_rect(index,ICON.y)
+	c.draw_texture_rect_region(SHEET,Rect2(p,Vector2(s,s)),src)

@@ -2063,10 +2063,10 @@ msgid "만든 맵을 직접 깨면\n친구에게 보낼 코드 생성"
 msgstr "Clear your own map\nto get a code to share"
 
 msgid "도미노 %d개"
-msgstr "%d dominoes"
+msgstr "In bag: %d"
 
 msgid "도미노 %d개 · 제작자 %d개로 성공"
-msgstr "%d dominoes · maker used %d"
+msgstr "Bag %d · Maker used %d"
 
 msgid "플레이"
 msgstr "Play"
@@ -2377,3 +2377,36 @@ msgstr "Ball"
 
 msgid "중립"
 msgstr "Fixed"
+
+msgid "도미노를 눌러 추가 · %d / %d"
+msgstr "Tap to add · %d / %d"
+
+msgid "직접 만든 맵을 코드로 공유"
+msgstr "Build a map to share"
+
+msgid "친구가 만든 맵에 도전"
+msgstr "Play a friend’s map"
+
+msgid "내 맵"
+msgstr "My Maps"
+
+msgid "받은 맵"
+msgstr "Received"
+
+msgid "맵 관리"
+msgstr "Manage Map"
+
+msgid "관리"
+msgstr "Manage"
+
+msgid "내 맵 없음"
+msgstr "No maps made yet"
+
+msgid "받은 맵 없음"
+msgstr "No maps received"
+
+msgid "%d개로 성공"
+msgstr "Cleared with %d"
+
+msgid "도전 중"
+msgstr "In progress"
