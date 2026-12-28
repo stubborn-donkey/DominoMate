@@ -41,7 +41,9 @@ func check():
 		assert(not fixed.has_meta("skin_fx"))
 		assert(fixed.get_meta("chain_fx").tier==0)
 		var hull = fixed.get_node("tilt").get_child(0).get_child(0)
-		assert(hull.material_override.get_shader_parameter("col").is_equal_approx(Board.FIXED_COL))
+		assert(hull.material_override.get_shader_parameter("col").is_equal_approx(Board.FIXED_COL.lerp(Rules.EL.water.c, 0.45)))   # 속성 있는 고정 도미노 (직접 만든 맵)
+		var plain = board.make_domino(board.dyn,{k=shape,el="",skin=2},true).get_node("tilt").get_child(0).get_child(0)
+		assert(plain.material_override.get_shader_parameter("col").is_equal_approx(Board.FIXED_COL))
 		assert(not board.make_domino(board.dyn,p,false,.4).has_meta("chain_fx"))
 		var data := Rules.parse_level({th="normal", map=["......","......","......"]},[])
 		data.doms=[{x=1,y=1,dir=0,p={k="n",el="fire"}},{x=2,y=1,dir=0,p={k=shape,el=""},fixed=true}]

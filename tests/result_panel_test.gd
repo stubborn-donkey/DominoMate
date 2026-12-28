@@ -17,6 +17,8 @@ func _initialize() -> void:
 		m.stage = [6, 1][r % 2]
 		await m.start_stage()
 		var x: Dictionary = m.map.sol[0][0]
+		m.add_piece(x.p.k, x.p.el)   # 가방에 없는 도미노가 정답에 들 수 있어 하나 줌
+		m.sel_key = m.pk(x.p)
 		m.click_cell(x.x, x.y, x.dir)
 		m.try_push()
 		await process_frame
