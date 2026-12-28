@@ -253,7 +253,6 @@ class Sim:
 	var cnt := {}
 	var zapped := {}
 	var burnt := {}
-	var mirs := {}          # 반사벽에서 같은 방향으로 두 번 꺾이지 않게 (끝없이 도는 것 방지)
 	var press_t := -1.0     # 스위치가 눌린 때 (-1 = 안 눌림)
 	var out := {terrain_fx = {}, lines = [], hits = [], fx = [], falls = [], rolls = [], moves = [], wobbles = [], efalls = [], maxT = 0.0, press = -1.0}
 
@@ -539,7 +538,10 @@ class Sim:
 		var t := t0
 		var path := [{x = x, y = y, t = t}]
 		var contact := Vector2i(-1,-1)
-		for i in 40:
+		# 직선은 판 경계에서 끝난다. 구슬별로 같은 거울에서 같은 방향으로
+		# 다시 반사될 때만 순환으로 보고, 긴 경로도 끝까지 계산한다.
+		var mirs := {}
+		while vx != 0 or vy != 0:
 			var nx := x + vx
 			var ny := y + vy
 			if not inb(nx, ny):
