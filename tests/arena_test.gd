@@ -279,33 +279,31 @@ func run() -> void:
 	ed.undo_last()
 	check(ed.map.W == 9 and ed.map == arena.maps[0].map, "넓히기 되돌리기")
 
-	# 시험: 푸는 사람처럼 빈 판에서 시작
+	# 완성 시험: 놓아 둔 배치를 프로그램이 바로 계산함
 	check(not m.sol.is_empty(), "크기를 되돌리면 검증도 돌아옴")
 	m.sol = []
 	arena.maps[0].map.name = "첫 맵"
 	await tool("finish", 0)
-	await settle()
-	check(game.mode == "arena" and game.screen == "" and game.hand.size() == 6 and game.map.doms.is_empty(), "시험 시작")
-	game.sel_key = "n|"
-	game.click_cell(1, 2, 0)
-	await wait(20)
-	game.try_push()
-	await until_result()
-	check(m.sol.is_empty(), "실패하면 검증 안 됨")
-	await shot("09_fail")
-	await press("다시 하기")
-	check(game.phase == "place" and game.map.doms.size() == 1 and game.hand.size() == 5, "배치 그대로 다시 하기")
-	game.click_cell(2, 2, 0)
-	game.click_cell(3, 2, 0)
 	await wait(5)
-	game.try_push()
-	await until_result()
-	check(m.sol.size() == 3, "검증 완료")
+	check(game.modal.visible and m.sol.is_empty() and game.screen == "arena_edit", "덜 놓으면 통과 못 함")
+	await shot("09_fail")
+	await press("계속 편집")
+	await tool("shape", "n")
+	await tap(cell_pos(3, 2))
+	m.sol = []
+	await tool("finish", 0)
+	await wait(5)
+	check(game.modal.visible and m.sol.size() == 3 and Code.proven(m), "완성 시험 통과")
 	await shot("10b_finished")
 	check(game.skin_kills == kills_before, "꾸미기 처치 수에 안 들어감")
 	var code := Code.encode(m)
 	await press("계속 편집")
-	await settle()
+	var kept: Array = m.trial.duplicate(true)
+	m.trial.clear()
+	await tool("finish", 0)
+	check(game.modal.visible, "도미노를 거둬도 완성은 남음")
+	await press("계속 편집")
+	m.trial.assign(kept)
 	check(game.screen == "arena_edit" and not ed.map.sol.is_empty(), "편집으로 돌아옴")
 	await shot("11_stamp")
 	await tool("text", "나가기")
@@ -346,7 +344,7 @@ func run() -> void:
 	# 받은 맵 플레이
 	await press("플레이")
 	await settle()
-	check(game.mode == "arena" and not arena.testing and game.hand.size() == 6, "플레이 시작")
+	check(game.mode == "arena" and not arena.sandbox and game.hand.size() == 6, "플레이 시작")
 	for x in [1, 2, 3]:
 		game.click_cell(x, 2, 0)
 	await wait(20)

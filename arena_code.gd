@@ -123,30 +123,34 @@ static func to_hand(d: Dictionary) -> Array:
 
 # 이 배치로 밀면 전멸하나 (가방 개수와 놓을 수 있는 칸인지도 확인)
 static func wins(d: Dictionary, placed: Array) -> bool:
+	return left_after(d, placed) == 0
+
+# 이 배치로 밀었을 때 남는 말의 수. 밀 수 없는 배치면 -1
+static func left_after(d: Dictionary, placed: Array) -> int:
 	if placed.is_empty() or missing(d) != "":
-		return false
+		return -1
 	var m := to_board(d)
 	var left: Array = d.bag.duplicate()
 	var used := {}
 	var starts := []
 	for s in placed:
 		if s.x < 0 or s.y < 0 or s.x >= d.W or s.y >= d.H or used.has(Vector2i(s.x, s.y)):
-			return false
+			return -1
 		used[Vector2i(s.x, s.y)] = true
 		left[s.i] -= 1
 		var k: int = s.y * d.W + s.x
 		if left[s.i] < 0 or Rules.NOSTAND.has(m.cells[k].t):
-			return false
+			return -1
 		if d.things.has(k) and d.things[k].t != "push":
-			return false
+			return -1
 		m.doms.append({x = s.x, y = s.y, dir = s.dir, p = kind_of(s.i)})
 	for i in m.doms.size():   # 게임과 같이, 밀기 칸 위의 도미노가 모두 함께 밀림
 		if m.cells[m.doms[i].y * m.W + m.doms[i].x].push:
 			starts.append(i)
 	if starts.is_empty():
-		return false
+		return -1
 	Rules.simulate(m, starts, true, {})
-	return m.enemies.all(func(e): return e.get("dead", false))
+	return m.enemies.filter(func(e): return not e.get("dead", false)).size()
 
 static func proven(d: Dictionary) -> bool:
 	return wins(d, d.sol)

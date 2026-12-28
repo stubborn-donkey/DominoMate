@@ -18,7 +18,6 @@ var home: Control
 var list: VBoxContainer
 var side: Control        # 오른쪽: 고른 맵의 그림과 할 일
 var count_label: Label
-var testing := false     # 만들기 화면에서 시작함
 var sandbox := false     # 놓아 둔 도미노를 바로 밀어 보는 중
 var save_at := -1.0
 var asking: Control      # 글 넣는 창
@@ -46,10 +45,8 @@ func show_page(n: String) -> void:
 	editor.visible = n == "arena_edit"
 	close_ask()
 	if n == "arena":
-		testing = false
 		refresh()
 	elif n == "arena_edit":
-		testing = false
 		if sel < 0 or sel >= maps.size() or maps[sel].got:
 			new_map()
 		editor.open(maps[sel].map)
@@ -181,7 +178,7 @@ func refresh() -> void:
 	side.add_child(r1)
 	side.add_child(r2)
 	if cur.got:
-		wide(r1, "플레이", false, func(): play(false))
+		wide(r1, "플레이", false, play)
 	else:
 		wide(r1, "편집", false, func(): game.go(func(): game.show_screen("arena_edit")))
 	wide(r2, "코드 복사", true, copy_code)
@@ -224,7 +221,7 @@ func copy_code() -> void:
 	var e: Dictionary = maps[sel]
 	if e.map.sol.is_empty() or not Code.proven(e.map):
 		e.map.sol = []
-		return game.show_modal("아직 공유 불가", "편집 화면에서 완성 시험을 눌러\n모든 말을 쓰러뜨리면 코드 생성", [["확인", game.close_modal]])
+		return game.show_modal("아직 공유 불가", "편집 화면에서 완성 시험을 눌러\n통과하면 코드 생성", [["확인", game.close_modal]])
 	var code := Code.encode(e.map)
 	var text := "%s [%s]\n%s" % [tr("도미노 메이트 맵"), title_of(e.map), code]
 	if OS.has_feature("web"):
@@ -339,6 +336,7 @@ func leave_editor() -> void:
 	game.go(func(): game.show_screen("arena"))
 
 # ----- 시험과 플레이 -----
+# 완성 시험: 놓아 둔 도미노로 모두 쓰러지는지 프로그램이 그 자리에서 계산함 (연쇄를 보여 주지는 않음)
 func try_map() -> void:
 	if editor.need_start():
 		return
@@ -346,7 +344,36 @@ func try_map() -> void:
 	if why != "":
 		game.sfx.play("blocked", -12.0)
 		return editor.say(why)
-	play(true)
+	var d: Dictionary = editor.map
+	var alive := Code.left_after(d, d.trial)
+	if alive == 0:
+		prove(d.trial)
+	elif d.sol.is_empty():   # 전에 성공한 배치도 없음
+		if alive < 0:
+			editor.pick_domino()
+			game.sfx.play("blocked", -12.0)
+			return editor.say("금색 시작 칸에 도미노 먼저 놓기")
+		return game.show_modal(tr("남은 적 %d") % alive, "지금 놓은 도미노로는 전멸 실패",
+				[["계속 편집", game.close_modal], ["밀어 보기", func():
+					game.close_modal()
+					push_now()]])
+	game.sfx.play("clear")
+	game.show_modal("맵 완성", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % d.sol.size(),
+			[["코드 복사", share], ["계속 편집", game.close_modal]])
+
+# 성공한 배치를 정답으로 적어 둠. 더 적은 수로 성공했을 때만 바꿈
+func prove(used: Array) -> void:
+	var d: Dictionary = maps[sel].map
+	if d.sol.is_empty() or used.size() < d.sol.size():
+		d.sol = used.duplicate(true)
+		save_soon()
+	editor.refresh()
+
+func share() -> void:
+	game.close_modal()
+	game.go(func():
+		game.show_screen("arena")
+		copy_code())
 
 # 밀어 보기: 만들기 화면에 놓아 둔 도미노를 그대로 밀어 결과를 봄. 말이 없거나 덜 만든 맵도 됨
 func push_now() -> void:
@@ -357,7 +384,6 @@ func push_now() -> void:
 		return editor.say("금색 시작 칸에 도미노 먼저 놓기")
 	flush()
 	start(true)
-	sandbox = true
 	put_back(maps[sel].map.trial)
 	game.try_push()
 
@@ -372,13 +398,12 @@ func put_back(layout: Array) -> void:
 	game.board.build_dynamic()
 	game.settle_board()
 
-func play(from_editor: bool) -> void:
+func play() -> void:
 	flush()
-	game.go(func(): start(from_editor))
+	game.go(func(): start(false))
 
 func start(from_editor: bool) -> void:
-	testing = from_editor
-	sandbox = false
+	sandbox = from_editor
 	var d: Dictionary = maps[sel].map
 	game.tele_visit_end("menu")
 	game.mode = "arena"
@@ -393,7 +418,7 @@ func start(from_editor: bool) -> void:
 	game.cur_theme = "mix" if d.theme == "boss" else d.theme
 	game.dock.arena = {title = title_of(d), theme = d.theme}
 	game.dock.enter_stage(0, game.groups().size())
-	game.begin_map("완성 시험: 모두 쓰러뜨리면 맵 완성" if testing else "")
+	game.begin_map("")
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:
@@ -420,16 +445,10 @@ func finish() -> void:
 	if alive > 0:
 		return game.show_modal(tr("남은 적 %d") % alive, "", [["다시 하기", again], ["나가기", leave]])
 	var e: Dictionary = maps[sel]
-	if testing:
-		if e.map.sol.is_empty() or used.size() < e.map.sol.size():
-			e.map.sol = used
-			save_soon()
-		var share := ["코드 복사", func(): game.go(func():
-			game.show_screen("arena")
-			copy_code())]
-		var stay := ["계속 편집", leave]
-		return game.show_modal("밀어 보기 성공" if sandbox else "맵 완성", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % used.size(),
-				[stay, share] if sandbox else [share, stay])   # 앞의 것이 금색 단추
+	if sandbox:
+		prove(used)
+		return game.show_modal("밀어 보기 성공", tr("도미노 %d개로 성공\n이제 코드로 공유 가능") % used.size(),
+				[["계속 편집", leave], ["코드 복사", share]])
 	var first: bool = e.best == 0
 	if first or used.size() < e.best:
 		e.best = used.size()
@@ -454,5 +473,4 @@ func watch() -> void:
 func leave() -> void:
 	if sandbox:   # 여러 번 고쳐 가며 밀어 보니, 전환 연출 없이 바로 돌아감
 		return game.show_screen("arena_edit")
-	var to := "arena_edit" if testing else "arena"
-	game.go(func(): game.show_screen(to))
+	game.go(func(): game.show_screen("arena"))

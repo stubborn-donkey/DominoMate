@@ -2095,8 +2095,8 @@ msgstr "%s\nThis can't be undone"
 msgid "아직 공유 불가"
 msgstr "Not Ready to Share"
 
-msgid "편집 화면에서 완성 시험을 눌러\n모든 말을 쓰러뜨리면 코드 생성"
-msgstr "Press Finish in the editor and\nclear your map to get a code"
+msgid "편집 화면에서 완성 시험을 눌러\n통과하면 코드 생성"
+msgstr "Press Finish in the editor.\nPass the check to get a code"
 
 msgid "도미노 메이트 맵"
 msgstr "Domino Mate map"
@@ -2125,8 +2125,8 @@ msgstr "Map name (up to %d letters)"
 msgid "붙여넣기"
 msgstr "Paste"
 
-msgid "완성 시험: 모두 쓰러뜨리면 맵 완성"
-msgstr "Final test: clear it to finish"
+msgid "지금 놓은 도미노로는 전멸 실패"
+msgstr "These dominoes leave some standing"
 
 msgid "맵 완성"
 msgstr "Map Finished"

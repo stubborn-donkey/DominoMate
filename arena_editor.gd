@@ -536,6 +536,13 @@ func need_start() -> bool:
 	say("금색 시작 칸이 필요함")
 	return true
 
+func pick_domino() -> void:
+	tab = Tab.MINE
+	starting = false
+	bag_open = false
+	menu = ""
+	pick()
+
 func ready_to_push() -> bool:
 	return map.trial.any(func(s): return map.things.get(s.y * map.W + s.x, {}).get("t") == "push")
 
