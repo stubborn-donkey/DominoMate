@@ -1,7 +1,7 @@
 extends Control
 
-# 같은 성을 바라보는 세 장면. 그림은 입력을 받지 않는다.
-enum Scene { ROAD, THRONE, HALL }
+# 성 안팎의 장면. 그림은 입력을 받지 않는다.
+enum Scene { ROAD, THRONE, HALL, WORKSHOP, CALENDAR }
 const CASCADE = preload("res://art/title/cascade.png")
 var scene: Scene
 var tick := 0
@@ -109,17 +109,17 @@ func panorama():
 			box(90+i*step,57+j*8,step-1,7,col)
 	if road:
 		for i in 3:
-			var x = 43+36*i
-			var y = 36-i*6
+			var x = 51+28*i
+			var y = 36-i*4
 			box(x-6,y+33,34,11,"372a43")
 			box(x-6,y+33,34,4,"a98b86")
 			box(x-6,y+37,34,2,"705365")
 			box(x-2,y+33,24,2,"302134")
 			draw_texture_rect_region(CASCADE,Rect2(x,y,22,36),Rect2(3+28*i,38,22,36))
-			draw_texture(star,Vector2(x+4,y-16))
+			draw_texture(star,Vector2(54+i*19,17-i*5))
 	else:
 		for side in [-1,1]:
-			var x = 90+side*46
+			var x = 90+side*36
 			box(x-9,57,18,14,"311c27")
 			box(x-11,54,22,4,"b65b33")
 		for j in 3:
@@ -180,7 +180,73 @@ static func trim(b:Button,primary:bool):
 			b.draw_rect(Rect2(x-2,h/2-2+off,5,5),Color("ae3721"))
 			b.draw_rect(Rect2(x-1,h/2-2+off,2,2),light)
 
+# 네 장의 카드 안쪽은 94 × 84. 같은 성을 서로 다른 시간대에서 본다.
+func workshop():
+	box(0,0,94,84,"122432")
+	for j in 6:
+		box(0,10*j,94,10,["122432","163142","184354","216368","338778","6bb389"][j])
+	for x in range(5,94,12):
+		box(x,0,1,57,"93ffdc22")
+	for y in range(6,57,12):
+		box(0,y,94,1,"93ffdc22")
+	for side in [0,80]:
+		box(side,23,14,38,"183540")
+		for i in 3: box(side+5*i,20,4,5,"183540")
+		box(side+5,29,3,7,"ffc568")
+	# 조립 중인 체스판과 빈 배치 칸
+	for j in 4:
+		for i in 5:
+			var x := 12+i*14
+			var y := 40+j*9
+			box(x,y,14,13,"14192c")
+			box(x,y,13,8,"406169" if (i+j)%2 else "55837e")
+			box(x,y,13,1,"80afa1")
+			if j==3: box(x,y+8,13,4,"2b3748")
+	for i in 2:
+		var x := 13+i*14
+		box(x,60,13,4,"192535")
+		draw_texture_rect_region(CASCADE,Rect2(x,41,12,20),Rect2(3+28*(1-i),38,22,36))
+	draw_texture_rect_region(CASCADE,Rect2(58,19,24,30),Rect2(145,18,48,60))
+	for x in [39,53]:
+		for y in [56,67]:
+			box(x,y,3,2,"b4ffe7")
+			box(x,y-2 if y==67 else y,2,4,"b4ffe7")
+	box(43,61,8,2,"66eacd")
+
+func calendar():
+	box(0,0,94,84,"251f41")
+	for j in 5:
+		box(0,12*j,94,12,["211d3b","322955","51417b","805990","d38288"][j])
+	for i in 15: box((i*27+5)%94,(i*13+3)%48,2,1,"ffe9ac")
+	for x in [0,78]:
+		box(x,39,16,27,"382c56")
+		for j in 3: box(x+6*j,36,4,5,"382c56")
+		box(x+6,44,3,6,"f9b87d")
+	for i in 3:
+		box(9+5*i,74-5*i,76-10*i,5,"483355")
+		box(9+5*i,74-5*i,76-10*i,1,"be87a4")
+	box(20,18,54,47,"211629")
+	box(22,20,50,43,"a86647")
+	box(23,21,48,39,"e8bc7c")
+	box(23,21,48,35,"ffe4aa")
+	box(23,21,48,11,"b54343")
+	box(23,21,48,2,"ff976c")
+	box(23,32,48,2,"803439")
+	for x in [29,59]:
+		box(x,13,7,14,"371e36")
+		box(x+2,14,3,10,"ffbb44")
+		box(x+2,14,3,3,"fff5bf")
+	for x in [27,61]:
+		for y in [38,45,52]: box(x,y,6,2,"c79667")
+	draw_texture_rect(star,Rect2(35,34,24,22),false)
+
 func _draw():
+	if scene==Scene.WORKSHOP:
+		workshop()
+		return
+	if scene==Scene.CALENDAR:
+		calendar()
+		return
 	if scene==Scene.HALL:
 		hall()
 		return
@@ -188,6 +254,20 @@ func _draw():
 	panorama()
 
 func draw_lights():
+	if scene==Scene.WORKSHOP:
+		var y := 23 + roundi(2*sin(tick*TAU/24))
+		lights.draw_texture_rect_region(CASCADE,Rect2(39,y,16,26),Rect2(31,38,22,36))
+		for i in 3:
+			glow(42+5*i,y+29+(tick/2+i*2)%6,1,2,"afffdf")
+		return
+	if scene==Scene.CALENDAR:
+		for pos in [Vector2i(14,24),Vector2i(80,13),Vector2i(77,53)]:
+			var r: int = (tick+pos.y)%24
+			if r<5:
+				r = 3-absi(2-r)
+				glow(pos.x-r,pos.y,2*r+1,1,"fff4bb")
+				glow(pos.x,pos.y-r,1,2*r+1,"fff4bb")
+		return
 	if scene==Scene.HALL:
 		cascade_light()
 		torch(67,133,0)
@@ -195,13 +275,13 @@ func draw_lights():
 		return
 	lights.draw_set_transform(Vector2(floorf((size.x-180)/2),0))
 	if scene==Scene.THRONE:
-		torch(44,43,0)
-		torch(136,43,3)
+		torch(54,43,0)
+		torch(126,43,3)
 	else:
 		var i := tick / 16
 		if tick%16<4:
-			var x := 59+i*36
-			var y := 19-i*6
+			var x := 60+i*19
+			var y := 20-i*5
 			var r := 1 if tick%16 in [0,3] else 2
 			glow(x-r,y,2*r+1,1,"fff8c9")
 			glow(x,y-r,1,2*r+1,"fff8c9")

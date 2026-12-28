@@ -2216,6 +2216,7 @@ func refresh_modes() -> void:
 	mode_rec.arena[1].text = tr("내 맵 %d") % arena.maps.size() if open else "잠김"
 	mode_rec.daily[0].texture = icon_tex("lock")
 	mode_rec.daily[1].text = "준비 중"
+	mode_rec.daily[1].add_theme_color_override("font_color", Color("#c8becf"))
 
 # 메인 화면 뒤에 보이는 판: 마지막 스테이지 맵에 정답 도미노를 세워 둔 모습
 func load_showcase() -> void:
@@ -4054,7 +4055,7 @@ func build_title() -> void:
 	modes_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.add_child(modes_box)
 	selection_backdrop(modes_box)
-	var mcc := CenterContainer.new()   # 두 칸을 가운데에 모아, 둘레로 배경 그림이 보이게
+	var mcc := CenterContainer.new()   # 네 칸을 가운데에 모아, 둘레로 배경 그림이 보이게
 	mcc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mcc.offset_top = 32
 	mcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4249,17 +4250,12 @@ func mode_art(rec: String) -> Control:
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(pic)
-	elif rec in ["stage", "challenge"]:   # 180점 너비 그림의 가운데만 보임
-		var art := CourtArt.new(CourtArt.Scene.ROAD if rec == "stage" else CourtArt.Scene.THRONE, icon_tex("star"))
-		art.size = Vector2(180, 84)
-		art.position.x = -43
+	else:
+		var scenes := {"stage": CourtArt.Scene.ROAD, "challenge": CourtArt.Scene.THRONE,
+			"arena": CourtArt.Scene.WORKSHOP, "daily": CourtArt.Scene.CALENDAR}
+		var art := CourtArt.new(scenes[rec], icon_tex("star"))
+		art.size = frame.custom_minimum_size
 		frame.add_child(art)
-	else:   # 그림이 정해지기 전까지 쓰는 빈 판
-		frame.draw.connect(func():
-			frame.draw_rect(Rect2(0, 0, 94, 84), Color("#292244"))
-			frame.draw_rect(Rect2(0, 62, 94, 22), Color("#211829"))
-			var icon := icon_x("king" if rec == "arena" else "star", 4)
-			frame.draw_texture(icon, ((Vector2(94, 78) - icon.get_size()) / 2).floor()))
 	return frame
 
 func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: Callable, rec: String) -> void:
@@ -4314,6 +4310,11 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 			show_mode_guide(rec,lines,cb)
 	var action := menu_btn(name_, not stage_mode, select, v)
 	action.custom_minimum_size.y = 44
+	if rec in ["arena", "daily"]:
+		var palette := [JADE, JADE_H] if rec == "arena" else [STONE, STONE_H]
+		for i in 3:
+			action.add_theme_stylebox_override(["normal","hover","pressed"][i], push_box(1 if i == 2 else 4, i > 0, false, palette[mini(i, 1)]))
+		action.add_theme_color_override("font_shadow_color", Color("#171522"))
 	# 설명 및 버튼 외의 빈 공간을 눌러도 입장
 	var tap := func(ev):
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
@@ -5616,8 +5617,9 @@ const GOLD_H := [Color("#facb42"), Color("#5d3723"), Color("#faf0ce"), Color("#e
 const GOLD_P := [Color("#e2a940"), Color("#5d3723"), Color("#ba7124"), Color("#f5c542")]
 # PUSH 전용 두꺼운 금판 버튼: 위 밝은 줄, 금색 면, 아래 어두운 옆면(두께), 네 모서리 징.
 # lip = 옆면 두께 (평소 4, 누르면 1 → 면이 아래로 쑥 들어감)
-func push_box(lip: int, hot := false, wood := false) -> StyleBoxTexture:
+func push_box(lip: int, hot := false, wood := false, palette: Array = []) -> StyleBoxTexture:
 	var key := "pushbox%d%s%s" % [lip, hot, wood]
+	if not palette.is_empty(): key += str(hash(palette))
 	var tex: ImageTexture = _tex.get(key)
 	var n := 24
 	if tex == null:
@@ -5644,6 +5646,17 @@ func push_box(lip: int, hot := false, wood := false) -> StyleBoxTexture:
 			rim_r = Color("#a2642f")
 			stud = Color("#301a0b")
 			stud_hi = Color("#e5cfa1")
+		if not palette.is_empty():
+			O = palette[1]
+			face_hi = palette[2]
+			face = palette[0]
+			face_lo = face.darkened(.12)
+			side_hi = palette[3]
+			side = side_hi.darkened(.32)
+			rim_lo = side_hi
+			rim_r = face_lo
+			stud = side
+			stud_hi = face_hi
 		for y in n:
 			for x in n:
 				var edge := x == 0 or x == n - 1 or y == top or y == n - 1
