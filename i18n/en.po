@@ -1983,3 +1983,39 @@ msgstr "You can still earn the other 2 stars"
 
 msgid "다음 +%d"
 msgstr "Next +%d"
+
+msgid "먼저 밀 도미노를"
+msgstr "Pick the first tile."
+
+msgid "고르고 길을 이어 봐"
+msgstr "Build a chain."
+
+msgid "말이 쓰러질 방향도"
+msgstr "Falling pieces can"
+
+msgid "길의 일부야"
+msgstr "continue the chain."
+
+msgid "물 위를 건너려면"
+msgstr "Only water chains"
+
+msgid "물 연쇄가 필요해"
+msgstr "can cross water."
+
+msgid "전선이 이어진 곳엔"
+msgstr "Current travels"
+
+msgid "전기도 함께 흘러"
+msgstr "along linked wires."
+
+msgid "용암을 건널 땐"
+msgstr "Only fire chains"
+
+msgid "불 연쇄를 이어 가"
+msgstr "can cross lava."
+
+msgid "왕에게 닿으려면"
+msgstr "Use all elements"
+
+msgid "세 속성을 활용해"
+msgstr "to reach the king."

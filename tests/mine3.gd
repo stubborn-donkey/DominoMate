@@ -27,6 +27,7 @@ var sol := []
 var sw_done := false
 var door_done := false
 var special := 0      # 테마 지형을 쓴 횟수
+var mix_sp := 3       # 종합 판에 필요한 테마 지형 수
 var leaves := []
 var stat := [0, 0, 0, 0]
 
@@ -331,7 +332,7 @@ func build() -> bool:
 	if ens.size() < min_en:
 		stat[1] += 1
 		return false
-	if special < (2 if theme != "mix" else 3):
+	if special < (2 if theme != "mix" else mix_sp):
 		stat[2] += 1
 		return false
 	if use_door and not door_done:
@@ -412,6 +413,9 @@ func _init() -> void:
 	min_en = int(a[6])
 	use_door = a[7] == "1"
 	bhp = int(a[8])
+	var min_mn := int(a[9]) if a.size() > 9 else 5         # 이보다 적은 도미노로 풀리면 버림 (어려운 판 캐기)
+	var lim := int(a[10]) if a.size() > 10 else 120000     # 컴퓨터가 풀 때 탐색 한도
+	mix_sp = int(a[11]) if a.size() > 11 else 3
 	for sd in range(s0, s0 + cnt):
 		seed(sd)
 		if not build():
@@ -422,16 +426,16 @@ func _init() -> void:
 		if not sv.probe(sol)[0]:
 			stat[3] += 1
 			continue
-		sv.limit_nodes = 120000
+		sv.limit_nodes = lim
 		var best = sv.solve(sol.size())
 		if best == null:
 			continue
 		var mn: int = best.size()
-		if mn < 5:
+		if mn < min_mn:
 			continue
 		var hand := hand_of(best)
 		var sv2 = Solver.new(m, hand)
-		sv2.limit_nodes = 120000
+		sv2.limit_nodes = lim
 		var c: int = sv2.count(mn, 2)
 		if sv2.nodes > sv2.limit_nodes:
 			continue
@@ -441,6 +445,33 @@ func _init() -> void:
 			if x.get("el", "") != "":
 				nel += 1
 		printerr("cand seed=%d min=%d count=%d el=%d" % [sd, mn, c, nel])
+		if c == 2 and nel > 0:
+			# 정답이 2개면: 다른 풀이에만 쓰이는 빈 칸에 바위를 놓아 하나로 좁혀 봄
+			var mine := {}
+			for x in best:
+				mine["%d,%d" % [x.x, x.y]] = true
+			var alts := []
+			for wk in sv2.wins.keys():
+				for pos in String(wk).split(" "):
+					if not mine.has(pos):
+						alts.append(pos)
+			for pos in alts:
+				var xy: PackedStringArray = pos.split(",")
+				var kk := int(xy[1]) * W + int(xy[0])
+				if cells[kk].t != "f" or cells[kk].push:
+					continue
+				cells[kk].t = "rock"
+				var m2 := map_dict()
+				var sv3 = Solver.new(m2, hand)
+				var ok3: bool = sv3.probe(best)[0]
+				if ok3:
+					sv3.limit_nodes = lim
+					var c3: int = sv3.count(mn, 2)
+					if c3 == 1 and sv3.nodes <= sv3.limit_nodes:
+						c = 1
+						printerr("  fixed by rock at " + pos)
+						break
+				cells[kk].t = "f"
 		if c > 1 or nel == 0:
 			continue
 		print("FOUND seed=%d W=%d H=%d th=%s en=%d min=%d count=%d nodes=%d hand=%s sol=%s" % [sd, W, H, theme, ens.size(), mn, c, sv.nodes, ",".join(hand), sv.key_of(best)])
