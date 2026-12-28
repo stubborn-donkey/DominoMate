@@ -199,7 +199,9 @@ func full() -> bool:
 	return true
 
 func new_map() -> void:
-	maps.push_front({map = Code.blank(), got = false, best = 0})
+	var fresh := Code.blank()
+	fresh.things[2 * fresh.W + 1] = {t = "push"}   # 시작 칸은 꼭 필요하니 처음부터 하나 놓아 둠
+	maps.push_front({map = fresh, got = false, best = 0})
 	sel = 0
 	save_soon()
 
@@ -338,6 +340,8 @@ func leave_editor() -> void:
 
 # ----- 시험과 플레이 -----
 func try_map() -> void:
+	if editor.need_start():
+		return
 	var why := Code.missing(editor.map)
 	if why != "":
 		game.sfx.play("blocked", -12.0)
@@ -346,6 +350,8 @@ func try_map() -> void:
 
 # 밀어 보기: 만들기 화면에 놓아 둔 도미노를 그대로 밀어 결과를 봄. 말이 없거나 덜 만든 맵도 됨
 func push_now() -> void:
+	if editor.need_start():
+		return
 	if not editor.ready_to_push():
 		game.sfx.play("blocked", -12.0)
 		return editor.say("금색 시작 칸에 도미노 먼저 놓기")

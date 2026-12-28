@@ -60,7 +60,15 @@ static func thing(c: CanvasItem, x: float, y: float, s: int, v: Dictionary) -> v
 	var m := maxi(1, s / 5)
 	match v.t:
 		"push":
-			c.draw_rect(Rect2(x + 0.5, y + 0.5, s - 1, s - 1), Color("ffca45"), false, maxi(1, s / 8))
+			# 판 위의 시작 칸과 같은 모습: 금 테두리 + 어두운 돌판 + 가운데 금 문양
+			var edge := maxi(1, s / 9)
+			box(c, x, y, s, s, "e0a13c")
+			box(c, x + edge, y + edge, s - 2 * edge, s - 2 * edge, "1f1a26")
+			var o := s / 2 - 1
+			box(c, x + o, y + o, 2, 2, "ffe08a")
+			if s >= 16:
+				for q in [[-4, 0], [4, 0], [0, -4], [0, 4]]:
+					box(c, x + o + q[0], y + o + q[1], 2, 2, "ffca45")
 		"ball":
 			box(c, x + s / 4, y + s / 4, s / 2, s / 2, "160f1c")
 			box(c, x + s / 4 + 1, y + s / 4 + 1, s / 2 - 1, s / 2 - 1, "9fe0ff")

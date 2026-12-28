@@ -117,6 +117,7 @@ func check_widths() -> void:
 	var Editor = load("res://arena_editor.gd")
 	for t in Editor.TABS + ["되돌리기", "지우개"]: fits("맵 만들기 단추", t, 48 if t == "지우개" else 56)
 	fits("맵 만들기 단추", "나가기", 54)
+	fits("맵 만들기 단추", "시작", 34, 11)
 	fits("맵 만들기 단추", "완성 시험", 66)
 	fits("맵 만들기 단추", "밀기", 80, 17)
 	for t in ["메이트 아레나", "데일리 메이트", "스테이지", "도전"]: fits("모드 단추", t, 86)

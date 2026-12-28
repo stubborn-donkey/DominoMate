@@ -2322,3 +2322,12 @@ msgstr "Try: %s · drag to aim"
 
 msgid "도미노"
 msgstr "Domino"
+
+msgid "판을 눌러 금색 시작 칸 놓기"
+msgstr "Tap the board to place a gold start tile"
+
+msgid "시작 칸 없음 · 아래 '시작'으로 놓기"
+msgstr "No start tile · use Start below"
+
+msgid "시작"
+msgstr "Start"

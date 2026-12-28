@@ -30,6 +30,7 @@ var gear := "push"
 var pen := {pc = "pawn", el = "", hp = 1}
 var gear_el := ""        # 고정 도미노의 속성
 var mine := 0            # 놓아 볼 도미노 종류 (Code.kind_of 번호)
+var starting := false    # 도미노 묶음에서 시작 칸을 놓는 중
 var menu := ""            # 속성 고르는 줄이 열린 도미노 모양 ("" = 닫힘)
 var menu_x := 0.0
 var els := {}            # 모양마다 마지막에 고른 속성. 열쇠 = "묶음 번호 + 모양"
@@ -63,6 +64,7 @@ func open(d: Dictionary) -> void:
 		undo.clear()
 		tab = Tab.PIECE
 		erase = false
+		starting = false
 	map = d
 	hold = null
 	menu = ""
@@ -201,7 +203,7 @@ func facing(c: Vector2i, dir) -> int:
 	return ad if ad != null else game.last_dir
 
 func domino_tool() -> bool:
-	return not erase and (tab == Tab.MINE or (tab == Tab.GEAR and gear in Code.DOMS))
+	return not erase and ((tab == Tab.MINE and not starting) or (tab == Tab.GEAR and gear in Code.DOMS))
 
 func show_ghost() -> void:
 	if hold == null or trial_at(hold.c) != null or map.things.get(hold.c.y * map.W + hold.c.x, {}).get("t") == "dom":
@@ -218,6 +220,7 @@ func undo_last() -> void:
 func brush() -> Dictionary:
 	match tab:
 		Tab.PIECE: return {t = "piece", pc = pen.pc, el = pen.el, hp = pen.hp}
+		Tab.MINE: return {t = "push"}
 		Tab.GEAR: return {t = gear} if gear in ["push", "ball"] else {tile = gear}
 	return {tile = ground}
 
@@ -265,6 +268,7 @@ func paint(c: Vector2i, first: bool) -> void:
 	if not Code.fits(map.tiles[k], b):
 		map.tiles[k] = 0
 	map.things[k] = b
+	starting = false   # 시작 칸을 놓았으면 이어서 도미노를 놓게 함
 	game.sfx.play("place", -5.0)
 	changed()
 
@@ -383,6 +387,7 @@ func refresh() -> void:
 		spot(Rect2(left, TOP + 3 + i * 32, TAB_W, 31), "tab", i, tab == i, func():
 			tab = i
 			erase = false
+			starting = i == Tab.MINE and no_start()
 			menu = ""
 			refresh())
 	var y := size.y - BAR + 2
@@ -439,8 +444,13 @@ func refresh() -> void:
 					x += 40
 		Tab.MINE:
 			x += TAB_W + 4   # 속성 줄이 왼쪽 묶음 단추를 가리지 않게
+			spot(Rect2(x, y, 44, 37), "gear", "push", starting and not erase, func():
+				starting = true
+				menu = ""
+				pick())
+			x += 50
 			for t in Code.DOMS:
-				shape_spot(x, t, Code.kind_of(mine).k == t)
+				shape_spot(x, t, Code.kind_of(mine).k == t and not starting)
 				x += 46
 		Tab.BAG:
 			var o := bag_origin()
@@ -460,6 +470,7 @@ func refresh() -> void:
 func shape_spot(x: float, k: String, on: bool) -> void:
 	spot(Rect2(x, size.y - BAR + 2, 44, 37), "shape", k, on and not erase, func():
 		var opened := menu == k
+		starting = false
 		choose(k, el_of(k))
 		menu = "" if opened else k
 		menu_x = x
@@ -494,6 +505,21 @@ func draw_aims() -> void:
 		for t in game.targets_of(d):
 			game.arrow(game.cpos(d.x, d.y), game.cpos(lerpf(d.x, t.x, 0.8), lerpf(d.y, t.y, 0.8)), Color(1, 1, 1, r[1]), r[2], false, aims)
 
+func no_start() -> bool:
+	return Code.count_things(map, "push") == 0
+
+# 시작 칸이 하나도 없으면 바로 놓을 수 있게 도구를 쥐여 주고 true
+func need_start() -> bool:
+	if not no_start():
+		return false
+	tab = Tab.MINE
+	starting = true
+	menu = ""
+	pick()
+	game.sfx.play("blocked", -12.0)
+	say("금색 시작 칸이 필요함")
+	return true
+
 func ready_to_push() -> bool:
 	return map.trial.any(func(s): return map.things.get(s.y * map.W + s.x, {}).get("t") == "push")
 
@@ -526,7 +552,12 @@ func hint() -> String:
 				return tr("고정 %s · 끌면 방향") % Rules.pname({k = gear, el = gear_el})
 			return tr({push = "금색 시작 칸 · 여기 놓인 도미노를 밀기", ball = "구슬 · 맞은 방향으로 굴러감",
 				sw = "버튼 · 눌리면 모든 문이 열림", door = "문 · 버튼이 눌리면 열림"}[gear])
-		Tab.MINE: return tr("%s 놓아 보기 · 끌면 방향") % Rules.pname(Code.kind_of(mine))
+		Tab.MINE:
+			if starting:
+				return tr("판을 눌러 금색 시작 칸 놓기")
+			if no_start():
+				return tr("시작 칸 없음 · 아래 '시작'으로 놓기")
+			return tr("%s 놓아 보기 · 끌면 방향") % Rules.pname(Code.kind_of(mine))
 	return tr("푸는 사람이 쓸 도미노 %d / %d") % [Code.bag_total(map), Code.BAG_MAX]
 
 func plate(r: Rect2, on: bool, down: bool) -> void:
@@ -635,7 +666,11 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 		"gear":
 			if s.v in ["sw", "door"]:
 				Art.tile(self, x + 6, y + 8, 22, Code.TILES.find(s.v), map.theme)
-			elif s.v in ["push", "ball"]:
+			elif s.v == "push":   # 꼭 필요한 칸이라 이름도 적음
+				Art.tile(self, mid - 9, y + 4, 18, 0, map.theme)
+				Art.thing(self, mid - 9, y + 4, 18, {t = "push"})
+				txt(mid, y + 33, "시작", "ffe9a8", 11)
+			elif s.v == "ball":
 				Art.tile(self, x + 6, y + 8, 22, 0, map.theme)
 				Art.thing(self, x + 6, y + 8, 22, {t = s.v})
 		"shape":
