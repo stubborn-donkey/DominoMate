@@ -11,6 +11,7 @@ var previous: Dictionary
 var page := 0
 var record := false
 var last := -1
+var keep: Button   # 최고 기록을 냈는데 로그인하지 않았을 때: 구글로 기록 지키기
 
 func setup_view(game, old_best: Dictionary, summary: Dictionary) -> void:
 	g = game
@@ -30,6 +31,15 @@ func setup_view(game, old_best: Dictionary, summary: Dictionary) -> void:
 	cup.position = Vector2(87,208)
 	cup.size = Vector2(36,39)
 	cup.accessibility_name = "도전 랭킹"
+	if record and g.account.can_google() and not g.account.me.google:
+		g.account.prepare_google()
+		keep = g.menu_btn("구글로 기록 지키기",false,func():
+			g.open_account("account")
+			g.account.google_login(),self)
+		keep.position = Vector2(226,214)
+		keep.size = Vector2(189,27)
+		keep.custom_minimum_size.y = 27
+		keep.hide()
 	for i in TABS.size():
 		var tab = g.mk_btn("",select_tab.bind(i),self)
 		tab.flat = true
@@ -40,6 +50,7 @@ func setup_view(game, old_best: Dictionary, summary: Dictionary) -> void:
 func select_tab(index: int) -> void:
 	page = index
 	t = maxf(t,FINISH)
+	if keep: keep.visible = page == 0 and not g.account.me.google
 	queue_redraw()
 
 func _gui_input(event):
@@ -57,6 +68,7 @@ func _process(dt):
 		elif step >= 0 and score.groups.values()[step] != 0:
 			g.sfx.play("coin",-12.0, .9+step*.1 if step<3 else .8)
 		last = step
+	if keep: keep.visible = page == 0 and t > FINISH and not g.account.me.google
 	queue_redraw()
 	if t > FINISH+1.2: set_process(false)
 

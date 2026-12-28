@@ -1738,9 +1738,6 @@ msgstr "%d → %d"
 msgid "스테이지 별 기록은 그대로 유지"
 msgstr "Stage stars stay unchanged"
 
-msgid "왕궁에 아침이 돌아왔다"
-msgstr "Dawn returns to the palace"
-
 msgid "%s 개방"
 msgstr "%s unlocked"
 
@@ -1752,9 +1749,6 @@ msgstr "The entire royal army turned against us."
 
 msgid "「아버지…」"
 msgstr "Father…"
-
-msgid "「아무리 많아도, 시작은 하나면 돼.」"
-msgstr "No matter how many, it starts with one."
 
 msgid "잘못 놓은 도미노를 눌러 회수해 줘"
 msgstr "Tap the misplaced domino to take it back."
@@ -2479,3 +2473,120 @@ msgstr "Shady"
 
 msgid "엄격한"
 msgstr "Strict"
+
+msgid "시작 방법"
+msgstr "How to Start"
+
+msgid "구글로 시작"
+msgstr "Start with Google"
+
+msgid "로그인 없이 시작"
+msgstr "Start without login"
+
+msgid "이 닉네임으로 시작"
+msgstr "Use this name"
+
+msgid "다시 뽑기"
+msgstr "Reroll"
+
+msgid "계정"
+msgstr "Account"
+
+msgid "계정 열기"
+msgstr "Open account"
+
+msgid "삭제 확인"
+msgstr "Confirm Delete"
+
+msgid "로그아웃"
+msgstr "Log out"
+
+msgid "계정 삭제"
+msgstr "Delete account"
+
+msgid "순위 삭제"
+msgstr "Delete rank"
+
+msgid "구글로 기록 지키기"
+msgstr "Save with Google"
+
+msgid "구글 로그인 창에서 계정 선택"
+msgstr "Choose your account in the Google window"
+
+msgid "잠시 대기"
+msgstr "Please wait"
+
+msgid "창이 안 보이면 팝업 차단 확인"
+msgstr "No window? Check your popup blocker"
+
+msgid "브라우저 기록 삭제 시 게임 기록도 사라짐"
+msgstr "Clearing browser data erases progress"
+
+msgid "앱 삭제 시 기록 사라짐"
+msgstr "Uninstalling erases progress"
+
+msgid "로그인 실패 · 다시 시도"
+msgstr "Login failed · try again"
+
+msgid "다시 설치해도 기록 유지"
+msgstr "Progress survives a reinstall"
+
+msgid "랭킹에 보이는 이름"
+msgstr "Shown on the ranking"
+
+msgid "서버 연결 실패 · 다시 시도"
+msgstr "Could not connect · try again"
+
+msgid "구글 계정 연결됨"
+msgstr "Google account linked"
+
+msgid "이 기기에만 기록 보관 중"
+msgstr "Progress is only on this device"
+
+msgid "서버의 계정·순위·보관 기록 삭제"
+msgstr "Deletes account, rank and cloud save"
+
+msgid "랭킹에서 내 기록 삭제"
+msgstr "Removes you from the ranking"
+
+msgid "되돌릴 수 없음"
+msgstr "This cannot be undone"
+
+msgid "이 기기의 진행 기록은 유지"
+msgstr "Progress on this device stays"
+
+msgid "삭제 실패 · 다시 시도"
+msgstr "Delete failed · try again"
+
+msgid "도전자"
+msgstr "Challenger"
+
+msgid "「왕좌까지 와 봐라!」"
+msgstr "“Reach my throne!”"
+
+msgid "「%s, 시작은 하나면 돼.」"
+msgstr "“%s, one is all it takes.”"
+
+msgid "%s, 왕궁에 아침이 돌아왔다"
+msgstr "%s, morning has returned"
+
+msgid "「%s, 첫 도미노를 부탁해」"
+msgstr "“%s, set the first domino”"
+
+msgid "「%s, 성문을 열자」"
+msgstr "“%s, let us open the gate”"
+
+msgid "「%s, 물길을 따라가자」"
+msgstr "“%s, follow the water”"
+
+msgid "「%s, 불빛을 이어 줘」"
+msgstr "“%s, link the lights”"
+
+msgid "「%s, 용암 너머로 가자」"
+msgstr "“%s, across the lava”"
+
+msgid "「%s, 이제 왕궁이야」"
+msgstr "“%s, the palace at last”"
+
+msgid "바꾸기"
+msgstr "Change"

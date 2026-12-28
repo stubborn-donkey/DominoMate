@@ -28,5 +28,20 @@ service cloud.firestore {
       allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
       allow delete: if mine();
     }
+    // 보관한 기록 (account.gd): 구글로 로그인한 사람이 자기 것만 읽고 씀
+    match /saves/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function good(d) {
+        return d.keys().hasOnly(['save', 'arena', 'name', 't']) && d.keys().hasAll(['save', 'arena', 'name', 't'])
+          && d.save is string && d.save.size() < 200000
+          && d.arena is string && d.arena.size() < 600000
+          && d.name is int && d.t is int;
+      }
+      allow get, delete: if mine();
+      allow create, update: if mine() && good(request.resource.data)
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
   }
 }

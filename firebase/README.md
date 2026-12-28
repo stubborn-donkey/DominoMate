@@ -129,15 +129,22 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 
 ---
 
-## 도전 랭킹 켜기 (무료 요금제 그대로, 3분)
+## 도전 랭킹과 구글 로그인 켜기 (무료 요금제 그대로, 5분)
 
 랭킹은 Firestore의 `ranks` 표에 한 사람이 한 줄씩 `닉네임 번호 · 단계 · 점수`만 저장해요 (게임 쪽 코드는 rank.gd).
 
 1. Firebase 콘솔 → **빌드 → Authentication → 시작하기 → 로그인 방법 → 익명 → 사용 설정 → 저장**
    - 화면에 로그인 창이 뜨는 게 아니에요. 게임이 뒤에서 무작위 번호표를 받아, 자기 줄만 고칠 수 있게 하는 용도예요.
-2. **빌드 → Firestore Database → 규칙** 에서, `match /events/{id} { … }` 가 끝나는 바로 아래에
-   `firebase/firestore.rules` 의 `match /ranks/{uid} { … }` 부분만 붙여넣기 → **게시**
+2. 같은 **로그인 방법** 화면 → **새 제공업체 추가 → Google → 사용 설정 → 지원 이메일 고르기 → 저장**
+   - 지원 이메일은 로그인 창에서 사람들에게 보일 수 있으니 게임용 메일을 고르세요.
+3. **Authentication → 설정 → 승인된 도메인 → 도메인 추가 → `stubborn-donkey.github.io`**
+   - 로그인 창을 열어도 되는 웹 주소를 적어 두는 곳이에요. 빠지면 "로그인 실패"가 떠요.
+4. **빌드 → Firestore Database → 규칙** 에서, `match /events/{id} { … }` 가 끝나는 바로 아래에
+   `firebase/firestore.rules` 의 `match /ranks/{uid} { … }` 와 `match /saves/{uid} { … }` 두 덩어리만 붙여넣기 → **게시**
    - 전체를 덮어쓰지 말 것. 콘솔에만 있는 다른 규칙(대시보드 읽기 등)이 지워질 수 있어요.
+
+`saves` 표는 구글로 로그인한 사람의 진행 기록이에요 (게임 쪽 코드는 account.gd, 합치는 규칙은 cloud_save.gd). 본인만 읽고 쓸 수 있어요.
+구글 로그인은 지금 웹에서만 돼요. 안드로이드 앱은 로그인 부품을 따로 넣어야 해요.
 
 이상한 기록 지우기: Firestore → 데이터 → `ranks` 에서 그 줄의 문서를 삭제하면 돼요.
 

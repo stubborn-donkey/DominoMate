@@ -160,7 +160,7 @@ func render():
 						for n in 5:
 							var at=pt+Vector2.from_angle(-2.8+n*.6)*age*(1.2+n%3)+Vector2(0,age*age*.13)
 							box(at.x,at.y,3,3,Color("ffcf6c",1.-age/12.))
-				if f<374:line("「아무리 많아도, 시작은 하나면 돼.」",250,16,smoothstep(258.,269.,f)*(1.-smoothstep(359.,374.,f)))
+				if f<374:line(tr("「%s, 시작은 하나면 돼.」") % g.account.call_name(),250,16,smoothstep(258.,269.,f)*(1.-smoothstep(359.,374.,f)))
 	if f>=379 and f<410:box(0,0,480,270,Color(.06,.035,.1,1.-abs(395.-f)/16.))
 
 func fracture(p,t,j):

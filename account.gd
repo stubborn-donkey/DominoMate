@@ -1,0 +1,320 @@
+# ===== 계정: 익명 번호표, 구글 로그인, 기록 보관 =====
+# 처음에는 화면 없이 "익명 번호표"를 받아요. 번호표가 있어야 서버에서 내 줄만 고칠 수 있어요(순위는 rank.gd).
+# 구글로 로그인하면 구글 계정의 번호표로 바꾸고, 저장 내용을 saves/{내 번호} 에도 올려요.
+#   → 앱을 지웠다 깔아도 같은 구글 계정으로 로그인하면 같은 번호표를 받아 기록을 되찾아요.
+# 구글 이메일은 Firebase 로그인 명단에만 있고, 게임은 읽지도 보여 주지도 않아요.
+#
+# 닉네임은 글자 대신 번호로 저장해요. 게임이 번호를 "조용한 비숍 27"처럼 바꿔 보여 주니까
+# 나쁜 말을 올릴 수 없고, 영어로 켠 사람에게는 영어 닉네임으로 보여요.
+extends Node
+
+signal changed
+
+const SafeFile = preload("res://safe_file.gd")
+const Cloud = preload("res://cloud_save.gd")
+const PATH := "user://account.cfg"
+const SAVE_WAIT := 20000     # 저장 뒤 이만큼 모았다가 한 번에 올림 (서버 쓰기 아끼기)
+const RETRY_WAIT := 60000
+const SDK := "https://www.gstatic.com/firebasejs/13.5.1/"
+# 닉네임 단어. 저장된 번호가 다른 닉네임으로 바뀌지 않게 순서를 바꾸지 말고, FIRST 뒤에만 더할 것
+const FIRST := ["조용한", "용감한", "느긋한", "성실한", "엉뚱한", "날쌘", "든든한", "졸린", "배고픈", "수줍은", "당당한", "똑똑한",
+	"신중한", "고집센", "유쾌한", "차분한", "씩씩한", "반짝이는", "떠도는", "외로운", "행운의", "꼼꼼한", "수상한", "엄격한"]
+const LAST := ["폰", "비숍", "나이트", "룩", "퀸", "킹"]
+
+var game
+var project := ""
+var key := ""
+var hosts := {auth = "https://identitytoolkit.googleapis.com", token = "https://securetoken.googleapis.com", store = "https://firestore.googleapis.com"}
+# 구글 로그인을 할 수 있는 곳인지. 안드로이드는 로그인 플러그인을 넣을 때 켬
+var google_ok := OS.has_feature("web")
+
+# 기기에 저장하는 내 정보
+#  refresh = 다음에도 같은 사람으로 로그인하는 열쇠, ready = 시작 화면을 지났는지, sent = 순위표에 올린 내 줄
+#  quiet = 로그아웃·삭제 때의 점수(이보다 높아야 새로 올림), cloud = 마지막으로 맞춘 서버 저장본의 시각
+const EMPTY := {uid = "", refresh = "", google = false, ready = false, name = -1, sent = {}, quiet = 0, cloud = 0}
+var me := EMPTY.duplicate(true)
+var token := ""              # 한 시간쯤 쓰는 로그인 표
+var token_until := 0
+
+var state := "idle"          # idle · google 로그인 창 기다림 · busy 서버와 주고받는 중 · error
+var found := false           # 방금 로그인한 계정에 예전 기록이 있었는지
+var save_at := -1            # 기록을 올릴 시각
+var syncing := false
+var waiting: ConfigFile      # 다른 기기에서 온 기록. 판 중에는 바꾸지 않고 처음 화면에서 합침
+var waiting_maps := []
+
+func setup(g) -> void:
+	game = g
+	project = g.tele.project_id
+	key = g.tele.api_key
+	if not g.test_session:
+		var r := SafeFile.read(PATH)
+		var cf := ConfigFile.new()
+		if r.ok and cf.parse(r.body.get_string_from_utf8()) == OK:
+			for k in me: me[k] = cf.get_value("me", k, me[k])
+	if me.name < 0: me.name = new_name()
+	if me.google: save_at = Time.get_ticks_msec() + 1500   # 켤 때 다른 기기의 기록을 확인
+
+func save() -> void:
+	if game.test_session: return
+	var cf := ConfigFile.new()
+	for k in me: cf.set_value("me", k, me[k])
+	SafeFile.write(PATH, cf.encode_to_text().to_utf8_buffer(), true)
+
+func online() -> bool:
+	return project != "" and key != ""
+
+func can_google() -> bool:
+	return google_ok and online() and not game.test_session
+
+# ----- 닉네임 -----
+static func new_name() -> int:
+	return randi() % (FIRST.size() * LAST.size() * 100)
+
+func name_text(n: int) -> String:
+	var word := n / 100
+	return "%s %s %02d" % [tr(FIRST[(word / LAST.size()) % FIRST.size()]), tr(LAST[word % LAST.size()]), n % 100]
+
+# 대사에서 부를 때는 번호를 뺌: "용감한 비숍"
+func call_name() -> String:
+	return name_text(me.name).left(-3)
+
+func reroll() -> void:
+	me.name = new_name()
+	save()
+	save_soon()
+	changed.emit()
+
+# ----- 서버와 주고받기 -----
+func ask(url: String, method: int, body := "", headers: Array = []) -> Dictionary:
+	var http := HTTPRequest.new()
+	http.timeout = 12.0
+	http.accept_gzip = false   # 웹에서는 브라우저가 이미 압축을 풀어 줌 (telemetry.gd 와 같음)
+	add_child(http)
+	var out := {code = 0, data = null}
+	if http.request(url, PackedStringArray(["Content-Type: application/json"] + headers), method, body) == OK:
+		var done: Array = await http.request_completed
+		if done[0] == HTTPRequest.RESULT_SUCCESS:
+			out.code = done[1]
+			out.data = JSON.parse_string(done[3].get_string_from_utf8())
+	http.queue_free()
+	return out
+
+func docs() -> String:
+	return "%s/v1/projects/%s/databases/(default)/documents" % [hosts.store, project]
+
+# 내 번호표가 필요한 요청
+func mine(path: String, method: int, fields := {}) -> Dictionary:
+	if not await login(): return {code = 0, data = null}
+	var r := await ask("%s/%s/%s" % [docs(), path, me.uid], method, JSON.stringify({fields = fields}) if not fields.is_empty() else "", ["Authorization: Bearer " + token])
+	if r.code == 401: token = ""
+	return r
+
+func login() -> bool:
+	if token != "" and Time.get_ticks_msec() < token_until: return true
+	var r := {}
+	if me.refresh != "":
+		r = await ask("%s/v1/token?key=%s" % [hosts.token, key], HTTPClient.METHOD_POST,
+			JSON.stringify({grant_type = "refresh_token", refresh_token = me.refresh}))
+		if r.code == 200 and r.data is Dictionary:
+			keep_login(r.data.id_token, r.data.refresh_token, r.data.user_id, int(r.data.expires_in))
+			return true
+		# 400 = 사라진 계정. 그 밖은 잠깐 안 되는 것이니 계정을 그대로 둠
+		if r.code != 400 or me.google: return false   # 구글 계정이면 익명으로 바꾸지 않고 다시 로그인하게 둠
+	r = await ask("%s/v1/accounts:signUp?key=%s" % [hosts.auth, key], HTTPClient.METHOD_POST, '{"returnSecureToken":true}')
+	if r.code != 200 or not r.data is Dictionary: return false
+	me.sent = {}
+	keep_login(r.data.idToken, r.data.refreshToken, r.data.localId, int(r.data.expiresIn))
+	return true
+
+func keep_login(id_token: String, refresh_token: String, uid: String, sec: int) -> void:
+	token = id_token
+	token_until = Time.get_ticks_msec() + maxi(0, sec - 60) * 1000
+	me.refresh = refresh_token
+	me.uid = uid
+	save()
+
+# ----- 구글 로그인 (웹) -----
+# 구글이 만든 Firebase 자바스크립트를 불러와 로그인 창을 띄움. 결과는 window.dmLogin.out 에 글자로 받아 옴
+# 창은 누른 직후에만 열 수 있어서, 버튼이 보일 때 미리 불러 둠
+func prepare_google() -> void:
+	if not can_google() or not OS.has_feature("web"): return
+	JavaScriptBridge.eval("""
+		window.dmLogin = window.dmLogin || {out: '', load() {
+			this.ready = this.ready || Promise.all([import('%sfirebase-app.js'), import('%sfirebase-auth.js')]).then(([app, m]) => {
+				this.m = m;
+				this.auth = m.initializeAuth(app.initializeApp({apiKey: '%s', projectId: '%s', authDomain: '%s.firebaseapp.com'}, 'login'),
+					{persistence: m.inMemoryPersistence, popupRedirectResolver: m.browserPopupRedirectResolver});
+			}).catch(e => { this.ready = null; throw e; });
+			return this.ready;
+		}, async open() {
+			this.out = '';
+			try {
+				if (!this.auth) await this.load();
+				const google = new this.m.GoogleAuthProvider();
+				google.setCustomParameters({prompt: 'select_account'});
+				const user = (await this.m.signInWithPopup(this.auth, google)).user;
+				this.out = JSON.stringify({uid: user.uid, refresh: user.refreshToken, token: await user.getIdToken()});
+			} catch (e) { this.out = JSON.stringify({error: String(e.code || e)}); }
+		}};
+		window.dmLogin.load().catch(() => {});
+	""" % [SDK, SDK, key, project, project], true)
+
+func google_login() -> void:
+	if not can_google() or state in ["google", "busy"]: return
+	prepare_google()
+	state = "google"
+	JavaScriptBridge.eval("window.dmLogin.open()", true)
+	changed.emit()
+
+# 창을 닫지 않고 게임으로 돌아온 사람이 갇히지 않게
+func cancel_google() -> void:
+	if state != "google": return
+	state = "idle"
+	changed.emit()
+
+func _process(_d: float) -> void:
+	if state == "google" and OS.has_feature("web"):
+		var raw := str(JavaScriptBridge.eval("window.dmLogin.out", true))
+		if raw != "":
+			JavaScriptBridge.eval("window.dmLogin.out = ''", true)
+			var got = JSON.parse_string(raw)
+			if got is Dictionary and got.has("uid"):
+				adopt(got.uid, got.refresh, got.token)
+			else:
+				var closed: bool = got is Dictionary and "popup" in str(got.get("error", "")) and "closed" in str(got.error)
+				if not closed: push_warning("google login failed: " + raw)
+				state = "idle" if closed else "error"
+				changed.emit()
+	if waiting and at_home(): apply_waiting()
+	if save_at >= 0 and Time.get_ticks_msec() > save_at: sync()
+
+# 구글 계정의 번호표로 바꾸고, 그 계정의 기록과 이 기기의 기록을 합침
+func adopt(uid: String, refresh: String, id_token: String) -> void:
+	state = "busy"
+	found = false
+	changed.emit()
+	if me.uid != "" and me.uid != uid and not me.google and not me.sent.is_empty():
+		await mine("ranks", HTTPClient.METHOD_DELETE)   # 익명으로 올린 줄이 순위표에 하나 더 남지 않게
+	if me.uid != uid:
+		me.sent = {}
+		me.cloud = 0
+	me.quiet = 0
+	me.google = true
+	keep_login(id_token, refresh, uid, 3600)
+	var r := await mine("ranks", HTTPClient.METHOD_GET)
+	if r.code == 200:
+		found = true
+		me.sent = numbers(r.data.fields)
+		me.name = me.sent.name
+	var ok := await sync()
+	state = "idle" if ok or r.code in [200, 404] else "error"
+	if found: me.ready = true
+	save()
+	if game.rank: game.rank.renew()
+	changed.emit()
+
+static func numbers(fields: Dictionary) -> Dictionary:
+	var out := {}
+	for k in fields:
+		if fields[k].has("integerValue"): out[k] = int(fields[k].integerValue)
+	return out
+
+# ----- 기록 보관 -----
+func save_soon() -> void:
+	if me.google and save_at < 0 and not game.test_session:
+		save_at = Time.get_ticks_msec() + SAVE_WAIT
+
+func save_now() -> void:
+	if save_at >= 0: sync()
+
+func at_home() -> bool:
+	return game.title.visible and game.screen in ["menu", "modes"] and game.tr_t0 < 0
+
+# 서버 저장본을 확인하고(다른 기기에서 바뀌었으면 합치고) 이 기기의 기록을 올림
+func sync() -> bool:
+	if syncing or not me.google or not online() or game.test_session: return false
+	syncing = true
+	save_at = -1
+	var ok := await exchange()
+	syncing = false
+	if not ok and save_at < 0: save_at = Time.get_ticks_msec() + RETRY_WAIT
+	return ok
+
+func exchange() -> bool:
+	var uid: String = me.uid
+	var r := await mine("saves", HTTPClient.METHOD_GET)
+	if not r.code in [200, 404] or me.uid != uid: return false
+	var local: ConfigFile = game.read_save()
+	if local == null: local = ConfigFile.new()
+	var maps: Array = game.arena.maps
+	if r.code == 200:
+		var f: Dictionary = r.data.fields
+		if int(f.t.integerValue) != me.cloud:   # 다른 기기에서 올린 것이 있음
+			var remote := ConfigFile.new()
+			if remote.parse(f.save.stringValue) == OK:
+				found = true
+				if me.sent.is_empty(): me.name = int(f.name.integerValue)
+				local = Cloud.merge(local, remote)
+				maps = Cloud.merge_maps(maps, Cloud.unpack_maps(f.arena.stringValue))
+				waiting = local
+				waiting_maps = maps
+				if at_home(): apply_waiting()
+	var t := maxi(int(Time.get_unix_time_from_system() * 1000), me.cloud + 1)
+	r = await mine("saves", HTTPClient.METHOD_PATCH, {save = {stringValue = local.encode_to_text()},
+		arena = {stringValue = Cloud.pack_maps(maps)}, name = {integerValue = str(me.name)}, t = {integerValue = str(t)}})
+	if r.code != 200 or me.uid != uid: return false
+	me.cloud = t
+	save()
+	return true
+
+func apply_waiting() -> void:
+	var cf := waiting
+	waiting = null
+	var now: ConfigFile = game.read_save()   # 기다리는 동안 이 기기에서 더 진행한 것까지 합침
+	if now: cf = Cloud.merge(now, cf)
+	SafeFile.write(game.SAVE_PATH, cf.encode_to_text().to_utf8_buffer(), true)
+	game.load_save()
+	game.arena.maps = Cloud.merge_maps(game.arena.maps, waiting_maps)
+	game.arena.save_soon()
+	game.arena.flush()
+	game.refresh_modes()
+	save_at = Time.get_ticks_msec() + SAVE_WAIT
+
+# ----- 로그아웃과 삭제: 이 기기의 기록은 남고, 순위표에는 더 높은 점수를 내야 다시 올라감 -----
+func logout() -> void:
+	if state == "busy": return
+	state = "busy"
+	changed.emit()
+	await sync()
+	forget()
+
+func forget() -> void:
+	var next: Dictionary = EMPTY.duplicate(true)
+	next.ready = true
+	next.name = me.name
+	next.quiet = game.best.score
+	me = next
+	token = ""
+	save_at = -1
+	waiting = null
+	save()
+	state = "idle"
+	if game.rank: game.rank.renew()
+	changed.emit()
+
+func erase() -> void:
+	if state == "busy": return
+	if me.uid == "": return forget()
+	state = "busy"
+	changed.emit()
+	var ok := true
+	for path in ["ranks", "saves"]:
+		if ok: ok = (await mine(path, HTTPClient.METHOD_DELETE)).code == 200
+	if ok:
+		var r := await ask("%s/v1/accounts:delete?key=%s" % [hosts.auth, key], HTTPClient.METHOD_POST, JSON.stringify({idToken = token}))
+		ok = r.code == 200
+		if r.code == 400: token = ""   # 로그인한 지 오래됨. 다시 누르면 새 표로 지움
+	if ok: return forget()
+	state = "error"
+	changed.emit()

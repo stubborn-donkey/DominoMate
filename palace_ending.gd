@@ -184,10 +184,13 @@ func scene() -> void:
 	if frame>=156:
 		var a = smoothstep(156., 189., frame)*(1.-smoothstep(243., 275., frame))
 		var ink = Color("ffe8a3", a)
+		# 닉네임 길이에 따라 글 너비가 달라지므로 양옆 장식은 글 끝에 맞춘다.
+		var words: String = tr("%s, 왕궁에 아침이 돌아왔다") % game.account.call_name()
+		var side_at := int(game.font_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x*.5)+14
 		for side in [-1, 1]:
-			box(240+side*169-30, 243, 60, 1, Color("e09b54", a))
-			for j in range(-4, 5):box(240+side*134-4+abs(j), 243+j, 9-2*abs(j), 1, ink)
-		fx.draw_string(game.font_bold, Vector2(0, 250+round((1-a)*6)), tr("왕궁에 아침이 돌아왔다"), HORIZONTAL_ALIGNMENT_CENTER, 480, 16 if TranslationServer.get_locale().begins_with("en") else 20, ink)
+			box(240+side*(side_at+25)-15, 243, 30, 1, Color("e09b54", a))
+			for j in range(-4, 5):box(240+side*side_at-4+abs(j), 243+j, 9-2*abs(j), 1, ink)
+		fx.draw_string(game.font_bold, Vector2(0, 249+round((1-a)*6)), words, HORIZONTAL_ALIGNMENT_CENTER, 480, 16, ink)
 	# A small flock crosses the opening, one bird follows late.
 	for i in 5:
 		var n = frame-136-i*9-(36 if i==4 else 0)

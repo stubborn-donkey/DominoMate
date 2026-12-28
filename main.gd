@@ -127,6 +127,7 @@ var pixel := true        # 도트 느낌 (3D를 절반 해상도로 + 계단 명
 var sfx: Sfx
 var first_light_pending := false
 var stall_watch := preload("res://web_stall.gd").new()
+var account: Node   # 번호표·구글 로그인·기록 보관 (account.gd)
 var rank: Node   # 도전 랭킹 (rank.gd)
 var tele: Node   # 플레이 기록 보내기 (telemetry.gd, Firebase)
 var ui_root: Control
@@ -213,6 +214,9 @@ func _ready() -> void:
 	tele = preload("res://telemetry.gd").new()
 	add_child(tele)
 	test_session = tele.testing
+	account = preload("res://account.gd").new()
+	add_child(account)
+	account.setup(self)
 	rank = preload("res://rank.gd").new()
 	add_child(rank)
 	rank.setup(self)
@@ -539,6 +543,24 @@ func open_rank() -> void:
 	modal.move_to_front()   # 도전 결과 창보다 위로
 	modal.show()
 
+# 처음 한 번은 시작 방법과 닉네임을 정하고 들어감
+func start_game() -> void:
+	if modal.visible or tr_t0 >= 0: return
+	var enter := func(): go(func(): show_screen("intro"), "box")
+	if test_session or account.me.ready: enter.call()
+	else: open_account("start", enter)
+
+func open_account(page: String, after := Callable()) -> void:
+	if modal.visible or tr_t0 >= 0: return
+	remove_popup()
+	modal_panel.hide()
+	var panel := AccountPanel.new()
+	popup = panel
+	modal.get_child(1).add_child(panel)
+	panel.present(self, page, after)
+	modal.move_to_front()
+	modal.show()
+
 func has_run_save() -> bool:
 	return not test_run_data.is_empty() if test_session else FileAccess.file_exists(RUN_PATH)
 
@@ -586,14 +608,14 @@ func open_arena() -> void:
 func open_challenge() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	if not has_run_save():
-		go(new_run, "piece")
+		go(call_challenger, "piece")
 		return
 	var data := read_run_save()
 	if data.is_empty():
 		show_modal("도전 기록", "저장 기록 불러오기 실패\n기존 기록 삭제 후 새 도전 시작", [
 			["취소",close_modal], ["삭제 후 시작",func():
 				close_modal()
-				go(new_run,"piece")]])
+				go(call_challenger,"piece")]])
 		return
 	resume_panel = ResumePanel.new()
 	modal_panel.hide()
@@ -603,7 +625,7 @@ func open_challenge() -> void:
 	resume_panel.chosen.connect(func(restart: bool):
 		if not resume_panel or tr_t0 >= 0: return
 		close_modal()
-		go(new_run if restart else resume_run.bind(data), "piece"))
+		go(call_challenger if restart else resume_run.bind(data), "piece"))
 	modal.show()
 
 func clear_run_save() -> void:
@@ -658,6 +680,13 @@ func resume_run(d: Dictionary = {}) -> void:
 	begin_map(note, d.get("hint", []), d.get("try_ms",0.0) if d.kind == "stage" else 0.0)
 	if not hint_list.is_empty():
 		show_hint()
+
+# 새 도전: 킹이 닉네임을 부르는 동안 뒤에서 첫 판을 준비함
+func call_challenger() -> void:
+	boss_entry = preload("res://challenge_entry.gd").new()
+	add_child(boss_entry)
+	boss_entry.begin(self)
+	new_run()
 
 func new_run(start := true) -> void:
 	tele_visit_end("menu")
@@ -871,6 +900,24 @@ func finish_arrival() -> void:
 	dock.position.y = get_viewport().get_visible_rect().size.y - DOCK_H
 	dock.show()
 	overlay.queue_redraw()
+	greet_player()
+
+# 스테이지 모드: 테마마다 처음 들어간 판에서 닉네임을 한 번 부름
+const GREETINGS := {
+	tutorial = "「%s, 첫 도미노를 부탁해」",
+	normal = "「%s, 성문을 열자」",
+	pond = "「%s, 물길을 따라가자」",
+	elec = "「%s, 불빛을 이어 줘」",
+	lava = "「%s, 용암 너머로 가자」",
+	mix = "「%s, 이제 왕궁이야」",
+}
+var greeted := {}
+
+func greet_player() -> void:
+	var th: String = Rules.LEVELS[level].get("th", "")
+	if mode != "stage" or phase != "place" or title.visible or greeted.has(th) or not GREETINGS.has(th): return
+	greeted[th] = true
+	say(tr(GREETINGS[th]) % account.call_name())
 
 # ----- 스테이지에서 놓던 배치 저장 -----
 #  도미노를 놓거나 돌리거나 회수할 때마다 기억하고, 손을 멈춘 0.5초 뒤나 앱이 뒤로 갈 때 파일에 씀
@@ -1847,6 +1894,7 @@ func _notification(what: int) -> void:
 		clear_board_input()
 		flush_drafts()
 		if arena: arena.flush()
+		account.save_now()
 		play_away = true
 		if visit_on:
 			save_play_time()
@@ -1855,12 +1903,16 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		play_away = false
 
+const AccountPanel = preload("res://account_panel.gd")
 const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
 	if popup is HintPrompt:
 		close_modal()
+		return
+	if popup is AccountPanel:
+		popup.back()
 		return
 	if generating: return
 	if gate_memory:
@@ -1979,7 +2031,7 @@ func leave_run_result(restart: bool) -> void:
 	final_box.queue_free()
 	final_box = null
 	if restart:
-		go(new_run, "piece")
+		go(call_challenger, "piece")
 	else:
 		go(func(): show_screen("menu"))
 
@@ -2102,6 +2154,7 @@ func write_save() -> Error:
 	if test_session:
 		test_save = cf.encode_to_text()
 		return OK
+	account.save_soon()
 	return OK if SafeFile.write(SAVE_PATH, cf.encode_to_text().to_utf8_buffer(), true) else ERR_CANT_CREATE
 
 func preview_on() -> bool:
@@ -2217,7 +2270,14 @@ func finish_mode_entry() -> void:
 		card.modulate.a = 1
 
 # 모드 칸의 내 기록: 스테이지 = 모은 별 / 전체 별, 도전 = 최고 도달 STAGE
+var name_plate: Button   # 모드 선택 오른쪽 위의 내 닉네임. 누르면 계정 창
+
+func show_name() -> void:
+	name_plate.text = account.name_text(account.me.name)
+	name_plate.accessibility_name = tr("닉네임") + " " + name_plate.text
+
 func refresh_modes() -> void:
+	show_name()
 	if mode_rec.has("stage"):
 		var score := collection_stars()
 		mode_rec.stage[0].texture = icon_tex("star")
@@ -3502,7 +3562,7 @@ func build_home() -> void:
 			var face: StyleBox = b.get_theme_stylebox(state)
 			face.content_margin_left = 17
 			face.content_margin_right = 17
-	var start := menu_btn("게임 시작", false, func(): go(func(): show_screen("intro"), "box"), title_stage)
+	var start := menu_btn("게임 시작", false, start_game, title_stage)
 	start.add_theme_font_override("font", font_bold)
 	start.add_theme_font_size_override("font_size", 24)
 	start.position = Vector2(150, 210)
@@ -3668,6 +3728,13 @@ func build_settings() -> void:
 	cr.accessibility_name = "만든 사람들 열기"
 	cr.pressed.connect(open_credits)
 	foot.add_child(cr)
+	var ac: Button = pp.duplicate(0)
+	ac.text = "계정"
+	ac.accessibility_name = "계정 열기"
+	ac.pressed.connect(func():
+		settings.visible = false
+		open_account("account"))
+	foot.add_child(ac)
 
 func set_row(parent: Node, label: String) -> HBoxContainer:
 	var r := HBoxContainer.new()
@@ -4098,6 +4165,16 @@ func build_title() -> void:
 	mode_card(hb, "메이트 아레나", "맵을 만들어\n코드로 교환", [], open_arena, "arena")
 	mode_card(hb, "데일리 메이트", "하루 한 판\n새로운 퍼즐", [], open_daily, "daily")
 	selection_header(modes_box,"모드 선택","처음 화면","menu")
+	name_plate = menu_btn("", true, open_account.bind("account"), modes_box)
+	name_plate.anchor_left = 1.0
+	name_plate.anchor_right = 1.0
+	name_plate.offset_left = -156
+	name_plate.offset_right = -10
+	name_plate.offset_top = 8
+	name_plate.offset_bottom = 42
+	name_plate.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	name_plate.add_theme_color_override("font_color", Color("#ffe08a"))
+	account.changed.connect(show_name)
 	arena = Arena.new()
 	title.add_child(arena)
 	arena.setup(self)

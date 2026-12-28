@@ -76,6 +76,7 @@ func flush() -> void:
 	save_at = -1.0
 	if not game.test_session:
 		game.SafeFile.write(PATH, var_to_bytes({v = 1, maps = maps}), true)
+		game.account.save_soon()
 
 # ----- 목록 화면 -----
 func build_home() -> void:

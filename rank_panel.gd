@@ -7,15 +7,17 @@ const TOP_Y := 60
 const ROW := 15
 const MEDAL := ["ffd457", "d5dbe6", "e39a5c"]
 var rank
+var acc
 var again: Button
 var reroll: Button
 
 func present(game) -> void:
 	font = game.font_bold
 	rank = game.rank
+	acc = game.account
 	custom_minimum_size = Vector2(W, 262)
 	texture_filter = TEXTURE_FILTER_NEAREST
-	reroll = game.menu_btn("닉네임 바꾸기", true, rank.reroll, self)
+	reroll = game.menu_btn("닉네임 바꾸기", true, reroll_name, self)
 	reroll.position = Vector2(10, 5)
 	reroll.size = Vector2(92, 30)
 	reroll.custom_minimum_size = Vector2(92, 30)
@@ -30,9 +32,14 @@ func present(game) -> void:
 	rank.refresh()
 	update()
 
+func reroll_name() -> void:
+	if rank.state == "loading": return
+	acc.reroll()
+	rank.refresh()
+
 func update() -> void:
 	again.visible = rank.state == "error"
-	reroll.visible = rank.state == "ok" and not rank.mine().is_empty() and not rank.game.test_session
+	reroll.visible = rank.state == "ok" and not acc.me.sent.is_empty() and not rank.game.test_session
 	queue_redraw()
 
 func cell(x: int, y: int, w: int, s: String, col: String, side := HORIZONTAL_ALIGNMENT_LEFT) -> void:
@@ -47,7 +54,7 @@ func line(y: int, place: String, row: Dictionary, own: bool) -> void:
 	if own: box(LEFT, y - 11, W - LEFT * 2, ROW - 1, "8a5424")
 	var col := "fff4c9" if own else "eadccd"
 	cell(LEFT + 4, y, 50, place, MEDAL[row.place - 1] if row.place in [1, 2, 3] else col, HORIZONTAL_ALIGNMENT_CENTER)
-	cell(LEFT + 64, y, 150, rank.name_text(row.name), col)
+	cell(LEFT + 64, y, 150, acc.name_text(row.name), col)
 	cell(LEFT + 210, y, 56, str(row.stage), col, HORIZONTAL_ALIGNMENT_CENTER)
 	cell(LEFT + 266, y, 70, comma(row.score), "ffd86d" if own else "f3c65c", HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -67,16 +74,16 @@ func _draw() -> void:
 	var seen := false
 	for i in rank.rows.size():
 		var row: Dictionary = rank.rows[i]
-		var own: bool = row.uid == rank.me.uid
+		var own: bool = row.uid == acc.me.uid
 		seen = seen or own
 		if i % 2 and not own: box(LEFT, TOP_Y + i * ROW, W - LEFT * 2, ROW - 1, "38202a")
 		line(TOP_Y + 11 + i * ROW, str(row.place), row, own)
 	if seen: return
 	var y: int = TOP_Y + rank.rows.size() * ROW
-	if rank.me.sent.is_empty():
+	if acc.me.sent.is_empty():
 		txt(W / 2, 243, "도전을 마치면 내 순위 표시", "d9b98f", 12)
 		return
 	for i in 3: box(W / 2 - 9 + i * 8, y + 5, 2, 2, "d9b98f")
-	var own_row: Dictionary = rank.me.sent.duplicate()
+	var own_row: Dictionary = acc.me.sent.duplicate()
 	own_row.place = rank.place
 	line(y + 24, str(rank.place) if rank.place <= rank.COUNT_MAX else tr("%d위 밖") % rank.COUNT_MAX, own_row, true)
