@@ -1,6 +1,6 @@
 # ===== 도전 랭킹 =====
 # 하는 일: 내 최고 점수를 Firebase(Firestore)의 "ranks" 표에 한 줄로 올리고, 상위 10명과 내 순위를 받아 와요.
-#   ranks/{내 번호} = {name: 닉네임 번호, stage: 도달한 단계, score: 도전 점수}   ← 한 사람이 한 줄
+#   ranks/{내 번호} = {name: 닉네임(번호나 글자), stage: 도달한 단계, score: 도전 점수}   ← 한 사람이 한 줄
 # 번호표와 닉네임은 account.gd, 서버 쪽 규칙은 firebase/firestore.rules, 켜는 방법은 firebase/README.md.
 extends Node
 
@@ -64,7 +64,7 @@ func refresh() -> void:
 
 func send(row: Dictionary) -> bool:
 	var fields := {}
-	for k in row: fields[k] = {integerValue = str(row[k])}
+	for k in row: fields[k] = account.typed(row[k])
 	var r: Dictionary = await account.mine("ranks", HTTPClient.METHOD_PATCH, fields)
 	if r.code != 200: return false
 	account.me.sent = row
@@ -81,7 +81,7 @@ func load_rows() -> bool:
 	var list := []
 	for item in r.data:
 		if not item.has("document"): continue   # 아무도 없으면 시각만 옴
-		var row: Dictionary = account.numbers(item.document.fields)
+		var row: Dictionary = account.values(item.document.fields)
 		row.uid = str(item.document.name).get_file()
 		row.place = list.size() + 1
 		if not list.is_empty() and list[-1].score == row.score: row.place = list[-1].place   # 같은 점수 = 같은 순위

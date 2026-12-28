@@ -34,8 +34,9 @@ func present(game) -> void:
 
 func reroll_name() -> void:
 	if rank.state == "loading": return
-	acc.reroll()
-	rank.refresh()
+	var game = rank.game
+	game.close_modal()
+	game.open_account("name", game.open_rank)
 
 func update() -> void:
 	again.visible = rank.state == "error"

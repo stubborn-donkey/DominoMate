@@ -381,7 +381,8 @@ func ask_name() -> void:
 		editor.queue_redraw())
 
 # 글 넣기. 웹은 모바일 자판이 열리는 HTML 입력 칸을 사용
-func ask_text(caption: String, now: String, most: int, done: Callable) -> void:
+# host = 창을 얹을 곳. 비우면 아레나 화면
+func ask_text(caption: String, now: String, most: int, done: Callable, host: Node = self) -> void:
 	close_ask()
 	if OS.has_feature("web"):
 		web_field.open(tr(caption),now,most,done)
@@ -389,7 +390,7 @@ func ask_text(caption: String, now: String, most: int, done: Callable) -> void:
 	asking = Control.new()
 	asking.set_anchors_preset(PRESET_FULL_RECT)
 	asking.mouse_filter = MOUSE_FILTER_STOP
-	add_child(asking)
+	host.add_child(asking)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.72)
 	dim.set_anchors_preset(PRESET_FULL_RECT)

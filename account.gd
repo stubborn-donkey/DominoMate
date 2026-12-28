@@ -4,8 +4,10 @@
 #   → 앱을 지웠다 깔아도 같은 구글 계정으로 로그인하면 같은 번호표를 받아 기록을 되찾아요.
 # 구글 이메일은 Firebase 로그인 명단에만 있고, 게임은 읽지도 보여 주지도 않아요.
 #
-# 닉네임은 글자 대신 번호로 저장해요. 게임이 번호를 "조용한 비숍 27"처럼 바꿔 보여 주니까
-# 나쁜 말을 올릴 수 없고, 영어로 켠 사람에게는 영어 닉네임으로 보여요.
+# 닉네임(me.name)은 두 가지예요.
+#   번호(int)  = 뽑은 닉네임. 게임이 "조용한 비숍 27"처럼 바꿔 보여 주고, 영어로 켠 사람에게는 영어로 보여요.
+#   글자(String) = 직접 쓴 닉네임. 한글·영어·숫자 2~8자이고, names_blocked.txt 의 말은 못 써요.
+#                  남의 닉네임에 그런 말이 있으면 뽑은 닉네임으로 바꿔 보여 줘요.
 extends Node
 
 signal changed
@@ -20,6 +22,12 @@ const SDK := "https://www.gstatic.com/firebasejs/13.5.1/"
 const FIRST := ["조용한", "용감한", "느긋한", "성실한", "엉뚱한", "날쌘", "든든한", "졸린", "배고픈", "수줍은", "당당한", "똑똑한",
 	"신중한", "고집센", "유쾌한", "차분한", "씩씩한", "반짝이는", "떠도는", "외로운", "행운의", "꼼꼼한", "수상한", "엄격한"]
 const LAST := ["폰", "비숍", "나이트", "룩", "퀸", "킹"]
+const NAME_MIN := 2
+const NAME_MAX := 8
+static var letters: RegEx
+static var blocked: PackedStringArray
+static var allowed: PackedStringArray
+const LOOKALIKE := ["o", "i", "z", "e", "a", "s", "g", "t", "b", "g"]   # 숫자를 닮은 영어 글자로
 
 var game
 var project := ""
@@ -52,7 +60,7 @@ func setup(g) -> void:
 		var cf := ConfigFile.new()
 		if r.ok and cf.parse(r.body.get_string_from_utf8()) == OK:
 			for k in me: me[k] = cf.get_value("me", k, me[k])
-	if me.name < 0: me.name = new_name()
+	if me.name is int and me.name < 0: me.name = new_name()
 	if me.google: save_at = Time.get_ticks_msec() + 1500   # 켤 때 다른 기기의 기록을 확인
 
 func save() -> void:
@@ -71,16 +79,62 @@ func can_google() -> bool:
 static func new_name() -> int:
 	return randi() % (FIRST.size() * LAST.size() * 100)
 
-func name_text(n: int) -> String:
-	var word := n / 100
+func name_text(n: Variant) -> String:
+	if n is String:
+		if name_ok(n) == "": return n
+		n = absi(n.hash()) % (FIRST.size() * LAST.size() * 100)
+	var word: int = n / 100
 	return "%s %s %02d" % [tr(FIRST[(word / LAST.size()) % FIRST.size()]), tr(LAST[word % LAST.size()]), n % 100]
 
 # 대사에서 부를 때는 번호를 뺌: "용감한 비숍"
 func call_name() -> String:
-	return name_text(me.name).left(-3)
+	return me.name if me.name is String else name_text(me.name).left(-3)
+
+# 직접 쓴 닉네임을 쓸 수 있는지. 되면 빈 글, 안 되면 이유
+static func name_ok(n: String) -> String:
+	if n.length() < NAME_MIN or n.length() > NAME_MAX: return "2~8자로 입력"
+	if letters == null: letters = RegEx.create_from_string("^[\\x{AC00}-\\x{D7A3}A-Za-z0-9]+( [\\x{AC00}-\\x{D7A3}A-Za-z0-9]+)*$")
+	if letters.search(n) == null: return "한글·영어·숫자만 가능"
+	return "사용할 수 없는 닉네임" if is_bad(n) else ""
+
+# 욕설·야한 말이 들어 있는지. 숫자를 끼우거나 닮은 숫자로 바꾸거나 글자를 늘려 피하는 것도 봄
+static func is_bad(n: String) -> bool:
+	if blocked.is_empty():
+		for line: String in FileAccess.get_file_as_string("res://names_blocked.txt").split("\n"):
+			line = line.strip_edges()
+			if line.begins_with("+"): allowed.append(line.substr(1))
+			elif line != "" and not line.begins_with("#"): blocked.append(line)
+	var plain := n.to_lower().replace(" ", "")
+	for word in allowed: plain = plain.replace(word, "_")
+	var no_digit := ""       # 시1발 → 시발
+	var alike := plain       # sh1t → shit
+	for i in 10:
+		alike = alike.replace(str(i), LOOKALIKE[i])
+	for c in plain:
+		if not c in "0123456789": no_digit += c
+	var forms := [plain, no_digit, alike, plain.replace("8", char(0xD314))]   # 씨8 → 씨팔
+	for f: String in forms.duplicate():
+		var once := ""       # fuuuck → fuck
+		for c in f:
+			if not once.ends_with(c): once += c
+		forms.append(once)
+	for word in blocked:
+		for f: String in forms:
+			if word in f: return true
+	return false
+
+# 직접 쓴 닉네임으로 바꿈. 안 되면 이유를 돌려줌
+func write_name(raw: String) -> String:
+	var n := " ".join(raw.strip_edges().split(" ", false))
+	var why := name_ok(n)
+	if why == "": rename(n)
+	return why
 
 func reroll() -> void:
-	me.name = new_name()
+	rename(new_name())
+
+func rename(n: Variant) -> void:
+	me.name = n
 	save()
 	save_soon()
 	changed.emit()
@@ -205,7 +259,7 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 	var r := await mine("ranks", HTTPClient.METHOD_GET)
 	if r.code == 200:
 		found = true
-		me.sent = numbers(r.data.fields)
+		me.sent = values(r.data.fields)
 		me.name = me.sent.name
 	var ok := await sync()
 	state = "idle" if ok or r.code in [200, 404] else "error"
@@ -214,11 +268,16 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 	if game.rank: game.rank.renew()
 	changed.emit()
 
-static func numbers(fields: Dictionary) -> Dictionary:
+# 서버는 값마다 종류를 적어 주고받음: {integerValue = "3"} 이나 {stringValue = "글"}
+static func values(fields: Dictionary) -> Dictionary:
 	var out := {}
 	for k in fields:
 		if fields[k].has("integerValue"): out[k] = int(fields[k].integerValue)
+		elif fields[k].has("stringValue"): out[k] = str(fields[k].stringValue)
 	return out
+
+static func typed(v: Variant) -> Dictionary:
+	return {stringValue = v} if v is String else {integerValue = str(v)}
 
 # ----- 기록 보관 -----
 func save_soon() -> void:
@@ -254,7 +313,7 @@ func exchange() -> bool:
 			var remote := ConfigFile.new()
 			if remote.parse(f.save.stringValue) == OK:
 				found = true
-				if me.sent.is_empty(): me.name = int(f.name.integerValue)
+				if me.sent.is_empty(): me.name = values({name = f.name}).name
 				local = Cloud.merge(local, remote)
 				maps = Cloud.merge_maps(maps, Cloud.unpack_maps(f.arena.stringValue))
 				waiting = local
@@ -262,7 +321,7 @@ func exchange() -> bool:
 				if at_home(): apply_waiting()
 	var t := maxi(int(Time.get_unix_time_from_system() * 1000), me.cloud + 1)
 	r = await mine("saves", HTTPClient.METHOD_PATCH, {save = {stringValue = local.encode_to_text()},
-		arena = {stringValue = Cloud.pack_maps(maps)}, name = {integerValue = str(me.name)}, t = {integerValue = str(t)}})
+		arena = {stringValue = Cloud.pack_maps(maps)}, name = typed(me.name), t = {integerValue = str(t)}})
 	if r.code != 200 or me.uid != uid: return false
 	me.cloud = t
 	save()

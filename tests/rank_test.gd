@@ -141,7 +141,8 @@ func run() -> void:
 	var good := {name = 5, stage = 3, score = 99999}
 	await refused(o, others[1].me.uid, good, "남의 줄 고치기")
 	await refused(o, o.me.uid, {name = 5, stage = 3, score = 10}, "점수 내리기")
-	await refused(o, o.me.uid, {name = "나쁜 말", stage = 3, score = 99999}, "글자 닉네임")
+	await refused(o, o.me.uid, {name = "<b>나쁨", stage = 3, score = 99999}, "이상한 글자 닉네임")
+	await refused(o, o.me.uid, {name = "아홉글자가넘는이름", stage = 3, score = 99999}, "너무 긴 닉네임")
 	await refused(o, o.me.uid, {name = 5, stage = 3, score = 99999, x = 1}, "없는 칸 더하기")
 	await refused(o, o.me.uid, {name = 5, stage = 3, score = 99999999}, "말이 안 되는 점수")
 	await refused(o, o.me.uid, good, "로그인 없이 올리기", false)
@@ -149,6 +150,7 @@ func run() -> void:
 	check(all.code == 403 or all.data[0].has("error"), "통째로 내려받기 막기 (%d)" % all.code)
 	# 내 도전이 끝나면 저절로 올라감 (검사 실행은 저장·전송이 막혀 있어 잠깐 풂. 저장은 임시 폴더)
 	game.test_session = false
+	acc.me.ready = true
 	game.title.visible = false
 	game.mode = "challenge"
 	game.stage = 8
@@ -167,6 +169,9 @@ func run() -> void:
 	var was: String = acc.name_text(acc.me.name)
 	seed(7)
 	game.popup.reroll.pressed.emit()
+	check(game.popup.page == "name", "순위표에서 닉네임 바꾸기")
+	press("다시 뽑기")
+	press("확인")
 	await settle(rank)
 	check(acc.name_text(acc.me.sent.name) != was and acc.me.uid == uid, "닉네임만 바뀌고 같은 사람")
 	game.back_pressed()
@@ -192,8 +197,18 @@ func run() -> void:
 	game.show_screen("menu")
 	game.stars[0] = 7
 	game.arena.maps = [{map = {name = "내 맵", W = 6}, got = false, best = 0}]
+	game.skin_eq.fire = 1
+	game.skin_seen.fire = 1
+	game.skin_kills.fire = 40
+	game.challenge_stars = 77
 	game.write_save()
-	var before: int = acc.me.name
+	for wrong in ["", "가", "아홉글자가넘는이름", "<b>", "ㅋㅋㅋ", "ㅅㅂ", "시1발", "시 발", "씨8", "18놈", "시이발", "시발발", "Sh1t", "fuuuck", "f u c k", "야동킹", "s3x", "Admin 1", "운영자"]:
+		check(acc.write_name(wrong) != "", "못 쓰는 닉네임: " + wrong)
+	for fine in ["당나귀", "번개새", "다시 발견", "grape", "Peacock", "하나치킨", "도미노왕", "밤하늘 7", "Knight", "보지마요", "Mate 24", "강아지", "시바견", "민지", "Classic"]:
+		check(acc.name_ok(fine) == "", "써도 되는 닉네임: " + fine)
+	check(acc.name_text("시발") != "시발", "남의 나쁜 닉네임은 가려서 보임")
+	check(acc.write_name(" 당나귀  왕 ") == "" and acc.me.name == "당나귀 왕" and acc.call_name() == "당나귀 왕", "직접 쓴 닉네임")
+	var before: String = acc.me.name
 	await google(acc, "donkey")
 	await settle(rank)
 	var gid: String = acc.me.uid
@@ -213,22 +228,27 @@ func run() -> void:
 	# 앱을 지웠다 다시 깐 것처럼: 이 기기의 파일과 진행을 모두 지우고 같은 계정으로
 	wipe()
 	check(not acc.me.ready and game.best.score == 0, "새로 깐 상태")
-	game.start_game()
-	check(game.popup.page == "start", "처음에는 시작 방법부터")
+	game.show_screen("menu")
+	await create_timer(.2).timeout
+	check(game.modal.visible and game.popup.page == "start", "시작 화면보다 로그인이 먼저")
+	check(not game.home_buttons[2].visible and not game.popup.close.visible, "고르기 전에는 게임 시작 단추가 없음")
+	game.back_pressed()
+	check(game.modal.visible, "뒤로 가기로 건너뛰지 못함")
 	await shot("7_start")
 	await google(acc, "donkey")
 	check(acc.found and acc.me.uid == gid and acc.me.name == before, "같은 번호표와 닉네임을 되찾음")
 	check(game.stars[0] == 7 and game.best.score == 9470 and game.arena.maps.size() == 1, "별·최고 점수·맵을 되찾음")
-	check(not game.modal.visible and game.tr_t0 >= 0, "되찾으면 바로 게임으로")
-	await create_timer(1.5).timeout
-	game.show_screen("menu")
+	await create_timer(.2).timeout
+	check(not game.modal.visible and game.home_buttons[2].visible and game.screen == "menu", "되찾으면 시작 화면으로")
+	check(game.skin_eq.fire == 1 and game.challenge_stars == 77, "끼운 꾸미기와 별을 되찾음 (%d, %d)" % [game.skin_eq.fire, game.challenge_stars])
+	await shot("7b_home")
 	# 다른 기기에서 더 진행한 기록이 합쳐짐
 	twin.me = acc.me.duplicate(true)
 	twin.token = ""
 	check(await twin.login(), "두 번째 기기 로그인")
 	var other := ConfigFile.new()
 	other.parse('[stars2]\n%s=1\n' % load("res://rules.gd").level_id(1))
-	await twin.mine("saves", HTTPClient.METHOD_PATCH, {save = {stringValue = other.encode_to_text()}, arena = {stringValue = Cloud.pack_maps([])}, name = {integerValue = str(before)}, t = {integerValue = "5"}})
+	await twin.mine("saves", HTTPClient.METHOD_PATCH, {save = {stringValue = other.encode_to_text()}, arena = {stringValue = Cloud.pack_maps([])}, name = Account.typed(before), t = {integerValue = "5"}})
 	check(await acc.sync(), "다시 맞추기")
 	check(game.stars[1] == 1 and game.stars[0] == 7, "두 기기의 별이 모두 남음")
 	# 계정 창, 로그아웃, 삭제
@@ -252,13 +272,14 @@ func run() -> void:
 	# 로그인 없이 시작
 	wipe()
 	acc.google_ok = false
-	game.start_game()
+	game.show_screen("menu")
+	await create_timer(.2).timeout
 	check(game.popup.page == "name", "구글을 못 쓰는 곳은 닉네임부터")
 	await shot("11_name")
 	press("다시 뽑기")
 	press("이 닉네임으로 시작")
-	check(acc.me.ready and game.tr_t0 >= 0, "시작")
-	await create_timer(1.5).timeout
+	await create_timer(.2).timeout
+	check(acc.me.ready and game.screen == "menu" and not game.modal.visible and game.home_buttons[2].visible, "닉네임 다음에 시작 화면")
 	game.show_screen("modes")
 	check(game.name_plate.text == acc.name_text(acc.me.name), "모드 선택에 내 닉네임")
 	# 도전 시작: 닉네임을 부르는 연출
@@ -297,6 +318,10 @@ func wipe() -> void:
 	for k in game.best: game.best[k] = 0
 	game.challenge_stars = game.START_STARS
 	game.stars_earned = 0
+	for k in game.skin_eq:
+		game.skin_eq[k] = 0
+		game.skin_seen[k] = 0
+		game.skin_kills[k] = 0
 
 func done() -> void:
 	print("랭킹 검사: 실패 %d" % bad if bad else "랭킹 검사 통과")

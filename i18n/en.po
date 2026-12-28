@@ -2668,3 +2668,18 @@ msgstr "Press and hold to paste"
 
 msgid "선택된 코드를 길게 눌러 복사"
 msgstr "Press and hold to copy"
+
+msgid "직접 입력"
+msgstr "Type name"
+
+msgid "닉네임 (2~8자)"
+msgstr "Name (2-8 characters)"
+
+msgid "2~8자로 입력"
+msgstr "Use 2 to 8 characters"
+
+msgid "한글·영어·숫자만 가능"
+msgstr "Letters and numbers only"
+
+msgid "사용할 수 없는 닉네임"
+msgstr "This name is not allowed"

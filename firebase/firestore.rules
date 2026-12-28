@@ -11,6 +11,11 @@ service cloud.firestore {
         && request.resource.data.size() < 60;
       allow read, update, delete: if false;
     }
+    // 닉네임 (account.gd): 뽑은 번호이거나, 직접 쓴 한글·영어·숫자 2~8자
+    function nick(n) {
+      return (n is int && n >= 0 && n < 100000)
+        || (n is string && n.size() >= 2 && n.size() <= 8 && n.matches('^[가-힣A-Za-z0-9 ]+$'));
+    }
     // 도전 랭킹 (rank.gd): 한 사람이 한 줄. 누구나 보고, 자기 줄만 올리고, 점수는 내려가지 않음
     match /ranks/{uid} {
       function mine() {
@@ -18,7 +23,7 @@ service cloud.firestore {
       }
       function good(d) {
         return d.keys().hasOnly(['name', 'stage', 'score']) && d.keys().hasAll(['name', 'stage', 'score'])
-          && d.name is int && d.name >= 0 && d.name < 100000
+          && nick(d.name)
           && d.stage is int && d.stage >= 1 && d.stage < 10000
           && d.score is int && d.score > 0 && d.score < 10000000;
       }
@@ -37,7 +42,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['save', 'arena', 'name', 't']) && d.keys().hasAll(['save', 'arena', 'name', 't'])
           && d.save is string && d.save.size() < 200000
           && d.arena is string && d.arena.size() < 600000
-          && d.name is int && d.t is int;
+          && nick(d.name) && d.t is int;
       }
       allow get, delete: if mine();
       allow create, update: if mine() && good(request.resource.data)

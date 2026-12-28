@@ -1,4 +1,4 @@
-# 시작 방법·닉네임·계정 창 (내용은 account.gd). 처음 "게임 시작"을 누를 때와 설정의 "계정"에서 엶
+# 시작 방법·닉네임·계정 창 (내용은 account.gd). 처음 켰을 때 시작 화면보다 먼저, 그 뒤에는 설정의 "계정"에서 엶
 extends "res://popup_panel.gd"
 
 const W := 304
@@ -9,6 +9,7 @@ var page := ""        # start 시작 방법 · name 닉네임 · account 계정 
 var from_start := false
 var after: Callable   # 다 끝나면 이어서 할 일
 var close: Button
+var note := ""         # 직접 쓴 닉네임을 못 쓰는 이유
 
 func present(g, first: String, done := Callable()) -> void:
 	game = g
@@ -30,6 +31,7 @@ func present(g, first: String, done := Callable()) -> void:
 
 func show_page(n: String) -> void:
 	page = n
+	note = ""
 	update()
 
 func waiting() -> bool:
@@ -49,7 +51,7 @@ func update() -> void:
 	if page == "erase" and acc.me.uid == "" and not waiting(): page = "account"
 	for b in buttons: b.queue_free()
 	buttons.clear()
-	close.visible = acc.state != "busy"
+	close.visible = acc.state != "busy" and not from_start   # 처음에는 고르고 넘어감
 	if acc.state == "google":
 		button("취소", true, acc.cancel_google, Rect2(92, 150, 120, 38))
 	elif not waiting():
@@ -58,10 +60,11 @@ func update() -> void:
 				button("구글로 시작", false, acc.google_login, Rect2(32, 54, 240, 42))
 				button("로그인 없이 시작", true, show_page.bind("name"), Rect2(32, 130, 240, 38))
 			"name":
-				button("다시 뽑기", true, acc.reroll, Rect2(18, 158, 128, 40))
-				button("이 닉네임으로 시작", false, finish, Rect2(150, 158, 136, 40))
+				button("직접 입력", true, write, Rect2(24, 122, 124, 34))
+				button("다시 뽑기", true, draw_name, Rect2(156, 122, 124, 34))
+				button("이 닉네임으로 시작" if from_start else "확인", false, finish, Rect2(24, 162, 256, 40))
 			"account":
-				button("바꾸기", true, acc.reroll, Rect2(218, 50, 64, 30))
+				button("바꾸기", true, show_page.bind("name"), Rect2(218, 50, 64, 30))
 				if acc.me.google:
 					button("로그아웃", true, acc.logout, Rect2(18, 158, 130, 38))
 					button("계정 삭제", true, show_page.bind("erase"), Rect2(156, 158, 130, 38))
@@ -73,7 +76,18 @@ func update() -> void:
 				button("삭제", true, acc.erase, Rect2(156, 158, 130, 38))
 	queue_redraw()
 
+func draw_name() -> void:
+	note = ""
+	acc.reroll()
+
+func write() -> void:
+	var now: String = acc.me.name if acc.me.name is String else ""
+	game.arena.ask_text("닉네임 (2~8자)", now, acc.NAME_MAX, func(t: String):
+		note = acc.write_name(t)
+		queue_redraw(), game.modal)
+
 func finish() -> void:
+	if not from_start and not after.is_valid(): return show_page("account")
 	acc.me.ready = true
 	acc.save()
 	acc.save_soon()
@@ -81,10 +95,13 @@ func finish() -> void:
 	if after.is_valid(): after.call()
 
 func back() -> void:
+	if game.arena.asking or game.arena.web_field.pending != null: return game.arena.close_ask()
 	if acc.state == "busy": return
 	if acc.state == "google": return acc.cancel_google()
 	if page == "erase": return show_page("account")
 	if page == "name" and from_start and acc.can_google() and not acc.me.google: return show_page("start")
+	if page == "name" and not from_start and not after.is_valid(): return show_page("account")
+	if from_start: return   # 아직 고르지 않음
 	game.close_modal()
 
 func _draw() -> void:
@@ -102,10 +119,11 @@ func _draw() -> void:
 			txt(mid, 114, "로그인 실패 · 다시 시도" if bad else "다시 설치해도 기록 유지", "ff9d84" if bad else "8ffadc", 12)
 			txt(mid, 187, lost, "f0b27a", 12)
 		"name":
-			bevel(24, 58, W - 48, 46, "1b1220", 3)
-			txt(mid, 87, acc.name_text(acc.me.name), "ffe08a", 16)
-			txt(mid, 128, "랭킹에 보이는 이름", "eadccd", 12)
-			if not acc.me.google: txt(mid, 146, lost, "f0b27a", 12)
+			bevel(24, 46, W - 48, 42, "1b1220", 3)
+			txt(mid, 73, acc.name_text(acc.me.name), "ffe08a", 16)
+			if note != "": txt(mid, 108, note, "ff9d84", 12)
+			elif from_start and not acc.can_google(): txt(mid, 108, lost, "f0b27a", 12)
+			else: txt(mid, 108, "랭킹에 보이는 이름", "eadccd", 12)
 		"account":
 			bevel(18, 46, 196, 38, "1b1220", 3)
 			txt(116, 70, acc.name_text(acc.me.name), "ffe08a", 12)

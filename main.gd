@@ -546,9 +546,15 @@ func open_rank() -> void:
 # 처음 한 번은 시작 방법과 닉네임을 정하고 들어감
 func start_game() -> void:
 	if modal.visible or tr_t0 >= 0: return
-	var enter := func(): go(func(): show_screen("intro"), "box")
-	if test_session or account.me.ready: enter.call()
-	else: open_account("start", enter)
+	go(func(): show_screen("intro"), "box")
+
+# 처음 켰을 때: 로그인과 닉네임을 정한 뒤에야 시작 화면의 단추가 나옴.
+# 그래야 되찾은 꾸미기와 진행이 시작 화면부터 맞음
+func welcome() -> void:
+	if screen != "menu" or not title.visible: return
+	var ready_to_play: bool = test_session or account.me.ready
+	for b in home_buttons: b.visible = ready_to_play
+	if not ready_to_play and logo_layer == null and tr_t0 < 0 and not modal.visible: open_account("start")
 
 func open_account(page: String, after := Callable()) -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -3450,6 +3456,7 @@ const TitleReaction = preload("res://title_reaction.gd")
 var title_hall: CourtArt
 var title_chain: TitleReaction
 var title_settings: Button
+var home_buttons: Array[Button] = []
 var title_time := 0.0
 
 func layout_title() -> void:
@@ -3579,6 +3586,7 @@ func build_home() -> void:
 	title_settings.position.y = 12
 	title_settings.add_theme_constant_override("icon_max_width", 15)
 	title_settings.size = Vector2(34, 34)
+	home_buttons = [guide, skins, start, title_settings]
 	menu_box.resized.connect(layout_title)
 	layout_title()
 
@@ -4798,6 +4806,7 @@ func _process(delta: float) -> void:
 	update_curtain()
 	if generating: return
 	update_logo()
+	welcome()
 	update_title_fx(delta)
 	if themes_grid.is_visible_in_tree() or title_sel.visible:
 		var frame := int(clock / 100.0) % 24
