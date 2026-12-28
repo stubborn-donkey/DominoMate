@@ -2204,7 +2204,7 @@ msgid "구멍"
 msgstr "Hole"
 
 msgid "연잎"
-msgstr "Lily pad"
+msgstr "Lily"
 
 msgid "나무더미"
 msgstr "Woodpile"
@@ -2214,12 +2214,6 @@ msgstr "Wire"
 
 msgid "물웅덩이"
 msgstr "Puddle"
-
-msgid "반사벽 /"
-msgstr "Mirror /"
-
-msgid "반사벽 \\"
-msgstr "Mirror \\"
 
 msgid "버튼"
 msgstr "Button"
@@ -2263,11 +2257,8 @@ msgstr "None"
 msgid "%s · %s 속성 · 약점 %s"
 msgstr "%s · %s · weakness: %s"
 
-msgid "금색 시작 칸 · 여기 놓인 도미노를 밀기"
-msgstr "Start tile · dominoes here get pushed"
-
 msgid "구슬 · 맞은 방향으로 굴러감"
-msgstr "Marble · rolls the way it is hit"
+msgstr "Ball · rolls the way it is hit"
 
 msgid "버튼 · 눌리면 모든 문이 열림"
 msgstr "Button · opens every door"
@@ -2364,3 +2355,22 @@ msgstr "Retry: %d coins  ·  Hint: %d coins"
 
 msgid " · 잔액 %d코인"
 msgstr " · %d coins left"
+
+msgid "웅덩이"
+msgstr "Puddle"
+
+msgid "장작"
+msgstr "Wood"
+
+msgid "반사벽"
+msgstr "Mirror"
+
+msgid "반사벽 · 구슬을 튕겨 방향을 바꿈"
+msgstr "Mirror · bounces a ball to a new direction"
+
+msgid "전선 · 전기가 이어져 흐름"
+msgstr "Wire · carries electricity"
+
+msgctxt "icon"
+msgid "구슬"
+msgstr "Ball"
