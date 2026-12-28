@@ -1012,6 +1012,12 @@ msgstr "Reset view"
 msgid "위에서 보기"
 msgstr "Top view"
 
+msgid "전체 보기"
+msgstr "Whole board"
+
+msgid "따라가기"
+msgstr "Follow chain"
+
 msgid "도미노 밀기"
 msgstr "Push the dominoes"
 

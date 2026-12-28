@@ -143,6 +143,7 @@ var push_btn: Button
 var side: PanelContainer
 var side_btn: Button
 var cam_btn: Button
+var whole_btn: Button   # 연쇄 중 전체 보기 ↔ 따라가기 (오른쪽 아래)
 var cam_box: VBoxContainer   # 판 오른쪽 아래에 떠 있는 시점 버튼들
 var bag_list: GridContainer
 var bag_sub: Label
@@ -1979,6 +1980,7 @@ func load_save() -> void:
 				break
 	volume = float(cf.get_value("settings", "volume", 0.8))
 	vib_on = bool(cf.get_value("settings", "vibrate", true))
+	follow = bool(cf.get_value("settings", "follow", true))
 	sfx.mute = bool(cf.get_value("settings", "mute", false))
 	sfx.music_on = bool(cf.get_value("settings", "music", true))
 	# 예전 효과음 스위치는 음악과 진동도 함께 차단했다.
@@ -2030,6 +2032,7 @@ func write_save() -> Error:
 	cf.set_value("settings", "volume", volume)
 	cf.set_value("settings", "lang", lang)
 	cf.set_value("settings", "vibrate", vib_on)
+	cf.set_value("settings", "follow", follow)
 	cf.set_value("settings", "separate", true)
 	cf.set_value("settings", "mute", sfx.mute)
 	cf.set_value("settings", "music", sfx.music_on)
@@ -4782,6 +4785,11 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	res_tab.size = Vector2.ZERO
 	res_tab.position = Vector2(vp.x - right - res_tab.get_combined_minimum_size().x - 2, vp.y / 2.0 - 14)
 	cam_btn.visible = cam_man != null
+	whole_btn.visible = animating and not paused and not title.visible and cam_man == null and not res_panel.visible
+	whole_btn.symbol = BoardButton.Symbol.WHOLE if follow else BoardButton.Symbol.FOLLOW
+	whole_btn.tooltip_text = tr("전체 보기") if follow else tr("따라가기")
+	whole_btn.size = Vector2.ZERO
+	whole_btn.position = vp - whole_btn.get_combined_minimum_size() - Vector2(1 + right, 2)
 	cam_box.visible = not arrival and dock.visible and not dock.details.visible and dock_t > 0.5 and not side_open and not res_panel.visible
 	cam_box.size = Vector2.ZERO
 	cam_box.position = vp - cam_box.get_combined_minimum_size() - Vector2(1 + right, dh + 2)
@@ -5831,6 +5839,10 @@ func build_ui() -> void:
 	cam_box.add_child(cam_btn)
 	view_btn = BoardButton.new(BoardButton.Symbol.TOP, "위에서 보기", toggle_view)
 	cam_box.add_child(view_btn)
+	# 밀기 뒤 연쇄 중에만 보임: 누르면 판 전체를 보고, 다시 누르면 연쇄를 따라감 (고른 것은 저장)
+	whole_btn = BoardButton.new(BoardButton.Symbol.WHOLE, "전체 보기", toggle_follow)
+	whole_btn.visible = false
+	ui_root.add_child(whole_btn)
 	push_btn = mk_btn("", try_push, dock)
 	push_btn.tooltip_text = "도미노 밀기"
 	push_btn.accessibility_name = "도미노 밀기"
@@ -6593,6 +6605,12 @@ func set_pixel(on: bool) -> void:
 func reset_view() -> void:
 	cam_man = null
 	view = 1
+	ui()
+
+# 연쇄 따라가기 켜고 끄기 (끄면 판 전체가 보이는 그대로 연쇄를 봄)
+func toggle_follow() -> void:
+	follow = not follow
+	write_save()
 	ui()
 
 func toggle_view() -> void:

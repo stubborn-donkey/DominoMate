@@ -1,7 +1,7 @@
 extends Button
 
 # 30×29 도트 프레임 주위의 여백도 터치 영역으로 쓴다.
-enum Symbol { MENU, RESET, TOP, TILT }
+enum Symbol { MENU, RESET, TOP, TILT, WHOLE, FOLLOW }
 var symbol: Symbol:
 	set(value):
 		symbol = value
@@ -62,3 +62,20 @@ func _draw():
 						for row in 5:
 							var inset := absi(row-2)*2
 							_box(10+(i-j)*5+inset, 5+(i+j)*3+row, 10-2*inset, 1, tile)
+		Symbol.WHOLE:
+			# 전체 보기: 네 귀퉁이 꺾쇠 (판 전체를 화면에 담기)
+			for cx in [0, 1]:
+				for cy in [0, 1]:
+					var x0: int = 6 + cx * 13
+					var y0: int = 4 + cy * 11
+					_box(x0, y0 + (3 if cy else 0), 5, 2, c)
+					_box(x0 + (3 if cx else 0), y0, 2, 5, c)
+		Symbol.FOLLOW:
+			# 따라가기: 돋보기 (연쇄를 가까이 따라가며 보기)
+			_box(9, 5, 7, 2, c)
+			_box(9, 14, 7, 2, c)
+			_box(7, 7, 2, 7, c)
+			_box(16, 7, 2, 7, c)
+			_box(17, 15, 2, 2, c)
+			_box(19, 17, 2, 2, c)
+			_box(21, 19, 2, 2, c)
