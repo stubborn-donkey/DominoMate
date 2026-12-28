@@ -2368,7 +2368,30 @@ func dev_apply_relics() -> void:
 			RelicRules.acquired(run, k)
 	ui()
 
+var level_note: Control
+const LEVEL_TIPS := [
+	["먼저 밀 도미노를", "고르고 길을 이어 봐"],
+	["말이 쓰러질 방향도", "길의 일부야"],
+	["물 위를 건너려면", "물 연쇄가 필요해"],
+	["전선이 이어진 곳엔", "전기도 함께 흘러"],
+	["용암을 건널 땐", "불 연쇄를 이어 가"],
+	["왕에게 닿으려면", "세 속성을 활용해"],
+]
+
+func draw_level_note() -> void:
+	var k := Rules.THEME_ORDER.find(cur_theme)
+	if k < 0: return
+	var card := level_note
+	var tint: Color = THEME_COL[cur_theme]
+	card.draw_rect(Rect2(0,0,136,140),Color("261a26"))
+	card.draw_texture_rect_region(preload("res://art/title/themes.png"),Rect2(0,0,136,64),Rect2(136*theme_frame,64*k,136,64))
+	card.draw_rect(Rect2(0,64,136,1),tint.darkened(0.35))
+	card.draw_string(font_bold,Vector2(0,84),tr(Rules.TNAME[cur_theme]),HORIZONTAL_ALIGNMENT_CENTER,136,12,tint.lightened(0.38))
+	for j in 2:
+		card.draw_string(font,Vector2(0,105+17*j),tr(LEVEL_TIPS[k][j]),HORIZONTAL_ALIGNMENT_CENTER,136,12,Color("fff1cc"))
+
 func refresh_levels() -> void:
+	level_note.queue_redraw()
 	for c in lv_board.get_children():
 		if c != lv_token and c != title_grid:
 			c.queue_free()
@@ -2392,7 +2415,8 @@ func refresh_levels() -> void:
 		if ok and not passed(i) and lv_cur < 0:
 			lv_cur = k
 		var kind: String = L.get("kind", "")
-		var sz := LV_T + (8 if kind != "" else 0)
+		# 축소한 지도에서도 손가락으로 누르는 영역은 유지한다.
+		var sz := 64 if kind != "" else 60
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.size = Vector2(sz, sz)
@@ -3654,7 +3678,11 @@ var skins_tab := "none"
 var skin_reveals := {}
 var final_skins := {}
 const START_STARS := 3   # 처음부터 가진 도전 별
-var challenge_stars := START_STARS
+var star_wallet: Control
+var challenge_stars := START_STARS:
+	set(value):
+		challenge_stars = value
+		if star_wallet: star_wallet.queue_redraw()
 var stars_earned := 0
 var skin_dialog: Control
 var last_star_run := ""
@@ -4058,7 +4086,27 @@ func build_title() -> void:
 	lv_board = Control.new()
 	lv_board.custom_minimum_size = Vector2(440, 196)
 	lv_board.draw.connect(lv_draw)
-	title_sel.add_child(slab(lv_board, Vector2(4, 4)))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	title_sel.add_child(row)
+	var slot := Control.new()
+	row.add_child(slot)
+	var map_frame := slab(lv_board, Vector2(4, 4))
+	slot.add_child(map_frame)
+	level_note = Control.new()
+	level_note.custom_minimum_size = Vector2(136,140)
+	level_note.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	level_note.draw.connect(draw_level_note)
+	var note_frame := slab(level_note,Vector2(2,2))
+	note_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(note_frame)
+	var fit := func():
+		var width := clampf(cc.size.x - 170,310,385)
+		var ratio := width / 454.0
+		map_frame.scale = Vector2.ONE * ratio
+		slot.custom_minimum_size = Vector2(width,ceilf(210*ratio))
+	cc.resized.connect(fit)
+	fit.call()
 	title_grid = HBoxContainer.new()   # (안 씀: 예전 이름 유지용)
 	title_grid.hide()
 	lv_board.add_child(title_grid)
@@ -4534,12 +4582,15 @@ func _process(delta: float) -> void:
 	if generating: return
 	update_logo()
 	update_title_fx(delta)
-	if themes_grid.is_visible_in_tree():
+	if themes_grid.is_visible_in_tree() or title_sel.visible:
 		var frame := int(clock / 100.0) % 24
 		if theme_frame != frame:
 			theme_frame = frame
-			for art in theme_art:
-				art.queue_redraw()
+			if title_sel.visible:
+				level_note.queue_redraw()
+			else:
+				for art in theme_art:
+					art.queue_redraw()
 	if lv_board and title_sel.visible:
 		lv_board.queue_redraw()
 	# 배경음악: 로고 화면엔 없음, 메뉴 화면은 메뉴 곡, 판 위에선 게임 곡
@@ -4699,7 +4750,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 		var shift := clampf(roundf((left - right) / 2.0), -floorf(spare / 2), floorf(spare / 2))
 		center.position.x = shift
 	hud_t = lerpf(hud_t, 0.0 if animating or res_panel.visible else 1.0, 1.0 - exp(-delta * 10.0))   # 결과 중에는 메뉴 안의 단추가 듣지 않아서 메뉴 버튼도 숨김 (12-24 사용자)
-	hud.position = Vector2(left, 2 - 38 * (1.0 - hud_t))
+	hud.position = Vector2(left, 2 - 62 * (1.0 - hud_t))
 	hud.visible = not title.visible and hud_t > 0.01
 	# 메뉴는 왼쪽에서 나와 덮음 (판은 그대로 보임)
 	side.position = Vector2(left - (SIDE_W + left + 4) * (1.0 - side_t), 0)
@@ -5747,6 +5798,17 @@ func build_ui() -> void:
 	ui_root.add_child(hud)
 	side_btn = BoardButton.new(BoardButton.Symbol.MENU, "메뉴", toggle_side)
 	hud.add_child(side_btn)
+	star_wallet = Control.new()
+	star_wallet.custom_minimum_size = Vector2(38,18)
+	star_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_wallet.draw.connect(func():
+		var digits := str(challenge_stars)
+		var w := maxi(36, 21 + ceili(font_bold.get_string_size(digits,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x))
+		star_wallet.draw_rect(Rect2(2,0,w,18),Color("1a1025"))
+		star_wallet.draw_rect(Rect2(3,1,w-2,1),Color("816091"))
+		star_wallet.draw_texture(icon_tex("star_dare"),Vector2(4,2))
+		star_wallet.draw_string(font_bold,Vector2(19,13),digits,HORIZONTAL_ALIGNMENT_CENTER,w-18,12,Color("ffe293")))
+	hud.add_child(star_wallet)
 	tool_btns.quick_sol = mk_btn("정답", toggle_dev_solution, hud)
 	tool_btns.quick_sol.visible = false
 	chip_top = VBoxContainer.new()   # (예전 판 이름 칩 자리: 이제 안 씀)
