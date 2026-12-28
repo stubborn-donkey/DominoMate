@@ -90,4 +90,4 @@ func draw_scene() -> void:
 	c.draw_string(font, Vector2(x0, base), name_line.left(letters), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Color("#fff1d4"), a))
 	if t >= STAMP:
 		var hit := roundf(sin(60 * (t - STAMP)) * 3 * maxf(0., 1. - (t - STAMP) / .15))
-		c.draw_string(font, Vector2(196, 186 + hit), tr("「왕좌까지 와 봐라!」"), HORIZONTAL_ALIGNMENT_CENTER, 264, 16, Color(gold, a))
+		c.draw_string(font, Vector2(196, 178 + hit), tr("「왕좌까지 와 봐라!」"), HORIZONTAL_ALIGNMENT_CENTER, 264, 12, Color(gold, a * .85))

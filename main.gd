@@ -4173,7 +4173,14 @@ func build_title() -> void:
 	name_plate.offset_top = 8
 	name_plate.offset_bottom = 42
 	name_plate.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	# 상자 없이 작은 글씨만. 누를 수 있는 자리는 넓게 둠
+	name_plate.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	name_plate.add_theme_font_size_override("font_size", 12)
+	for box in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		name_plate.add_theme_stylebox_override(box, StyleBoxEmpty.new())
 	name_plate.add_theme_color_override("font_color", Color("#ffe08a"))
+	name_plate.add_theme_color_override("font_outline_color", Color("#140a1a"))
+	name_plate.add_theme_constant_override("outline_size", 4)
 	account.changed.connect(show_name)
 	arena = Arena.new()
 	title.add_child(arena)
