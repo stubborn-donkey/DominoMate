@@ -15,7 +15,7 @@ extends RefCounted
 
 const HEAD := "DM1-"
 # 연쇄 계산(rules.gd의 Sim)이 바뀌어 옛 맵의 결과가 달라질 수 있을 때 1 올려요. tests/arena_code_test.gd 가 알려 줘요.
-const RULES := 1
+const RULES := 2  # 긴 구슬 경로의 40칸 제한 해제
 const W_MIN := 6
 const W_MAX := 13
 const H_MIN := 4
