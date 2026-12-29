@@ -985,10 +985,7 @@ func load_drafts() -> void:
 func note_draft() -> void:
 	if mode != "stage" or phase != "place":
 		return
-	var mine := []
-	for d in map.doms:
-		if not d.get("fixed", false):
-			mine.append([d.x, d.y, int(d.dir), d.p.k, d.p.el])
+	var mine := layout_rows(map.doms)
 	if mine.is_empty():
 		drafts.erase(Rules.level_id(level))
 	else:
@@ -1006,20 +1003,33 @@ func flush_drafts() -> void:
 	if not test_session:
 		SafeFile.write(DRAFT_PATH, var_to_bytes(drafts))
 
-# 저장된 배치를 판에 다시 놓음. 가방에 없는 도미노나 겹치는 칸은 건너뜀
-func restore_draft() -> void:
-	draft_sign = str(map.W, map.H, map.cells, map.enemies, map.balls).hash()
-	var saved = drafts.get(Rules.level_id(level))
-	if not saved is Dictionary or saved.get("sign") != draft_sign:
-		return
+# 적어 둔 배치 [x, y, 방향, 종류, 속성] 들을 판에 다시 놓고 놓은 개수를 돌려줌. 가방에 없는 도미노나 겹치는 칸은 건너뜀
+func place_rows(rows: Array) -> int:
 	var count := 0
-	for row in saved.doms:
+	for row in rows:
 		var k := hand.find_custom(func(p): return p.k == row[3] and p.el == row[4])
 		if k < 0 or dom_at(row[0], row[1]) != null:
 			continue
 		map.doms.append({x = row[0], y = row[1], dir = row[2], p = hand[k]})
 		hand.remove_at(k)
 		count += 1
+	return count
+
+# 내가 놓은 도미노만 적어 둠 (회색 고정 도미노 제외)
+static func layout_rows(doms: Array) -> Array:
+	var rows := []
+	for d in doms:
+		if not d.get("fixed", false):
+			rows.append([d.x, d.y, int(d.dir), d.p.k, d.p.el])
+	return rows
+
+# 저장된 배치를 판에 다시 놓음
+func restore_draft() -> void:
+	draft_sign = str(map.W, map.H, map.cells, map.enemies, map.balls).hash()
+	var saved = drafts.get(Rules.level_id(level))
+	if not saved is Dictionary or saved.get("sign") != draft_sign:
+		return
+	var count := place_rows(saved.doms)
 	if count == 0:
 		return
 	first_light_pending = false
@@ -1340,6 +1350,19 @@ func retry() -> void:
 	save_run("stage")
 	if not hint_list.is_empty():
 		show_hint()
+	ui()
+
+# 고쳐서 하기: 다시 하기와 같지만, 방금 민 배치를 그대로 놓아 두어 틀린 곳만 고치면 됨 (값도 다시 하기와 같음)
+func retry_kept() -> void:
+	var rows := layout_rows(pre_push.get("doms", []))
+	retry()
+	if place_rows(rows) == 0:
+		return
+	note_draft()
+	board.build_dynamic()
+	settle_board()
+	if mode == "stage":   # 도전 모드는 코인이 얼마 빠졌는지 알리는 글을 남겨 둠
+		say("앞서 놓은 배치 그대로")
 	ui()
 
 func dom_at(x: int, y: int):

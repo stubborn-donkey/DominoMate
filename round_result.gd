@@ -73,7 +73,7 @@ func accept_round():
 
 func retry_round():
 	g.res_panel.hide()
-	g.retry()
+	g.retry_kept()
 
 func inspect_board():
 	g.res_hidden = true

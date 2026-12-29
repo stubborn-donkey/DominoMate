@@ -124,9 +124,13 @@ func fail_actions() -> void:
 	if with_skip:
 		skip_btn = game.menu_btn("건너뛰기", true, func(): leave(func(): game.skip_stage(last_pointer)), actions)
 		place(skip_btn, 139, 217, third, 34)
-	var again: Button = game.menu_btn("재도전", false, func(): leave(game.retry), actions)
-	again.set_meta("action_sfx", true)
-	place(again, 17, 173, 178, 39)
+	# 아깝게 틀렸을 때는 놓은 배치에서 이어 고치고, 아예 다르게 풀 때는 빈 판에서 시작
+	var fix: Button = game.menu_btn("고쳐서 하기", false, func(): leave(game.retry_kept), actions)
+	var fresh: Button = game.menu_btn("처음부터", true, func(): leave(game.retry), actions)
+	for btn in [fix, fresh]:
+		btn.set_meta("action_sfx", true)
+	place(fix, 17, 173, 106, 39)
+	place(fresh, 127, 173, 68, 39)
 
 func place(btn: Button, x: int, y: int, w: int, h: int) -> void:
 	btn.position = Vector2(x, y)
