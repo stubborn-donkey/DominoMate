@@ -66,7 +66,7 @@ static func describe(m: Dictionary, o: Dictionary) -> Dictionary:
 				for l in lines:
 					var point := Vector2i(l.x2,l.y2)
 					if point.distance_squared_to(door)==1 and tile(m,point)=="f":
-						s.text=Rules.tl("두 칸 도미노로 열린 문을 넘어 봐")
+						s.text=Rules.tl("2칸 도미노는 한 칸 건너뛰어 쳐, 문을 넘어 봐")
 						s.key="big|"
 						break
 			elif door in s.track:

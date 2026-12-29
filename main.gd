@@ -147,6 +147,8 @@ var push_btn: Button
 var side: PanelContainer
 var side_btn: Button
 var cam_btn: Button
+var push_hint: Control   # 튜토리얼 PUSH 강조 (금빛 테두리 + 큰 화살표)
+var push_focus_frame := -100
 var whole_btn: Button   # 연쇄 중 전체 보기 ↔ 따라가기 (오른쪽 아래)
 var cam_box: VBoxContainer   # 판 오른쪽 아래에 떠 있는 시점 버튼들
 var bag_list: GridContainer
@@ -4997,6 +4999,17 @@ func chain_focus(at: float):
 			var p = board.enemy_pos(e, at, true)
 			sum += Vector3(p.x + 0.5, 0.4, p.y + 0.5) * 1.5
 			n += 1.5
+	# 쪼개져 날아가는 비숍·나이트 조각도 따라감 (나이트 L자 끝이 화면 밖으로 늦게 들어오던 것)
+	for e in map.enemies:
+		if e.get("fmode", "") != "split" or not e.has("ftc"):
+			continue
+		var t0: float = e.ftc - 0.45
+		if at >= t0 - 0.1 and at < e.ftc + 0.6:
+			var q := clampf((at - t0) / 0.45, 0.0, 1.0)
+			for hf in e.fhalves:
+				var to: Vector2 = hf.to
+				sum += Vector3(e.x + 0.5 + to.x * q, 0.4, e.y + 0.5 + to.y * q) * 1.5
+				n += 1.5
 	# 굴러가는 구슬도 따라감 (굴러가는 동안 + 멈춘 뒤 조금)
 	for i in map.balls.size():
 		var b: Dictionary = map.balls[i]
@@ -5081,6 +5094,13 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	# 결과 창: 오른쪽에 세로로 (아래 줄 위)
 	push_btn.disabled = phase != "place"
 	dock.update_push(push_ready())
+	# 튜토리얼 안내가 "이제 밀기"를 가리키면(guide_push) PUSH 둘레에 금빛 테두리 + 큰 화살표
+	push_hint.visible = Engine.get_process_frames() - push_focus_frame <= 2 and dock.visible and phase == "place"
+	if push_hint.visible:
+		var pr := push_btn.get_global_rect().grow(3)
+		push_hint.position = pr.position - Vector2(0, 30)
+		push_hint.size = pr.size + Vector2(0, 30)
+		push_hint.queue_redraw()
 	var rv := res_panel.visible and not res_hidden
 	res_k = lerpf(res_k, 1.0 if rv else 0.0, 1.0 - exp(-delta * 12.0))
 	res_panel.size = Vector2(SIDE_W, vp.y)
@@ -5109,7 +5129,7 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	if animating and follow and cam_man == null:
 		var fc = chain_focus(at)
 		if fc != null:
-			anim.focus = fc if anim.focus == null else anim.focus.lerp(fc, 1.0 - exp(-delta * 3.0))
+			anim.focus = fc if anim.focus == null else anim.focus.lerp(fc, 1.0 - exp(-delta * 5.0))   # 3 → 5: 연쇄를 더 바짝 따라감
 		if anim.last_kill != null and at > anim.last_kill - 0.05:
 			# 전멸: 마지막으로 쓰러뜨린 적을 화면 가운데로
 			tgt = {size = CHAIN_SIZE * 1.15, focus = anim.last_kill_pos, off = Vector2.ZERO}
@@ -5258,10 +5278,7 @@ func guide_caption(txt: String) -> void:
 	overlay.draw_string(font_bold,Vector2(x,25),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("fff2ce"))
 
 func guide_push() -> void:
-	var rect := push_btn.get_global_rect()
-	var target := rect.get_center().round()
-	var sy := rect.position.y - 23 + roundf(3*sin(clock*.0063))
-	for j in 6: overlay.draw_rect(Rect2(target.x-7+j,sy+j*2,15-2*j,2),Color("ffdc61"))
+	push_focus_frame = Engine.get_process_frames()   # 그림은 push_hint 가 PUSH 위에 그림 (아래 줄보다 위에 보이게)
 
 func draw_first_guide() -> void:
 	var step := first_step()
@@ -6163,6 +6180,24 @@ func build_ui() -> void:
 	whole_btn.visible = false
 	ui_root.add_child(whole_btn)
 	push_btn = mk_btn("", try_push, dock)
+	# 튜토리얼에서 다 쓰러뜨릴 배치가 되면 PUSH 위에서 통통 튀는 금색 화살표
+	push_hint = Control.new()
+	push_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	push_hint.visible = false
+	push_hint.draw.connect(func():
+		var ink := Color("#211428")
+		var gold := Color("#ffda68")
+		var t := Time.get_ticks_msec()
+		var a := 0.55 + 0.45 * sin(t / 140.0)
+		var r := Rect2(Vector2(0, 30), push_hint.size - Vector2(0, 30))
+		push_hint.draw_rect(r.grow(1), Color(ink, 0.8), false, 2.0)
+		push_hint.draw_rect(r, Color(gold, a), false, 2.0)
+		# 통통 튀는 큰 화살표 (버튼 가운데 위)
+		var cx := roundf(r.get_center().x)
+		var y := 2.0 + roundf(absf(sin(t / 170.0)) * 6.0)
+		push_hint.draw_colored_polygon(PackedVector2Array([Vector2(cx - 6, y), Vector2(cx + 6, y), Vector2(cx + 6, y + 9), Vector2(cx + 12, y + 9), Vector2(cx, y + 22), Vector2(cx - 12, y + 9), Vector2(cx - 6, y + 9)]), ink)
+		push_hint.draw_colored_polygon(PackedVector2Array([Vector2(cx - 4, y + 1), Vector2(cx + 4, y + 1), Vector2(cx + 4, y + 10), Vector2(cx + 9, y + 10), Vector2(cx, y + 19), Vector2(cx - 9, y + 10), Vector2(cx - 4, y + 10)]), gold))
+	ui_root.add_child(push_hint)
 	push_btn.tooltip_text = "도미노 밀기"
 	push_btn.accessibility_name = "도미노 밀기"
 	dock.setup(font_bold, chip_grid, push_btn)

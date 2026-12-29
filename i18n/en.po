@@ -1831,8 +1831,8 @@ msgstr "Continue behind the pawn."
 msgid "구슬이 폰 쪽으로 굴러가게 해 봐"
 msgstr "Roll the ball toward the pawn."
 
-msgid "두 칸 도미노로 열린 문을 넘어 봐"
-msgstr "Bridge the door with a long domino."
+msgid "2칸 도미노는 한 칸 건너뛰어 쳐, 문을 넘어 봐"
+msgstr "2-tile dominoes skip a tile. Bridge the door."
 
 msgid "문 너머로 구슬을 이어 받아 봐"
 msgstr "Catch the ball beyond the door."
@@ -2758,3 +2758,9 @@ msgstr "Report Map"
 
 msgid "이상한 맵이나 나쁜 이름 신고\n내 목록에서도 사라짐"
 msgstr "Report a bad map or name\nIt also leaves your list"
+
+msgid "감수"
+msgstr "Reviewed by"
+
+msgid "녀허"
+msgstr "녀허"

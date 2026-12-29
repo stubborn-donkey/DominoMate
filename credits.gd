@@ -70,6 +70,7 @@ func line(parent: Node, text: String, col: Color) -> void:
 func people() -> Array:
 	return [
 		["Domino Mate", "STUBBORN DONKEY"],
+		[tr("감수"), "녀허"],
 		[tr("소리"), "Pixabay\n" + ", ".join(SOUND_MAKERS)],
 		[tr("글꼴"), "Galmuri, Lee Minseo (quiple)"],
 		[tr("게임 엔진"), "Godot Engine"],
