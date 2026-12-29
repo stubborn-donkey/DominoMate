@@ -115,24 +115,13 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	replay_btn = plain("다시보기", func(): leave(game.replay))
 	advance(0.0)
 
-# 여러 번 실패한 판에는 아랫줄에 건너뛰기까지 세 칸
+# 아랫줄은 목록 한 칸, 여러 번 실패한 판에는 건너뛰기까지 두 칸 (다시보기는 깼을 때처럼 화면 위)
 func fail_actions() -> void:
 	var with_skip: bool = game.stage_skip_ready()
-	var row: Array[Button] = [
-		game.menu_btn("목록", true, func(): leave(show_list), actions),
-		game.menu_btn("다시보기", true, func(): leave(game.replay), actions)]
+	place(game.menu_btn("목록", true, func(): leave(show_list), actions), 17, 217, 86 if with_skip else 178, 34)
 	if with_skip:
 		skip_btn = game.menu_btn("건너뛰기", true, func(): leave(func(): game.skip_stage(last_pointer)), actions)
-		row.append(skip_btn)
-	# 세 칸일 때는 글 양옆 여백을 줄여야 세 칸의 폭과 간격이 똑같아짐
-	for i in row.size():
-		if with_skip:
-			for state in ["normal", "hover", "pressed"]:
-				var face: StyleBox = row[i].get_theme_stylebox(state).duplicate()
-				face.content_margin_left = 2
-				face.content_margin_right = 2
-				row[i].add_theme_stylebox_override(state, face)
-		place(row[i], 17 + i * (61 if with_skip else 92), 217, 56 if with_skip else 86, 34)
+		place(skip_btn, 109, 217, 86, 34)
 	# 아깝게 틀렸을 때는 놓은 배치에서 이어 고치고, 아예 다르게 풀 때는 빈 판에서 시작
 	var fix: Button = game.menu_btn("이어하기", false, func(): leave(game.retry_kept), actions)
 	var fresh: Button = game.menu_btn("처음부터", true, func(): leave(game.retry), actions)
@@ -230,7 +219,7 @@ func advance(delta: float) -> void:
 	actions.visible = not inspecting
 	inspect_btn.visible = failed or t >= READY
 	inspect_btn.position = Vector2(3,3)
-	replay_btn.visible = not failed and not inspecting and t >= READY
+	replay_btn.visible = not inspecting and (failed or t >= READY)
 	replay_btn.position = Vector2(size.x - 298, 3)
 	var beat := start_at + t * 1.92
 	if not failed and delta < 1.0:
