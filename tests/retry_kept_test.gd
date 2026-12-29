@@ -1,5 +1,5 @@
 extends SceneTree
-# 실패한 뒤 "고쳐서 하기"가 놓은 배치를 그대로 되살리는지
+# 실패한 뒤 "이어하기"가 놓은 배치를 그대로 되살리는지
 var g
 var bad := 0
 
@@ -40,7 +40,7 @@ func _initialize() -> void:
 		g.logo_layer.queue_free()
 		g.logo_layer = null
 	g.tele.enabled = false
-	# 모든 스테이지: 정답에서 마지막 하나만 틀리게 놓고 민 뒤, 고쳐서 하기 → 그 하나만 고치면 깨짐
+	# 모든 스테이지: 정답에서 마지막 하나만 틀리게 놓고 민 뒤, 이어하기 → 그 하나만 고치면 깨짐
 	var broken := []
 	var tested := 0
 	for i in Rules.LEVELS.size():
@@ -56,7 +56,7 @@ func _initialize() -> void:
 		if g.stage_result == null or not g.stage_result.failed: continue
 		tested += 1
 		if i == 14: await shot("1-fail")
-		button(g.stage_result, "고쳐서 하기").pressed.emit()
+		button(g.stage_result, "이어하기").pressed.emit()
 		await frames(2)
 		var same: bool = g.layout_rows(g.map.doms) == want and g.hand.size() == bag and g.phase == "place"
 		same = same and not g.map.doms.any(func(d): return d.get("fell", false)) and g.kills == 0

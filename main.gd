@@ -1352,7 +1352,7 @@ func retry() -> void:
 		show_hint()
 	ui()
 
-# 고쳐서 하기: 다시 하기와 같지만, 방금 민 배치를 그대로 놓아 두어 틀린 곳만 고치면 됨 (값도 다시 하기와 같음)
+# 이어하기: 다시 하기와 같지만, 방금 민 배치를 그대로 놓아 두어 틀린 곳만 고치면 됨 (값도 다시 하기와 같음)
 func retry_kept() -> void:
 	var rows := layout_rows(pre_push.get("doms", []))
 	retry()

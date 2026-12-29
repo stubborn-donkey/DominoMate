@@ -2759,8 +2759,5 @@ msgstr "Report Map"
 msgid "이상한 맵이나 나쁜 이름 신고\n내 목록에서도 사라짐"
 msgstr "Report a bad map or name\nIt also leaves your list"
 
-msgid "고쳐서 하기"
-msgstr "Fix and Retry"
-
 msgid "처음부터"
 msgstr "Start Over"
