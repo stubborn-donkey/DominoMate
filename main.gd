@@ -1089,7 +1089,10 @@ func lv_stat(i: int) -> Dictionary:
 	return st
 
 func play_clock_on() -> bool:
-	return not arrival and visit_on and screen == "" and not play_away and not paused and not replaying \
+	return visit_on and clock_running()
+
+func clock_running() -> bool:
+	return not arrival and screen == "" and not play_away and not paused and not replaying \
 		and not side_open and not help.visible and stage_result == null and phase in ["place", "anim"]
 
 func tick_play_clock(delta: float) -> void:
@@ -1135,6 +1138,7 @@ func tele_push() -> void:
 	push_try_sec = int(try_ms / 1000.0)
 	pushed_this_try = true
 	if mode == "stage": lv_stat(level).pushes += 1
+	if mode == "arena": arena.record.push(BoardRecord.layout(map.doms).size())
 	if not visit_on: return
 	update_record()
 	BoardRecord.attempt(record,push_try_sec,BoardRecord.layout(map.doms),true)
@@ -1167,6 +1171,7 @@ func finish_record() -> void:
 	record = {}
 
 func tele_visit_end(reason: String) -> void:
+	if arena: arena.record.finish()
 	if not visit_on: return
 	if record.mode == "challenge" and reason == "menu":
 		save_play_time()
@@ -1939,7 +1944,9 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		clear_board_input()
 		flush_drafts()
-		if arena: arena.flush()
+		if arena:
+			arena.flush()
+			arena.record.checkpoint()
 		account.save_now()
 		play_away = true
 		if visit_on:

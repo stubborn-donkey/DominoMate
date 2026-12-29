@@ -23,6 +23,7 @@ var shelves: HBoxContainer
 var scroll: ScrollContainer
 var received := false
 var online := preload("res://arena_online.gd").new()   # 모두의 맵
+var record := preload("res://arena_record.gd").new(self)   # 플레이 기록
 var browsing := false    # 모두의 맵을 보는 중
 var pick := ""           # 모두의 맵에서 고른 맵 번호
 var playing := {}        # 풀고 있는 모두의 맵. 그동안 목록이 바뀌어도 그대로
@@ -41,6 +42,7 @@ func setup(g) -> void:
 	load_maps()
 	add_child(online)
 	online.setup(self)
+	record.recover()
 	online.changed.connect(func(): if browsing and home.visible: refresh())
 	home = Control.new()
 	home.set_anchors_preset(PRESET_FULL_RECT)
@@ -82,8 +84,9 @@ func show_page(n: String) -> void:
 	elif n != "":
 		flush()
 
-func _process(_d: float) -> void:
+func _process(delta: float) -> void:
 	web_field.poll()
+	record.tick(delta)
 	if home.visible and size.x>0:
 		var pad: Vector2 = game.edge_insets
 		if home.offset_left != pad.x or home.offset_right != -pad.y:
@@ -388,6 +391,7 @@ func post() -> void:
 		var why: String = await online.post(e.map)
 		if why == "":
 			e.posted = online.id_of(e.map)
+			record.made(e, "posted")
 			save_soon()
 			if home.visible: refresh()
 		notice("공개 완료" if why == "" else "공개 실패", why if why != "" else "모두의 맵에서 누구나 도전 가능")]])
@@ -432,8 +436,9 @@ func new_map() -> void:
 	var fresh := Code.blank()
 	fresh.things[2 * fresh.W + 1] = {t = "push"}   # 시작 칸은 꼭 필요하니 처음부터 하나 놓아 둠
 	browsing = false
-	maps.push_front({map = fresh, got = false, best = 0})
+	maps.push_front({map = fresh, got = false, best = 0, make = record.BoardRecord.new_id(), steps = []})
 	sel = 0
+	record.made(maps[0], "new")
 	save_soon()
 
 func make_new() -> void:
@@ -623,6 +628,7 @@ func prove(used: Array) -> void:
 	if d.sol.is_empty() or used.size() < d.sol.size():
 		d.sol = used.duplicate(true)
 		save_soon()
+	record.made(maps[sel], "proven")
 	editor.refresh()
 
 func share() -> void:
@@ -675,6 +681,7 @@ func start(from_editor: bool) -> void:
 	game.dock.arena = {title = title_of(d), theme = d.theme}
 	game.dock.enter_stage(0, game.groups().size())
 	game.begin_map("")
+	if not from_editor: record.start(chosen())
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:
@@ -694,6 +701,7 @@ func finish() -> void:
 	game.ui()
 	var alive: int = game.map.enemies.filter(func(e): return not e.get("dead", false)).size()
 	var used := placed_now(game.pre_push)
+	record.settle(alive == 0, used.size())
 	if sandbox and (alive > 0 or game.map.enemies.is_empty()):
 		var fell: int = game.map.doms.filter(func(q): return q.get("fell", false)).size()
 		return game.show_modal(tr("남은 적 %d") % alive if alive else "밀어 보기", tr("넘어진 도미노 %d개") % fell,

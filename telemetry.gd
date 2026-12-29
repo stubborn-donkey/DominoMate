@@ -173,7 +173,7 @@ func flush() -> void:
 # 대기열과 GA는 원래 초를 유지하고 Firestore에 보내는 판 기록만 한국 시각으로 표시한다.
 func firestore_fields(event: Dictionary) -> Dictionary:
 	var fields := to_fields(event)
-	if event.get("name") in ["board","web_stall"]:
+	if event.get("name") in ["board","web_stall","arena_play","arena_make"]:
 		# 변경 전 저장한 판을 이어하거나 대기열에서 재전송할 때도 같은 형식을 쓴다.
 		fields.erase("theme")
 		fields.erase("stage_name")
