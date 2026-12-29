@@ -180,16 +180,17 @@ static func trim(b:Button,primary:bool):
 			b.draw_rect(Rect2(x-2,h/2-2+off,5,5),Color("ae3721"))
 			b.draw_rect(Rect2(x-1,h/2-2+off,2,2),light)
 
-# 네 장의 카드 안쪽은 94 × 84. 같은 성을 서로 다른 시간대에서 본다.
+# 카드 그림은 높이 84에 폭 94부터 확장. 같은 성을 서로 다른 시간대에서 본다.
 func workshop():
-	box(0,0,94,84,"122432")
+	var extra := floori((size.x-94)/2)
+	box(-extra,0,96+2*extra,84,"122432")
 	for j in 6:
-		box(0,10*j,94,10,["122432","163142","184354","216368","338778","6bb389"][j])
-	for x in range(5,94,12):
+		box(-extra,10*j,96+2*extra,10,["122432","163142","184354","216368","338778","6bb389"][j])
+	for x in range(-43,142,12):
 		box(x,0,1,57,"93ffdc22")
 	for y in range(6,57,12):
-		box(0,y,94,1,"93ffdc22")
-	for side in [0,80]:
+		box(-extra,y,96+2*extra,1,"93ffdc22")
+	for side in [-extra,80+extra]:
 		box(side,23,14,38,"183540")
 		for i in 3: box(side+5*i,20,4,5,"183540")
 		box(side+5,29,3,7,"ffc568")
@@ -214,11 +215,12 @@ func workshop():
 	box(43,61,8,2,"66eacd")
 
 func calendar():
-	box(0,0,94,84,"251f41")
+	var extra := floori((size.x-94)/2)
+	box(-extra,0,96+2*extra,84,"251f41")
 	for j in 5:
-		box(0,12*j,94,12,["211d3b","322955","51417b","805990","d38288"][j])
+		box(-extra,12*j,96+2*extra,12,["211d3b","322955","51417b","805990","d38288"][j])
 	for i in 15: box((i*27+5)%94,(i*13+3)%48,2,1,"ffe9ac")
-	for x in [0,78]:
+	for x in [-extra,78+extra]:
 		box(x,39,16,27,"382c56")
 		for j in 3: box(x+6*j,36,4,5,"382c56")
 		box(x+6,44,3,6,"f9b87d")
@@ -241,6 +243,8 @@ func calendar():
 	draw_texture_rect(star,Rect2(35,34,24,22),false)
 
 func _draw():
+	if scene in [Scene.WORKSHOP,Scene.CALENDAR]:
+		draw_set_transform(Vector2(floorf((size.x-94)/2),0))
 	if scene==Scene.WORKSHOP:
 		workshop()
 		return
@@ -254,6 +258,8 @@ func _draw():
 	panorama()
 
 func draw_lights():
+	if scene in [Scene.WORKSHOP,Scene.CALENDAR]:
+		lights.draw_set_transform(Vector2(floorf((size.x-94)/2),0))
 	if scene==Scene.WORKSHOP:
 		var y := 23 + roundi(2*sin(tick*TAU/24))
 		lights.draw_texture_rect_region(CASCADE,Rect2(39,y,16,26),Rect2(31,38,22,36))

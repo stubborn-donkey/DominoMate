@@ -83,6 +83,7 @@ var menu_box: Control
 var intro_box: Control
 var intro_player: VideoStreamPlayer
 var modes_box: Control
+var modes_content := Control.new()
 var mode_cards: Array[Control] = []
 var mode_entry: Tween
 var themes_box: Control  # 테마 고르기 화면
@@ -2279,8 +2280,10 @@ func show_screen(n: String) -> void:
 		curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 전환이 열리는 중에도 건너뛰기
 		intro_player.volume_db = -80.0 if sfx.mute else 0.0
 		intro_player.play()
+		intro_player.paused = tr_t0 >= 0
 	else:
 		intro_player.stop()
+		intro_player.paused = false
 	if n == "levels":
 		refresh_levels()
 	if n == "themes":
@@ -3260,6 +3263,7 @@ func update_curtain() -> void:
 		tr_cb = null
 		cb.call()
 	if q > tr_cover + tr_open:
+		if screen == "intro": intro_player.paused = false
 		tr_t0 = -1.0
 		curtain.visible = false
 		curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4170,6 +4174,19 @@ func build_title() -> void:
 	cinema.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cinema.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	intro_box.add_child(cinema)
+	# 원본은 모두 보이고 남는 공간만 같은 장면의 색으로 채운다.
+	var surround := TextureRect.new()
+	surround.texture = intro_player.get_video_texture()
+	surround.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	surround.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	surround.set_anchors_preset(Control.PRESET_FULL_RECT)
+	surround.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tint := ShaderMaterial.new()
+	tint.shader = preload("res://intro_fill.gdshader")
+	surround.material = tint
+	intro_box.add_child(surround)
+	intro_box.resized.connect(func():
+		surround.visible = absf(intro_box.size.x - intro_box.size.y * 16.0 / 9.0) > 1.0)
 	var frame := AspectRatioContainer.new()
 	frame.ratio = 16.0 / 9.0
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4189,19 +4206,23 @@ func build_title() -> void:
 	skip.offset_left = -104
 	skip.offset_top = -26
 	intro_box.add_child(skip)
-	# --- 모드 고르기: 화면을 좌우 두 칸으로 ---
+	# --- 모드 고르기 ---
 	modes_box = Control.new()
 	modes_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.add_child(modes_box)
 	selection_backdrop(modes_box)
+	modes_content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modes_box.add_child(modes_content)
 	var mcc := CenterContainer.new()   # 네 칸을 가운데에 모아, 둘레로 배경 그림이 보이게
 	mcc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mcc.offset_top = 32
 	mcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	modes_box.add_child(mcc)
+	modes_content.add_child(mcc)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 6)
 	mcc.add_child(hb)
+	mcc.resized.connect(fit_modes.bind(mcc,hb))
+	fit_modes(mcc,hb)
 	mode_card(hb, "스테이지", "퍼즐을 풀고\n별 모으기", [
 		"적을 모두 쓰러뜨리면 별 1개",
 		"힌트 없이 첫 시도에 성공하면 별 +1",
@@ -4216,8 +4237,8 @@ func build_title() -> void:
 	], open_challenge, "challenge")
 	mode_card(hb, "메이트 아레나", "맵을 만들어\n코드로 교환", [], open_arena, "arena")
 	mode_card(hb, "데일리 메이트", "하루 한 판\n새로운 퍼즐", [], open_daily, "daily")
-	selection_header(modes_box,"모드 선택","처음 화면","menu")
-	name_plate = menu_btn("", true, open_account.bind("account"), modes_box)
+	selection_header(modes_content,"모드 선택","처음 화면","menu")
+	name_plate = menu_btn("", true, open_account.bind("account"), modes_content)
 	name_plate.anchor_left = 1.0
 	name_plate.anchor_right = 1.0
 	name_plate.offset_left = -156
@@ -4393,6 +4414,12 @@ func show_mode_guide(key: String, lines: Array, enter := Callable()) -> void:
 	guide.present(self, key, lines, enter.is_valid(), confirm)
 	modal.show()
 
+func fit_modes(area: Control, row: HBoxContainer) -> void:
+	# 16:9에서는 원래 폭을 유지하고 긴 화면에서는 그림과 터치 영역을 함께 넓힌다.
+	var width := minf(area.size.x - 22, 782)
+	row.custom_minimum_size.x = maxf(width,0)
+	row.add_theme_constant_override("separation",clampi(roundi((width-458)/30)+6,6,14))
+
 # 모드 칸의 그림. art/modes/이름.png (94×84, stage·challenge·arena·daily) 를 넣으면 그 그림을 씀
 func mode_art(rec: String) -> Control:
 	var frame := Control.new()
@@ -4406,11 +4433,12 @@ func mode_art(rec: String) -> Control:
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(pic)
+		pic.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_KEEP_SIZE)
 	else:
 		var scenes := {"stage": CourtArt.Scene.ROAD, "challenge": CourtArt.Scene.THRONE,
 			"arena": CourtArt.Scene.WORKSHOP, "daily": CourtArt.Scene.CALENDAR}
 		var art := CourtArt.new(scenes[rec], icon_tex("star"))
-		art.size = frame.custom_minimum_size
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
 		frame.add_child(art)
 	return frame
 
@@ -4424,6 +4452,7 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	pc.custom_minimum_size = Vector2(110, 198)
 	# 고정된 칸은 등장 중에도 최종 위치에서 선택할 수 있다.
 	var slot := Control.new()
+	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(slot)
 	slot.add_child(pc)
 	pc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -4996,6 +5025,11 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 		edge_insets = lateral_insets(DisplayServer.get_display_safe_area(), get_viewport().get_screen_transform(), vp.x)
 	var left := edge_insets.x
 	var right := edge_insets.y
+	if modes_box.visible:
+		var spare_width := maxf(0, vp.x - 480)
+		var ratio := minf(1, spare_width / maxf(1,left+right))
+		modes_content.offset_left = floorf(left * ratio)
+		modes_content.offset_right = -floorf(right * ratio)
 	rail.position.x = left
 	pause_btn.position.x = vp.x - right - 28
 	var k := 1.0 - exp(-delta * 5.0)

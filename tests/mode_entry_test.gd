@@ -19,7 +19,14 @@ func run() -> void:
 	if game.logo_layer: game.leave_logo()
 	game.show_screen("menu")
 	for i in 30: await process_frame
-	game.show_screen("intro")
+	game.start_game()
+	for i in 20: await process_frame
+	assert(game.screen == "intro" and game.intro_player.paused)
+	for i in 13: await process_frame
+	assert(not game.intro_player.paused and game.intro_player.is_playing())
+	var video := game.intro_player.get_global_rect() as Rect2
+	assert(root.get_visible_rect().grow(1).encloses(video))
+	assert(absf(video.size.x - video.size.y*16/9) < 2)
 	game.intro_done()
 	for i in 18: await process_frame
 	var cards = game.mode_cards
@@ -27,6 +34,11 @@ func run() -> void:
 	for i in 20: await process_frame
 	for card in cards:
 		assert(card.position.y == 0 and card.modulate.a == 1)
+	var first := cards[0].get_global_rect() as Rect2
+	var last := cards[-1].get_global_rect() as Rect2
+	var width := root.get_visible_rect().size.x
+	assert(first.position.x >= 0 and last.end.x <= width)
+	assert(absf(last.end.x - first.position.x - minf(width-22,782)) <= 2)
 	game.show_screen("themes")
 	game.show_screen("modes")
 	assert(game.mode_entry == null)
