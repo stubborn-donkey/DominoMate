@@ -403,6 +403,9 @@ func hand_of(s: Array) -> Array:
 	return h
 
 func _init() -> void:
+	main()
+
+func main() -> void:   # tests/weekly_mine.gd 가 바꿔 씀
 	var a := OS.get_cmdline_user_args()
 	var s0 := int(a[0])
 	var cnt := int(a[1])

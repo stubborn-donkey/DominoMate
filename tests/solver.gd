@@ -7,6 +7,7 @@ extends RefCounted
 
 var m: Dictionary
 var nodes := 0
+var hp_left := 0     # 마지막 probe 뒤에 남은 말 체력 합 (tests/weekly_mine.gd 가 씀)
 var seen := {}
 var limit_nodes := 3000000
 var have := {}   # 가방: "n", "big", "n:water" 같은 종류 → 개수
@@ -47,9 +48,11 @@ func probe(placed: Array) -> Array:
 		if not s.fallen.has(i):
 			return [false, [], true]
 	var win := true
+	hp_left = 0
 	for v in s.hp:
 		if v > 0:
 			win = false
+			hp_left += v
 	var occ := {}
 	for d in doms:
 		occ[d.y * m.W + d.x] = true
