@@ -95,7 +95,7 @@ func render():
 				box(237,jewel.y-4,6,8,"ff5858")
 			if f>=44 and f<54:box(0,0,480,220,Color(1,.18,.25,(54-f)*.052))
 			red()
-			line("왕이 저주에 잠겼다.",250,16,smoothstep(9.,23.,f))
+			line("왕관의 세 보석이 흩어지고, 왕이 저주에 잠겼다.",250,16,smoothstep(9.,23.,f))
 		elif f<210:
 			box(0,0,480,220,"22092498")
 			floor_tiles(116)
@@ -110,7 +110,7 @@ func render():
 					var y=132+row*25+6*smoothstep(-5.,0.,age)
 					unit([[1,3,2,1],[4,1,2,1],[2,1,1,3]][row][abs(j if j>=0 else -1-j)%4],x,y,1.4+row*.38,age,.66+row*.17)
 			red()
-			line("왕국의 모든 군대가 적이 되었다.",250,16,smoothstep(102.,115.,f))
+			line("보석을 지키는 말들이 모두 적이 되었다.",250,16,smoothstep(102.,115.,f))
 		else:
 			box(0,0,480,220,"1f1021c0")
 			floor_tiles(126)

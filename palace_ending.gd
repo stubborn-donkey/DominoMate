@@ -265,3 +265,9 @@ func overlay() -> void:
 		top.draw_rect(Rect2(-top.position, size), Color(1, .95, .75, smoothstep(52., 61., frame)*(1.-smoothstep(63., 80., frame))))
 	if frame>=306:
 		top.draw_rect(Rect2(-top.position, size), Color(.026, .016, .045, smoothstep(306., 346., frame)*(1.-smoothstep(362., 388., frame))))
+	# 어두워진 화면에 아버지(저주가 풀린 왕)의 한마디
+	if frame>=300 and frame<366:
+		var a = smoothstep(300., 316., frame)*(1.-smoothstep(354., 366., frame))
+		var said: String = tr("「돌아왔구나, 내 아이야.」")
+		top.draw_string(game.font_bold, Vector2(-top.position.x, 244+round((1-a)*5)), said, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("ffe8a3", a))
+		top.draw_string(game.font_bold, Vector2(-top.position.x, 262), tr("저주가 풀리고, 아버지가 돌아왔다"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color("d9c39a", a*smoothstep(318., 330., frame)))

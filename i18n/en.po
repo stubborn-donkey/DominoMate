@@ -1741,11 +1741,11 @@ msgstr "Stage stars stay unchanged"
 msgid "%s 개방"
 msgstr "%s unlocked"
 
-msgid "왕이 저주에 잠겼다."
-msgstr "A curse fell upon the king."
+msgid "왕관의 세 보석이 흩어지고, 왕이 저주에 잠겼다."
+msgstr "The crown's gems scattered. The king was cursed."
 
-msgid "왕국의 모든 군대가 적이 되었다."
-msgstr "The entire royal army turned against us."
+msgid "보석을 지키는 말들이 모두 적이 되었다."
+msgstr "The pieces guarding the gems turned against us."
 
 msgid "「아버지…」"
 msgstr "Father…"
@@ -2848,3 +2848,48 @@ msgstr "Warm Ground"
 
 msgid "작은 불씨"
 msgstr "Small Ember"
+
+msgid "「돌아왔구나, 내 아이야.」"
+msgstr "\"You came back, my child.\""
+
+msgid "저주가 풀리고, 아버지가 돌아왔다"
+msgstr "The curse lifted. Father came home."
+
+msgid "계속"
+msgstr "Continue"
+
+msgid "푸른 보석을 되찾음"
+msgstr "Blue gem recovered"
+
+msgid "성채의 왕이 지키던 아버지 왕관의 보석"
+msgstr "Father's crown gem, kept by the Citadel King."
+
+msgid "다음 땅: 물에 잠긴 연못"
+msgstr "Next: the flooded pond"
+
+msgid "노란 보석을 되찾음"
+msgstr "Yellow gem recovered"
+
+msgid "연못의 왕이 지키던 두 번째 보석"
+msgstr "The second gem, kept by the Pond King."
+
+msgid "다음 땅: 불빛이 꺼진 공장"
+msgstr "Next: the dark factory"
+
+msgid "붉은 보석을 되찾음"
+msgstr "Red gem recovered"
+
+msgid "전기 군주가 지키던 마지막 보석"
+msgstr "The last gem, kept by the Volt Lord."
+
+msgid "다음 땅: 끓어오르는 용암"
+msgstr "Next: the boiling lava"
+
+msgid "왕궁 열쇠를 얻음"
+msgstr "Palace key obtained"
+
+msgid "세 보석이 모두 모임"
+msgstr "All three gems are back."
+
+msgid "다음: 아버지가 기다리는 왕궁"
+msgstr "Next: the palace, where Father waits"
