@@ -1021,9 +1021,6 @@ msgstr "Follow chain"
 msgid "도미노 밀기"
 msgstr "Push the dominoes"
 
-msgid "◀ 결과"
-msgstr "◀ Result"
-
 msgid "켜짐"
 msgstr "On"
 
@@ -1255,14 +1252,11 @@ msgstr "Heal +%d"
 msgid "전멸 보너스 2코인"
 msgstr "Full clear: +2 coins"
 
-msgid "무료 재도전"
-msgstr "Free Retry"
+msgid " 코인 %d"
+msgstr ", %d coins"
 
-msgid "재도전       "
-msgstr "Retry       "
-
-msgid "재도전 코인 %d"
-msgstr "Retry, %d coins"
+msgid ", 무료"
+msgstr ", free"
 
 msgid "판 보기"
 msgstr "View Board"

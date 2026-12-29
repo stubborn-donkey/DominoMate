@@ -139,7 +139,7 @@ func check_widths() -> void:
 		if line.contains("show_modal("):
 			for m in RegEx.create_from_string('"([^"]*[가-힣][^"]*)"').search_all(line):
 				for t in tr(m.get_string(1).c_unescape()).split("\n"): fits("아레나 알림창", t, 262)
-	for t in ["판 보기", "다시보기", "결과 보기", "목록", "재도전", "다시 도전", "처음 화면", "무료 재도전"]: fits("결과 버튼", t, 76)
+	for t in ["판 보기", "다시보기", "결과 보기", "목록", "재도전", "다시 도전", "처음 화면", "이어하기", "처음부터"]: fits("결과 버튼", t, 76)
 	for t in ["남은 도미노는 최대 10개까지 반영", "감점 후 최저 점수는 0점", "최저 점수는 0점"]: fits("점수 설명", t, 201)
 	for L in Rules.LEVELS:
 		if L.get("tm", "") == "tutorial": fits("튜토리얼 안내(한 줄)", L.tip, 368)

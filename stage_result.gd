@@ -111,8 +111,8 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 			action("테마 선택", func(): game.show_screen("themes"), true)
 		else:
 			action("스테이지 목록", show_list, true)
-	inspect_btn = plain("판 보기", toggle_board)
-	replay_btn = plain("다시보기", func(): leave(game.replay))
+	inspect_btn = game.plain_btn("판 보기", toggle_board, self)
+	replay_btn = game.plain_btn("다시보기", func(): leave(game.replay), self)
 	advance(0.0)
 
 # 아랫줄은 목록 한 칸, 여러 번 실패한 판에는 건너뛰기까지 두 칸 (다시보기는 깼을 때처럼 화면 위)
@@ -133,15 +133,6 @@ func fail_actions() -> void:
 func place(btn: Button, x: int, y: int, w: int, h: int) -> void:
 	btn.position = Vector2(x, y)
 	btn.size = Vector2(w, h)
-
-func plain(text: String, cb: Callable) -> Button:
-	var btn: Button = game.mk_btn(text, cb, self)
-	for state in ["normal","pressed","hover"]:
-		btn.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	btn.size = Vector2(76, 34)
-	btn.add_theme_color_override("font_shadow_color", Color("#130e20"))
-	btn.add_theme_constant_override("shadow_offset_y", 1)
-	return btn
 
 func action(text: String, cb: Callable, primary := false) -> void:
 	var index := actions.get_child_count()
