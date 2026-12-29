@@ -160,7 +160,11 @@ func docs() -> String:
 # 내 번호표가 필요한 요청
 func mine(path: String, method: int, fields := {}) -> Dictionary:
 	if not await login(): return {code = 0, data = null}
-	var r := await ask("%s/%s/%s" % [docs(), path, me.uid], method, JSON.stringify({fields = fields}) if not fields.is_empty() else "", ["Authorization: Bearer " + token])
+	return await authed("%s/%s/%s" % [docs(), path, me.uid], method, JSON.stringify({fields = fields}) if not fields.is_empty() else "")
+
+func authed(url: String, method: int, body := "") -> Dictionary:
+	if not await login(): return {code = 0, data = null}
+	var r := await ask(url, method, body, ["Authorization: Bearer " + token])
 	if r.code == 401: token = ""
 	return r
 
@@ -250,6 +254,9 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 	changed.emit()
 	if me.uid != "" and me.uid != uid and not me.google and not me.sent.is_empty():
 		await mine("ranks", HTTPClient.METHOD_DELETE)   # 익명으로 올린 줄이 순위표에 하나 더 남지 않게
+	var posted = null       # 로그인 없이 올린 맵은 구글 계정으로 옮김
+	if me.uid != "" and me.uid != uid and game.arena.maps.any(func(e): return e.get("posted", "") != ""):
+		posted = await game.arena.online.take_down()
 	if me.uid != uid:
 		me.sent = {}
 		me.cloud = 0
@@ -261,6 +268,8 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 		found = true
 		me.sent = values(r.data.fields)
 		me.name = me.sent.name
+	if posted:
+		for id in posted: await game.arena.online.send_code(posted[id], id)
 	var ok := await sync()
 	state = "idle" if ok or r.code in [200, 404] else "error"
 	if found: me.ready = true
@@ -367,7 +376,10 @@ func erase() -> void:
 	if me.uid == "": return forget()
 	state = "busy"
 	changed.emit()
-	var ok := true
+	var ok: bool = await game.arena.online.take_down() != null
+	if ok:
+		for e in game.arena.maps: e.erase("posted")
+		game.arena.save_soon()
 	for path in ["ranks", "saves"]:
 		if ok: ok = (await mine(path, HTTPClient.METHOD_DELETE)).code == 200
 	if ok:

@@ -51,7 +51,9 @@ static func merge_maps(a: Array, b: Array) -> Array:
 	for e in b:
 		var id := var_to_bytes(e.map)
 		if not seen.has(id): out.append(e)
-		elif e.best > 0 and (seen[id].best == 0 or e.best < seen[id].best): seen[id].best = e.best
+		else:
+			if e.best > 0 and (seen[id].best == 0 or e.best < seen[id].best): seen[id].best = e.best
+			if e.has("posted"): seen[id].posted = e.posted
 	return out
 
 static func pack_maps(maps: Array) -> String:

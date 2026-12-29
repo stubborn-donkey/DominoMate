@@ -238,6 +238,8 @@ func run() -> void:
 	game.back_pressed()
 	check(not game.modal.visible and not acc.me.ready, "뒤로 가면 로그인 단추로")
 	acc.state = "google"
+	await process_frame
+	await process_frame
 	await shot("7c_wait")
 	check(game.login_cancel.visible and not game.login_buttons[0].visible, "로그인 창을 기다리는 동안은 취소만")
 	acc.state = "idle"

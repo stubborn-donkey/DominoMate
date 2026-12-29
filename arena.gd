@@ -11,7 +11,7 @@ const PATH := "user://arena.bin"
 const SLOTS := 20        # 내 맵 + 받은 맵
 
 var game
-var maps := []           # [{map, got 받은 맵인지, best 내 가장 적은 도미노 수(0 = 아직)}]
+var maps := []           # [{map, got 받은 맵인지, best 내 가장 적은 도미노 수(0 = 아직), posted 모두의 맵에 올린 번호}]
 var sel := -1            # 목록에서 고른 맵
 var editor: Editor
 var home: Control
@@ -22,6 +22,12 @@ var welcome: HBoxContainer
 var shelves: HBoxContainer
 var scroll: ScrollContainer
 var received := false
+var online := preload("res://arena_online.gd").new()   # 모두의 맵
+var browsing := false    # 모두의 맵을 보는 중
+var pick := ""           # 모두의 맵에서 고른 맵 번호
+var playing := {}        # 풀고 있는 모두의 맵. 그동안 목록이 바뀌어도 그대로
+var done := {}           # 모두의 맵에서 성공한 맵 번호 → 내 가장 적은 도미노 수
+var reported := {}         # 신고해서 안 볼 맵 번호
 const Court = preload("res://court_art.gd")
 var sandbox := false     # 놓아 둔 도미노를 바로 밀어 보는 중
 var save_at := -1.0
@@ -33,6 +39,9 @@ func setup(g) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	load_maps()
+	add_child(online)
+	online.setup(self)
+	online.changed.connect(func(): if browsing and home.visible: refresh())
 	home = Control.new()
 	home.set_anchors_preset(PRESET_FULL_RECT)
 	home.mouse_filter = MOUSE_FILTER_IGNORE
@@ -56,13 +65,14 @@ func guide(enter := Callable()) -> void:
 		"말을 놓고 도미노로 길을 연결",
 		"밀어 보기로 연쇄 확인",
 		"완성 시험으로 전멸 확인 후 공유",
-		"받은 맵은 코드 입력으로 열기"
+		"모두의 맵과 코드로 다른 맵 도전"
 	],enter)
 
 func show_page(n: String) -> void:
 	home.visible = n == "arena"
 	editor.visible = n == "arena_edit"
 	close_ask()
+	playing = {}
 	if n == "arena":
 		refresh()
 	elif n == "arena_edit":
@@ -91,6 +101,8 @@ func load_maps() -> void:
 	var saved = bytes_to_var(r.body) if r.ok and not r.old else null
 	if saved is Dictionary and saved.get("maps") is Array:
 		maps = saved.maps
+		done = saved.get("done", {})
+		reported = saved.get("reported", {})
 
 func save_soon() -> void:
 	save_at = game.clock + 500.0
@@ -100,7 +112,7 @@ func flush() -> void:
 		return
 	save_at = -1.0
 	if not game.test_session:
-		game.SafeFile.write(PATH, var_to_bytes({v = 1, maps = maps}), true)
+		game.SafeFile.write(PATH, var_to_bytes({v = 1, maps = maps, done = done, reported = reported}), true)
 		game.account.save_soon()
 
 # ----- 목록 화면 -----
@@ -130,7 +142,7 @@ func add_intro(parent: Control, build: bool) -> void:
 					Art.box(frame,side_x-10,y+8,21,1,"cd9860")
 					var index: int = editor.keys.find("dom_n_" + ["water","fire","elec"][i] if side_x==19 else "piece_%s_" % ["pawn","rook","knight"][i])
 					Art.stamp(frame, Vector2(side_x-10,y-12),20,index))
-	var line := plain_label(tr("직접 만든 맵을 코드로 공유") if build else tr("친구가 만든 맵에 도전"), "fff1cc")
+	var line := plain_label(tr("직접 만든 맵을 코드로 공유") if build else tr("다른 사람이 만든 맵에 도전"), "fff1cc")
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.add_theme_font_size_override("font_size", 11)
 	parent.add_child(line)
@@ -151,8 +163,14 @@ func build_home() -> void:
 		panel.custom_minimum_size = Vector2(204, 196)
 		welcome.add_child(panel)
 		add_intro(stack,build)
-		var button: Button = game.menu_btn("새 맵 만들기" if build else "코드 입력", not build, make_new if build else ask_code, stack)
-		button.custom_minimum_size.y = 42
+		if build:
+			game.menu_btn("새 맵 만들기", false, make_new, stack).custom_minimum_size.y = 42
+			continue
+		var pair := HBoxContainer.new()
+		stack.add_child(pair)
+		wide(pair, "모두의 맵", true, browse)
+		wide(pair, "코드 입력", true, ask_code)
+		for b in pair.get_children(): b.custom_minimum_size.y = 42
 	var row := HBoxContainer.new()
 	library = row
 	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -196,6 +214,8 @@ func title_of(d: Dictionary) -> String:
 
 # 맵 상태 한 줄: [글, 색]
 func state_of(e: Dictionary) -> Array:
+	if e.has("id"): return [tr("%d명 성공 · %s") % [e.clears, e.author], "8ffadc" if e.best else "e5cfa1"]
+	if e.get("posted", "") != "": return [tr("공개 중"), "ffe293"]
 	if e.got:
 		return [tr("%d개로 성공") % e.best, "8ffadc"] if e.best else [tr("도전 중"), "ffe293"]
 	return [tr("공유 가능"), "8ffadc"] if not e.map.sol.is_empty() else [tr("제작 중"), "c9a78c"]
@@ -208,9 +228,24 @@ func plain_label(t: String, col: String) -> Label:
 
 func switch_shelf(got: bool) -> void:
 	received = got
+	browsing = false
 	sel = maps.find_custom(func(e): return e.got == got)
 	scroll.scroll_vertical = 0
 	refresh()
+
+func browse() -> void:
+	browsing = true
+	scroll.scroll_vertical = 0
+	if not online.fresh() and online.state != "loading": online.load_rows()
+	else: refresh()
+
+# 지금 고른 맵: 모두의 맵에서 골랐으면 그 줄, 아니면 내 보관함의 맵
+func chosen() -> Dictionary:
+	if not playing.is_empty(): return playing
+	if not browsing: return maps[sel]
+	for e in online.rows:
+		if e.id == pick: return e
+	return {}
 
 func manage_map() -> void:
 	game.show_modal("맵 관리", title_of(maps[sel].map), [["취소",game.close_modal], ["삭제",ask_delete]])
@@ -220,50 +255,31 @@ func refresh() -> void:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
-	welcome.visible = maps.is_empty()
-	library.visible = not maps.is_empty()
-	if maps.is_empty():
+	welcome.visible = maps.is_empty() and not browsing
+	library.visible = not welcome.visible
+	if welcome.visible:
 		sel = -1
 		received = false
 		return
 	if sel >= maps.size(): sel = -1
-	if sel < 0: sel = maps.find_custom(func(e): return e.got == received)
+	if sel < 0 and not browsing: sel = maps.find_custom(func(e): return e.got == received)
 	if sel >= 0: received = maps[sel].got
-	for got in [false,true]:
+	for n in 3:   # 내 맵, 받은 맵, 모두의 맵
+		var got := n == 1
+		var on := browsing if n == 2 else not browsing and received == got
 		var count := maps.filter(func(e): return e.got == got).size()
-		var tab: Button = game.mk_btn((tr("받은 맵") if got else tr("내 맵")) + "  " + str(count), switch_shelf.bind(got), shelves)
+		var tab: Button = game.mk_btn("모두의 맵" if n == 2 else (tr("받은 맵") if got else tr("내 맵")) + " " + str(count), browse if n == 2 else switch_shelf.bind(got), shelves)
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		tab.custom_minimum_size.y = 29
 		for st in ["normal","hover","pressed"]:
-			tab.add_theme_stylebox_override(st, game.pix_box(game.JADE if received == got else game.WSLAB))
+			tab.add_theme_stylebox_override(st, game.pix_box(game.JADE if on else game.WSLAB))
+	if browsing: return show_online()
 	for i in maps.size():
 		var e: Dictionary = maps[i]
 		if e.got != received: continue
-		var b: Button = game.mk_btn("", func():
+		add_row(e, i == sel, func():
 			sel = i
-			refresh(), list)
-		b.custom_minimum_size.y = 40
-		b.mouse_filter = MOUSE_FILTER_PASS
-		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, game.pix_box(game.JADE if i == sel else game.WSLAB))
-		b.draw.connect(func(): Art.map(b, Rect2(7,5,56,28),e.map))
-		var name_l := plain_label(title_of(e.map), "fff1cc")
-		name_l.position = Vector2(69, 4)
-		name_l.clip_text = true
-		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		name_l.anchor_right = 1.0
-		name_l.offset_right = -5
-		name_l.add_theme_font_size_override("font_size", 11)
-		b.add_child(name_l)
-		var state := state_of(e)
-		var badge := PanelContainer.new()
-		badge.mouse_filter = MOUSE_FILTER_IGNORE
-		badge.position = Vector2(69,19)
-		badge.add_theme_stylebox_override("panel", game.pix_box(game.WSLAB_D,Vector2(5,1)))
-		var status := plain_label(state[0], state[1])
-		status.add_theme_font_size_override("font_size", 11)
-		badge.add_child(status)
-		b.add_child(badge)
+			refresh())
 	if sel < 0:
 		var empty := plain_label(tr("받은 맵 없음") if received else tr("내 맵 없음"), "e5cfa1")
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -272,7 +288,10 @@ func refresh() -> void:
 		list.add_child(empty)
 		add_intro(side,not received)
 		return
-	var cur: Dictionary = maps[sel]
+	show_card(maps[sel])
+
+# 오른쪽 칸: 고른 맵의 그림과 할 일
+func show_card(cur: Dictionary) -> void:
 	var pic := Control.new()
 	pic.custom_minimum_size = Vector2(170, 92)
 	pic.draw.connect(func(): Art.map(pic, Rect2(Vector2.ZERO, pic.size).grow(-5), cur.map, editor.keys))
@@ -286,16 +305,117 @@ func refresh() -> void:
 	var r2 := HBoxContainer.new()
 	side.add_child(r1)
 	side.add_child(r2)
+	if browsing:
+		wide(r1, "플레이", false, play)
+		wide(r2, "보관", true, keep)
+		if cur.uid == game.account.me.uid: wide(r2, "내리기", true, ask_take_down.bind(cur.id))
+		else: wide(r2, "신고", true, ask_report)
+		return
 	if cur.got:
 		wide(r1, "플레이", false, play)
 	else:
 		wide(r1, "편집", false, func(): game.go(func(): game.show_screen("arena_edit")))
+		if not cur.map.sol.is_empty(): wide(r1, "공개 중" if cur.get("posted", "") != "" else "공개", true, post)
 	if not cur.map.sol.is_empty(): wide(r2, "코드 복사", true, copy_code)
 	var manage: Button = game.menu_btn("관리", true, manage_map, r2)
 	manage.custom_minimum_size = Vector2(65,32)
 	manage.size_flags_horizontal = SIZE_EXPAND_FILL if cur.map.sol.is_empty() else SIZE_FILL
 	for st in ["normal","pressed","hover"]:
 		manage.add_theme_stylebox_override(st,game.pix_box(game.WSLAB_H if st=="hover" else game.WSLAB))
+
+# 목록 한 줄: 작은 맵 그림, 이름, 상태
+func add_row(e: Dictionary, on: bool, tapped: Callable) -> void:
+	var b: Button = game.mk_btn("", tapped, list)
+	b.custom_minimum_size.y = 40
+	b.mouse_filter = MOUSE_FILTER_PASS
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, game.pix_box(game.JADE if on else game.WSLAB))
+	b.draw.connect(func(): Art.map(b, Rect2(7,5,56,28),e.map))
+	var name_l := plain_label(title_of(e.map), "fff1cc")
+	name_l.position = Vector2(69, 4)
+	name_l.clip_text = true
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.anchor_right = 1.0
+	name_l.offset_right = -5
+	name_l.add_theme_font_size_override("font_size", 11)
+	b.add_child(name_l)
+	var state := state_of(e)
+	var badge := PanelContainer.new()
+	badge.mouse_filter = MOUSE_FILTER_IGNORE
+	badge.position = Vector2(69,19)
+	badge.add_theme_stylebox_override("panel", game.pix_box(game.WSLAB_D,Vector2(5,1)))
+	var status := plain_label(state[0], state[1])
+	status.add_theme_font_size_override("font_size", 11)
+	badge.add_child(status)
+	b.add_child(badge)
+	if badge.get_combined_minimum_size().x > 156:   # 긴 닉네임은 줄 끝에서 "…"
+		status.custom_minimum_size.x = 146
+		status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+# ----- 모두의 맵 -----
+func show_online() -> void:
+	if chosen().is_empty(): pick = online.rows[0].id if not online.rows.is_empty() else ""
+	for e in online.rows:
+		add_row(e, e.id == pick, func():
+			pick = e.id
+			refresh())
+	var word := ""
+	if online.state == "loading": word = "맵 불러오는 중"
+	elif online.state == "error": word = "맵 불러오기 실패"
+	elif online.rows.is_empty(): word = "아직 올라온 맵 없음"
+	if word != "":
+		var line := plain_label(tr(word), "e5cfa1")
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		line.custom_minimum_size.y = 60 if online.rows.is_empty() else 24
+		list.add_child(line)
+	if online.state == "error": wide(list, "다시 시도", false, online.load_rows)
+	elif online.state == "ok" and not online.next.is_empty(): wide(list, "더 보기", true, online.load_rows.bind(true))
+	if pick == "": add_intro(side, false)
+	else: show_card(chosen())
+
+func notice(title: String, body: String) -> void:
+	game.show_modal(title, body, [["확인", game.close_modal]])
+
+# 모두의 맵에 올리기. 이미 올렸으면 내릴지 물어봄
+func post() -> void:
+	var e: Dictionary = maps[sel]
+	if e.get("posted", "") != "": return ask_take_down(e.posted)
+	if not Code.proven(e.map): return copy_code()   # 아직 공유 불가 안내
+	game.show_modal("모두의 맵에 공개", tr("%s\n내 닉네임과 함께 모두에게 보임") % title_of(e.map), [["취소", game.close_modal], ["공개", func():
+		game.close_modal()
+		game.show_modal("모두의 맵에 공개", "올리는 중", [])
+		var why: String = await online.post(e.map)
+		if why == "":
+			e.posted = online.id_of(e.map)
+			save_soon()
+			if home.visible: refresh()
+		notice("공개 완료" if why == "" else "공개 실패", why if why != "" else "모두의 맵에서 누구나 도전 가능")]])
+
+func ask_take_down(id: String) -> void:
+	game.show_modal("공개 중인 맵", "모두의 맵에서 내리기\n내 맵은 그대로 보관", [["취소", game.close_modal], ["내리기", func():
+		game.show_modal("공개 중인 맵", "내리는 중", [])
+		var ok: bool = await online.remove(id)
+		if ok:
+			for e in maps:
+				if e.get("posted", "") == id: e.erase("posted")
+			save_soon()
+		if home.visible: refresh()
+		if ok: game.close_modal()
+		else: notice("내리기 실패", "서버 연결 실패 · 다시 시도")]])
+
+func ask_report() -> void:
+	var id := pick
+	game.show_modal("맵 신고", "이상한 맵이나 나쁜 이름 신고\n내 목록에서도 사라짐", [["취소", game.close_modal], ["신고", func():
+		game.close_modal()
+		reported[id] = true
+		save_soon()
+		online.report(id)]])
+
+# 모두의 맵에서 본 맵을 받은 맵에 넣어 둠
+func keep() -> void:
+	if full(): return
+	take_code(Code.encode(chosen().map))
 
 func wide(parent: Node, t: String, wood: bool, f: Callable) -> void:
 	var b: Button = game.menu_btn(t, wood, f, parent)
@@ -311,6 +431,7 @@ func full() -> bool:
 func new_map() -> void:
 	var fresh := Code.blank()
 	fresh.things[2 * fresh.W + 1] = {t = "push"}   # 시작 칸은 꼭 필요하니 처음부터 하나 놓아 둠
+	browsing = false
 	maps.push_front({map = fresh, got = false, best = 0})
 	sel = 0
 	save_soon()
@@ -362,6 +483,7 @@ func take_code(text: String) -> void:
 	var r := Code.decode(text)
 	if r.has("error"):
 		return game.show_modal("코드 확인 실패", r.error, [["확인", game.close_modal]])
+	browsing = false
 	var code := Code.encode(r.map)
 	for i in maps.size():   # 이미 받은 맵이면 그 맵을 고름
 		if not maps[i].map.sol.is_empty() and Code.encode(maps[i].map) == code:
@@ -492,7 +614,7 @@ func result(used: int, actions: Array) -> void:
 	var panel := preload("res://arena_result.gd").new()
 	game.popup = panel
 	game.modal.get_child(1).add_child(panel)
-	panel.present(game, maps[sel], used, actions)
+	panel.present(game, chosen(), used, actions)
 	game.modal.show()
 
 # 성공한 배치를 정답으로 적어 둠. 더 적은 수로 성공했을 때만 바꿈
@@ -533,11 +655,12 @@ func put_back(layout: Array) -> void:
 
 func play() -> void:
 	flush()
+	playing = chosen() if browsing else {}
 	game.go(func(): start(false))
 
 func start(from_editor: bool) -> void:
 	sandbox = from_editor
-	var d: Dictionary = maps[sel].map
+	var d: Dictionary = chosen().map
 	game.tele_visit_end("menu")
 	game.mode = "arena"
 	game.tries = 0
@@ -555,7 +678,7 @@ func start(from_editor: bool) -> void:
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:
-	var d: Dictionary = maps[sel].map
+	var d: Dictionary = chosen().map
 	return d.sol.size() if not d.sol.is_empty() else Code.bag_total(d)
 
 func placed_now(m: Dictionary) -> Array:
@@ -577,14 +700,16 @@ func finish() -> void:
 				[["계속 편집", leave], ["다시보기", watch]])
 	if alive > 0:
 		return game.show_modal(tr("남은 적 %d") % alive, "", [["다시 하기", again], ["나가기", leave]])
-	var e: Dictionary = maps[sel]
+	var e: Dictionary = chosen()
 	if sandbox:
 		prove(used)
 		return result(used.size(), [["계속 편집", leave], ["코드 복사", share]])
 	var first: bool = e.best == 0
 	if first or used.size() < e.best:
 		e.best = used.size()
+		if e.has("id"): done[e.id] = e.best
 		save_soon()
+	if first and e.has("id"): online.cleared(e)
 	result(used.size(), [["나가기", leave], ["다시 하기", again]])
 
 # 다시 하기: 방금 민 배치를 그대로 놓아 두고 고쳐서 다시 밀 수 있게 함

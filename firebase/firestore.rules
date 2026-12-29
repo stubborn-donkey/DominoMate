@@ -33,6 +33,34 @@ service cloud.firestore {
       allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
       allow delete: if mine();
     }
+    // 모두의 맵 (arena_online.gd): 누구나 보고, 자기 맵만 올리고 내림. 남은 성공 수나 신고 수를 1씩만 올릴 수 있음
+    match /maps/{id} {
+      function good(d) {
+        return d.keys().hasOnly(['uid', 'name', 'code', 't', 'clears', 'flags'])
+          && d.keys().hasAll(['uid', 'name', 'code', 't', 'clears', 'flags'])
+          && d.uid == request.auth.uid && nick(d.name) && d.t == request.time && d.clears == 0 && d.flags == 0
+          && d.code is string && d.code.size() < 1005 && d.code.matches('^DM1-[A-Za-z0-9_-]+$');
+      }
+      function one_more(field) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field])
+          && request.resource.data[field] == resource.data[field] + 1;
+      }
+      function first_report() {
+        let path = /databases/$(database)/documents/reports/$(id + '_' + request.auth.uid);
+        return !exists(path) && existsAfter(path);
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      allow create: if request.auth != null && id.matches('^[0-9a-f]{20}$') && good(request.resource.data);
+      allow update: if request.auth != null && request.auth.uid != resource.data.uid
+        && (one_more('clears') || (one_more('flags') && first_report()));
+      allow delete: if request.auth != null && request.auth.uid == resource.data.uid;
+    }
+    // 맵 신고: 한 사람이 한 맵에 한 번. 읽기는 콘솔에서 주인만
+    match /reports/{id} {
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['map'])
+        && request.resource.data.map is string && id == request.resource.data.map + '_' + request.auth.uid;
+    }
     // 보관한 기록 (account.gd): 구글로 로그인한 사람이 자기 것만 읽고 씀
     match /saves/{uid} {
       function mine() {

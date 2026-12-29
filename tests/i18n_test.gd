@@ -133,7 +133,7 @@ func check_widths() -> void:
 	fits("편집기 밀기", "밀어 보기", 86, 13)
 	fits("아레나 관리", "관리", 58)
 	fits("아레나 수량", tr("도미노 %d개 · 제작자 %d개로 성공") % [16,16], 178, 11)
-	for t in ["직접 만든 맵을 코드로 공유", "친구가 만든 맵에 도전"]: fits("아레나 홈", t, 170, 11)
+	for t in ["직접 만든 맵을 코드로 공유", "다른 사람이 만든 맵에 도전"]: fits("아레나 홈", t, 170, 11)
 	for t in ["코드 복사", "삭제", "붙여넣기"]: fits("아레나 단추", t, 78)
 	for line in FileAccess.get_file_as_string("res://arena.gd").split("\n"):   # 알림창 본문: 줄마다 262점 안
 		if line.contains("show_modal("):

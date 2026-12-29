@@ -2591,8 +2591,8 @@ msgstr "Tap to add · %d / %d"
 msgid "직접 만든 맵을 코드로 공유"
 msgstr "Build a map to share"
 
-msgid "친구가 만든 맵에 도전"
-msgstr "Play a friend’s map"
+msgid "다른 사람이 만든 맵에 도전"
+msgstr "Play maps by others"
 
 msgid "내 맵"
 msgstr "My Maps"
@@ -2627,8 +2627,8 @@ msgstr "Test Push shows the chain"
 msgid "완성 시험으로 전멸 확인 후 공유"
 msgstr "Finish checks the map for sharing"
 
-msgid "받은 맵은 코드 입력으로 열기"
-msgstr "Enter a code to play a map"
+msgid "모두의 맵과 코드로 다른 맵 도전"
+msgstr "Play others' maps by list or code"
 
 msgid "메이트 아레나 도움말"
 msgstr "Mate Arena help"
@@ -2683,3 +2683,78 @@ msgstr "This name is not allowed"
 
 msgid "구글로 시작하면 다시 설치해도 기록 유지"
 msgstr "Google keeps your progress after a reinstall"
+
+msgid "모두의 맵"
+msgstr "All Maps"
+
+msgid "공개"
+msgstr "Post"
+
+msgid "공개 중"
+msgstr "Posted"
+
+msgid "보관"
+msgstr "Keep"
+
+msgid "내리기"
+msgstr "Remove"
+
+msgid "신고"
+msgstr "Report"
+
+msgid "더 보기"
+msgstr "More"
+
+msgid "맵 불러오는 중"
+msgstr "Loading maps"
+
+msgid "맵 불러오기 실패"
+msgstr "Could not load maps"
+
+msgid "아직 올라온 맵 없음"
+msgstr "No maps yet"
+
+msgid "%d명 성공 · %s"
+msgstr "%d cleared · %s"
+
+msgid "모두의 맵에 공개"
+msgstr "Post to All Maps"
+
+msgid "%s\n내 닉네임과 함께 모두에게 보임"
+msgstr "%s\nEveryone can see it with your name"
+
+msgid "올리는 중"
+msgstr "Posting"
+
+msgid "공개 완료"
+msgstr "Posted"
+
+msgid "공개 실패"
+msgstr "Could not post"
+
+msgid "모두의 맵에서 누구나 도전 가능"
+msgstr "Anyone can now play it in All Maps"
+
+msgid "이미 올라온 맵"
+msgstr "This map is already posted"
+
+msgid "맵 이름을 바꾼 뒤 올리기"
+msgstr "Change the map name first"
+
+msgid "공개 중인 맵"
+msgstr "Posted Map"
+
+msgid "모두의 맵에서 내리기\n내 맵은 그대로 보관"
+msgstr "Remove from All Maps\nYour own copy stays"
+
+msgid "내리는 중"
+msgstr "Removing"
+
+msgid "내리기 실패"
+msgstr "Could not remove"
+
+msgid "맵 신고"
+msgstr "Report Map"
+
+msgid "이상한 맵이나 나쁜 이름 신고\n내 목록에서도 사라짐"
+msgstr "Report a bad map or name\nIt also leaves your list"

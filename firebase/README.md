@@ -150,4 +150,15 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 
 한계: 게임이 보낸 점수를 그대로 믿어요. 남의 줄은 못 고치지만, 실력 있는 사람이 자기 점수를 거짓으로 올리는 것은 못 막아요.
 
+## 모두의 맵 켜기 (무료 요금제 그대로, 1분)
+
+메이트 아레나에서 다른 사람이 올린 맵을 보는 기능이에요 (게임 쪽 코드는 arena_online.gd). 맵 하나가 `maps` 표의 한 줄이고, 그 안에 공유 코드가 그대로 들어가요.
+
+1. **빌드 → Firestore Database → 규칙** 에서, 위에서 붙여넣은 `match /saves/{uid} { … }` 의 바로 위나 아래에
+   `firebase/firestore.rules` 의 `match /maps/{id} { … }` 와 `match /reports/{id} { … }` 두 덩어리만 붙여넣기 → **게시**
+
+이상한 맵 지우기: Firestore → 데이터 → `maps` 에서 그 맵의 문서를 삭제하면 돼요. `flags` 는 신고한 사람 수이고, 3이 되면 게임 목록에서 저절로 숨겨져요. 잘못 숨겨진 맵은 `flags` 를 0으로 고치면 다시 보여요.
+
+검사: `tests/arena_online_test.gd` (모의 서버만 사용)
+
 규칙과 랭킹 검사: `tests/rank_test.gd` (내 컴퓨터의 모의 서버만 쓰고 진짜 기록은 건드리지 않음)
