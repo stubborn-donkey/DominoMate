@@ -269,6 +269,8 @@ func _ready() -> void:
 		if ua.is_empty() or "--logo" in ua:
 			show_logo()
 		for a in OS.get_cmdline_user_args():   # 시험용: -- --screen=modes 로 그 화면부터
+			if a.begins_with("--theme="):   # 시험용: --screen=levels 앞에 두면 그 테마의 스테이지 고르기
+				cur_theme = a.substr(8)
 			if a.begins_with("--screen="):
 				show_screen(a.substr(9))
 			if a == "--dev":   # 시험용: 개발자 버튼 보이기 (제목 10번 누른 것과 같음)
@@ -1066,6 +1068,22 @@ func start_level(i: int) -> void:
 		ui()
 	lv_stat(i).visits += 1
 	tele_board_start({})
+	# 새 요소가 처음 나오는 판: 한 번만 새 도미노 카드 (이미 깬 판이면 안 띄움)
+	var card: String = L.get("card", "")
+	if card != "" and not cards_seen.has(card) and not cleared(i) and not OS.get_cmdline_user_args().has("--nocard"):
+		show_new_card(card)
+
+var cards_seen := {}   # 이미 본 새 도미노 카드 (저장됨)
+func show_new_card(key: String) -> void:
+	cards_seen[key] = true
+	write_save()
+	remove_popup()
+	modal_panel.hide()
+	var c := preload("res://new_domino_card.gd").new()
+	popup = c
+	modal.get_child(1).add_child(c)
+	c.setup_card(self, key, close_modal)
+	modal.show()
 
 # ----- 플레이 기록 (Firebase로 보내서 어디서 막히고 얼마나 걸렸는지 분석) -----
 #  시간은 "플레이 시계"로 잼: 판 위에서 놓기·연출 중일 때만 흐르고,
@@ -2092,6 +2110,7 @@ func leave_run_result(restart: bool) -> void:
 
 # ----- 저장 (기기 안에 별 기록을 남김. 웹에서는 브라우저 저장소) -----
 const SAVE_PATH := "user://save.cfg"
+const Cloud = preload("res://cloud_save.gd")
 # 별은 판 이름표(예: normal_3)로 저장해서, 판 순서가 바뀌어도 기록이 섞이지 않아요
 func read_save() -> ConfigFile:
 	var cf := ConfigFile.new()
@@ -2108,6 +2127,7 @@ func load_save() -> void:
 	mode_briefed.clear()
 	for key in ["stage","challenge","arena"]:
 		if cf.get_value("mode_guide",key,false): mode_briefed[key] = true
+	Cloud.upgrade(cf)   # 판 배치 개편(12-29) 전 저장은 옛 이름표를 새 자리로 옮긴다
 	for i in Rules.LEVELS.size():
 		stars[i] = int(cf.get_value("stars2", Rules.level_id(i), 0))
 		if cf.get_value("fails", Rules.level_id(i), false):
@@ -2123,6 +2143,9 @@ func load_save() -> void:
 		var st = cf.get_value("stage_stats", Rules.level_id(i), {})
 		if st is Dictionary and not st.is_empty():
 			lv_stats[i] = st
+	cards_seen.clear()
+	if cf.has_section("cards"):
+		for k in cf.get_section_keys("cards"): cards_seen[k] = true
 	memories_seen.clear()
 	for th in Rules.THEME_ORDER:
 		if th == "tutorial": continue
@@ -2184,6 +2207,8 @@ func write_save() -> Error:
 	for k in lv_stats:
 		cf.set_value("stage_stats", Rules.level_id(k), lv_stats[k])
 	for th in memories_seen: cf.set_value("story", th + "_gate", true)
+	for k in cards_seen: cf.set_value("cards", k, true)
+	cf.set_value("meta", "layout", Cloud.LAYOUT)
 	cf.set_value("settings", "volume", volume)
 	cf.set_value("settings", "lang", lang)
 	cf.set_value("settings", "vibrate", vib_on)
@@ -2248,7 +2273,13 @@ func unlocked(i: int) -> bool:
 		return false
 	var ls: Array = Rules.theme_levels(th)
 	var k := ls.find(i)
-	return k <= 0 or passed(ls[k - 1])
+	if k <= 0 or passed(ls[k - 1]):
+		return true
+	# 앞쪽에 새 판이 들어와도, 이미 깬 판과 그 앞까지 깬 판은 잠그지 않음
+	for j in range(k, ls.size()):
+		if passed(ls[j]):
+			return true
+	return false
 
 # ----- 처음 화면 흐름 -----
 #  메인(왼쪽 버튼 3개, 뒤에 판이 천천히 돎) → [Game Start] → 게임 영상 2초 → 하얗게 밝아짐 → 모드 고르기(좌우 두 칸)
@@ -2574,13 +2605,19 @@ func refresh_levels() -> void:
 	title_head.text = Rules.TNAME[cur_theme]
 	# 뱀 모양 길: 윗줄 왼→오, 아랫줄 오→왼 (끝 칸이 보스)
 	var n := ls.size()
-	lv_pos = [Vector2(50,32),Vector2(131,59),Vector2(211,38),Vector2(295,65),Vector2(382,42),Vector2(390,137),Vector2(304,147),Vector2(218,134),Vector2(137,148),Vector2(55,144)]
-	match cur_theme:
-		"tutorial": lv_pos=[Vector2(55,44),Vector2(121,55),Vector2(187,40),Vector2(253,55),Vector2(319,42),Vector2(385,50),Vector2(396,142),Vector2(328,133),Vector2(260,146),Vector2(192,134),Vector2(124,146),Vector2(54,142)]
-		"normal": lv_pos=[Vector2(50,33),Vector2(132,43),Vector2(214,43),Vector2(296,43),Vector2(380,43),Vector2(380,140),Vector2(296,140),Vector2(214,140),Vector2(137,147),Vector2(55,147)]
-		"elec": lv_pos=[Vector2(54,33),Vector2(138,48),Vector2(218,48),Vector2(296,48),Vector2(381,33),Vector2(381,144),Vector2(297,144),Vector2(214,144),Vector2(135,144),Vector2(55,147)]
-		"lava": lv_pos=[Vector2(54,33),Vector2(134,57),Vector2(211,34),Vector2(301,52),Vector2(388,39),Vector2(382,142),Vector2(298,132),Vector2(215,150),Vector2(136,140),Vector2(55,147)]
-		"mix": lv_pos=[Vector2(55,33),Vector2(136,48),Vector2(215,56),Vector2(293,48),Vector2(378,34),Vector2(378,147),Vector2(295,139),Vector2(215,132),Vector2(135,147),Vector2(55,147)]
+	# 칸 수: 튜토리얼 8, 노말·연못·공장·용암 13, 왕궁 11 (끝 두 칸은 중간보스·보스)
+	match n:
+		8: lv_pos=[Vector2(62,44),Vector2(162,56),Vector2(262,42),Vector2(372,52),Vector2(380,142),Vector2(272,134),Vector2(165,146),Vector2(60,140)]
+		11: lv_pos=[Vector2(52,33),Vector2(118,48),Vector2(184,56),Vector2(250,48),Vector2(316,56),Vector2(386,36),Vector2(386,146),Vector2(305,138),Vector2(225,146),Vector2(135,147),Vector2(55,147)]
+		_: lv_pos=[Vector2(44,33),Vector2(101,50),Vector2(158,40),Vector2(215,52),Vector2(272,40),Vector2(329,52),Vector2(390,36),Vector2(392,146),Vector2(328,136),Vector2(264,146),Vector2(200,136),Vector2(135,147),Vector2(55,147)]
+	if lv_pos.size() != n:   # 판 수가 바뀌면 칸을 고르게 다시 깜
+		lv_pos = []
+		var top := ceili(n / 2.0)
+		for k in n:
+			var row := 0 if k < top else 1
+			var j := k if row == 0 else n - 1 - k
+			var cnt := top if row == 0 else n - top
+			lv_pos.append(Vector2(48 + j * 344.0 / maxi(1, cnt - 1), 40 + row * 105))
 	lv_cur = -1
 	for k in n:
 		var i: int = ls[k]
@@ -2924,8 +2961,9 @@ func roads():
 		var steps=roundi(a.distance_to(b)/8)
 		for j in range(1,steps):
 			var p=a.lerp(b,float(j)/steps)
-			var w=17 if k==lv_pos.size()/2 else 7
-			var h=7 if k==lv_pos.size()/2 else 15
+			var turn: bool = absf(b.y-a.y) > absf(b.x-a.x)   # 윗줄에서 아랫줄로 꺾이는 길
+			var w=17 if turn else 7
+			var h=7 if turn else 15
 			if cur_theme=="lava":
 				slab_px(p.x,p.y,13,13,"231826")
 				slab_px(p.x,p.y,11,10,"f2a434" if cleared_path else "93666a")
@@ -2945,9 +2983,10 @@ func roads():
 		var p:Vector2=lv_pos[k]
 		var done=k<lv_cur or lv_cur<0
 		var focus=k==lv_cur
-		var w=56 if k>7 and cur_theme!="tutorial" else 48
-		if k>=8 and cur_theme!="tutorial":   # 테마 9·10번째 칸은 보스 (튜토리얼은 보스 없음)
-			var king := k==9
+		var boss_k := lv_pos.size()-2   # 테마의 끝 두 칸은 중간보스·보스 (튜토리얼은 보스 없음)
+		var w=56 if k>=boss_k and cur_theme!="tutorial" else 48
+		if k>=boss_k and cur_theme!="tutorial":
+			var king := k==boss_k+1
 			var w2 := 56 if king else 48
 			if focus:
 				for j in range(3,0,-1):
@@ -2981,9 +3020,9 @@ func lv_draw() -> void:
 	if cur_theme=="pond": pond_scene()
 	else: landscape()
 	roads()
-	if lv_cur >= 8 and cur_theme != "tutorial":
+	if lv_cur >= lv_pos.size()-2 and cur_theme != "tutorial":
 		var p:Vector2 = lv_pos[lv_cur]
-		var py:float = p.y- (44 if lv_cur==9 else 39) + roundf(sin(clock/270.0))
+		var py:float = p.y- (44 if lv_cur==lv_pos.size()-1 else 39) + roundf(sin(clock/270.0))
 		for j in 4:
 			px(p.x-7+j*2,py+j*2,14-j*4,2,"ffda62")
 	elif lv_cur >= 0:

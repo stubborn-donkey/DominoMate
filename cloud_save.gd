@@ -2,9 +2,28 @@
 extends RefCounted
 
 const MAPS_MAX := 4 << 20
+const LAYOUT := 2   # 판 이름표 배치 판수 (2 = 12-29 개편: 튜토리얼 8판, 속성 연습판을 각 땅 맨 앞으로)
+const LEVEL_SECTIONS := ["stars2", "fails", "skipped", "stage_hints", "stage_stats"]
+
+# 옛 배치로 적힌 판 기록을 새 이름표로 옮김 (예: 옛 tutorial_9 첫 물 → pond_1, 옛 pond_1 → pond_4)
+static func upgrade(cf: ConfigFile) -> void:
+	if int(cf.get_value("meta", "layout", 1)) >= LAYOUT:
+		return
+	for s in LEVEL_SECTIONS:
+		if not cf.has_section(s): continue
+		var old := {}
+		for k in cf.get_section_keys(s): old[k] = cf.get_value(s, k)
+		cf.erase_section(s)
+		for i in Rules.LEVELS.size():
+			var was := Rules.legacy_id(i)
+			if was != "" and old.has(was):
+				cf.set_value(s, Rules.level_id(i), old[was])
+	cf.set_value("meta", "layout", LAYOUT)
 
 # a = 이 기기, b = 서버. 어느 쪽에서든 얻은 것은 남기고, 설정은 이 기기 것을 씀
 static func merge(a: ConfigFile, b: ConfigFile) -> ConfigFile:
+	upgrade(a)
+	upgrade(b)
 	var out := ConfigFile.new()
 	for s in b.get_sections():
 		if s in ["dev", "settings"]: continue

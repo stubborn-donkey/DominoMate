@@ -6,7 +6,7 @@ extends SceneTree
 const Code = preload("res://arena_code.gd")
 # 연쇄 계산 결과를 모은 값. 이 검사가 실패하면 연쇄 규칙이 바뀐 것:
 #  옛 맵의 결과가 달라질 수 있으니 일부러 바꾼 것인지 확인하고, 맞으면 Code.RULES 를 1 올린 뒤 새 값으로 고치기
-const RULES_PRINT := "cf04281993ea96fe01aed991f1782643"
+const RULES_PRINT := "34440a6d56b583cd2085978c09d892c0"   # 12-29 판 배치 개편(71판)으로 판 묶음만 바뀜, 규칙은 그대로
 
 var bad := 0
 

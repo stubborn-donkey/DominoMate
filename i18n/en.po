@@ -2764,3 +2764,87 @@ msgstr "Reviewed by"
 
 msgid "녀허"
 msgstr "녀허"
+
+msgid "해 보기"
+msgstr "Try it"
+
+msgid "새 도미노: 물 도미노"
+msgstr "New domino: Water"
+
+msgid "새 도미노: 전기 도미노"
+msgstr "New domino: Electric"
+
+msgid "새 도미노: 불 도미노"
+msgstr "New domino: Fire"
+
+msgid "세 보석을 함께"
+msgstr "All three gems"
+
+msgid "새 도미노: 2칸 도미노"
+msgstr "New domino: 2-tile"
+
+msgid "성채의 왕이 남긴 푸른 보석"
+msgstr "The Citadel King left a blue gem."
+
+msgid "연못을 건널 물 도미노가 됨"
+msgstr "It became a water domino to cross the pond."
+
+msgid "연못의 왕이 남긴 노란 보석"
+msgstr "The Pond King left a yellow gem."
+
+msgid "끊긴 전선을 깨울 전기 도미노가 됨"
+msgstr "It became an electric domino to wake the wires."
+
+msgid "전기 군주가 남긴 붉은 보석"
+msgstr "The Volt Lord left a red gem."
+
+msgid "용암을 건널 불 도미노가 됨"
+msgstr "It became a fire domino to cross the lava."
+
+msgid "용암의 왕이 남긴 왕궁 열쇠"
+msgstr "The Lava King left the palace key."
+
+msgid "세 보석을 모두 써야 하는 곳"
+msgstr "Here you need all three gems."
+
+msgid "닫힌 문 앞에서 끊긴 길"
+msgstr "The path stops at a door."
+
+msgid "한 칸 건너뛰는 2칸 도미노로 넘기"
+msgstr "Bridge it with a 2-tile domino."
+
+msgid "물 도미노만 물을 건넘"
+msgstr "Only water dominoes cross water."
+
+msgid "전기는 전선 끝까지 한 번에"
+msgstr "Current runs the whole wire at once."
+
+msgid "불 도미노만 용암을 건넘"
+msgstr "Only fire dominoes cross lava."
+
+msgid "첫 걸음"
+msgstr "First Steps"
+
+msgid "줄줄이"
+msgstr "In a Row"
+
+msgid "작은 문"
+msgstr "Small Gate"
+
+msgid "얕은 물"
+msgstr "Shallows"
+
+msgid "물웅덩이"
+msgstr "Puddles"
+
+msgid "작은 전선"
+msgstr "Little Wire"
+
+msgid "번쩍이는 길"
+msgstr "Flashing Path"
+
+msgid "따뜻한 땅"
+msgstr "Warm Ground"
+
+msgid "작은 불씨"
+msgstr "Small Ember"

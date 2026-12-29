@@ -12,7 +12,7 @@ func _initialize():
 	var g := Game.new()
 	var ids := Rules.theme_levels("pond")
 	for i in ids: g.stars[i] = 5
-	for i in ids.slice(0,4): g.stars[i] = 7
+	for i in ids.slice(0,ids.size()-6): g.stars[i] = 7
 	g.best.stage = 18
 	g.skin_kills.water = 29
 	assert(not g.skin_open("water",1) and not g.skin_open("water",2))
@@ -24,7 +24,7 @@ func _initialize():
 	g.stars[ids[-1]] = 0
 	assert(not g.buy_skin("water",4))
 	g.stars[ids[-1]] = 5
-	g.stars[ids[4]] = 7
+	g.stars[ids[ids.size()-6]] = 7
 	assert(g.skin_price("water") == 3)
 	assert(not g.buy_skin("water",2))
 	g.challenge_stars = 2
@@ -34,7 +34,7 @@ func _initialize():
 	assert(not g.buy_skin("water",3) and g.challenge_stars == 4 and not g.skin_open("water",2))
 	g.storage_error = false
 	assert(g.buy_skin("water",3) and not g.buy_skin("water",3))
-	assert(g.skin_open("water",2) and g.challenge_stars == 1 and g.theme_star_count("pond").x == 25)
+	assert(g.skin_open("water",2) and g.challenge_stars == 1 and g.theme_star_count("pond").x == ids.size() * 3 - 5)
 	for i in Rules.theme_levels("lava"): g.stars[i] = 7
 	g.skin_kills.fire = 50
 	assert(g.skin_open("fire",2) and not g.buy_skin("fire",0))
