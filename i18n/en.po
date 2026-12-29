@@ -769,8 +769,6 @@ msgstr "The Boss Survived"
 msgid "체력 -%d, 남은 체력 %d\n캡슐 하나 받고 보스판 재도전"
 msgstr "-%d HP, %d HP left\nTake a capsule and fight again"
 
-msgid "계속"
-msgstr "Continue"
 
 msgid "남은 적 %d"
 msgstr "Enemies left: %d"
@@ -1021,9 +1019,6 @@ msgstr "Follow chain"
 msgid "도미노 밀기"
 msgstr "Push the dominoes"
 
-msgid "◀ 결과"
-msgstr "◀ Result"
-
 msgid "켜짐"
 msgstr "On"
 
@@ -1255,14 +1250,11 @@ msgstr "Heal +%d"
 msgid "전멸 보너스 2코인"
 msgstr "Full clear: +2 coins"
 
-msgid "무료 재도전"
-msgstr "Free Retry"
+msgid " 코인 %d"
+msgstr ", %d coins"
 
-msgid "재도전       "
-msgstr "Retry       "
-
-msgid "재도전 코인 %d"
-msgstr "Retry, %d coins"
+msgid ", 무료"
+msgstr ", free"
 
 msgid "판 보기"
 msgstr "View Board"
@@ -2834,8 +2826,8 @@ msgstr "Small Gate"
 msgid "얕은 물"
 msgstr "Shallows"
 
-msgid "물웅덩이"
-msgstr "Puddles"
+msgid "작은 웅덩이"
+msgstr "Little Puddles"
 
 msgid "작은 전선"
 msgstr "Little Wire"
@@ -2893,3 +2885,5 @@ msgstr "All three gems are back."
 
 msgid "다음: 아버지가 기다리는 왕궁"
 msgstr "Next: the palace, where Father waits"
+msgid "처음부터"
+msgstr "Start Over"

@@ -111,35 +111,28 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 			action("테마 선택", func(): game.show_screen("themes"), true)
 		else:
 			action("스테이지 목록", show_list, true)
-	inspect_btn = plain("판 보기", toggle_board)
-	replay_btn = plain("다시보기", func(): leave(game.replay))
+	inspect_btn = game.plain_btn("판 보기", toggle_board, self)
+	replay_btn = game.plain_btn("다시보기", func(): leave(game.replay), self)
 	advance(0.0)
 
-# 여러 번 실패한 판에는 아랫줄에 건너뛰기까지 세 칸
+# 아랫줄은 목록 한 칸, 여러 번 실패한 판에는 건너뛰기까지 두 칸 (다시보기는 깼을 때처럼 화면 위)
 func fail_actions() -> void:
 	var with_skip: bool = game.stage_skip_ready()
-	var third := 56 if with_skip else 86
-	place(game.menu_btn("목록", true, func(): leave(show_list), actions), 17, 217, third, 34)
-	place(game.menu_btn("다시보기", true, func(): leave(game.replay), actions), 78 if with_skip else 109, 217, third, 34)
+	place(game.menu_btn("목록", true, func(): leave(show_list), actions), 17, 217, 86 if with_skip else 178, 34)
 	if with_skip:
 		skip_btn = game.menu_btn("건너뛰기", true, func(): leave(func(): game.skip_stage(last_pointer)), actions)
-		place(skip_btn, 139, 217, third, 34)
-	var again: Button = game.menu_btn("재도전", false, func(): leave(game.retry), actions)
-	again.set_meta("action_sfx", true)
-	place(again, 17, 173, 178, 39)
+		place(skip_btn, 109, 217, 86, 34)
+	# 아깝게 틀렸을 때는 놓은 배치에서 이어 고치고, 아예 다르게 풀 때는 빈 판에서 시작
+	var fix: Button = game.menu_btn("이어하기", false, func(): leave(game.retry_kept), actions)
+	var fresh: Button = game.menu_btn("처음부터", true, func(): leave(game.retry), actions)
+	for btn in [fix, fresh]:
+		btn.set_meta("action_sfx", true)
+	place(fix, 17, 173, 86, 39)
+	place(fresh, 109, 173, 86, 39)
 
 func place(btn: Button, x: int, y: int, w: int, h: int) -> void:
 	btn.position = Vector2(x, y)
 	btn.size = Vector2(w, h)
-
-func plain(text: String, cb: Callable) -> Button:
-	var btn: Button = game.mk_btn(text, cb, self)
-	for state in ["normal","pressed","hover"]:
-		btn.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	btn.size = Vector2(76, 34)
-	btn.add_theme_color_override("font_shadow_color", Color("#130e20"))
-	btn.add_theme_constant_override("shadow_offset_y", 1)
-	return btn
 
 func action(text: String, cb: Callable, primary := false) -> void:
 	var index := actions.get_child_count()
@@ -217,7 +210,7 @@ func advance(delta: float) -> void:
 	actions.visible = not inspecting
 	inspect_btn.visible = failed or t >= READY
 	inspect_btn.position = Vector2(3,3)
-	replay_btn.visible = not failed and not inspecting and t >= READY
+	replay_btn.visible = not inspecting and (failed or t >= READY)
 	replay_btn.position = Vector2(size.x - 298, 3)
 	var beat := start_at + t * 1.92
 	if not failed and delta < 1.0:

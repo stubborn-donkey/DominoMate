@@ -47,36 +47,45 @@ func setup_round(game, settlement: Dictionary) -> void:
 	if star_won:
 		note = tr("도전 별 +1  ·  보유 %d개") % (g.challenge_stars + 1)
 	var retryable: bool = not clear and g.can_retry()
-	add_action(action,17,175,89 if retryable else 178,false,accept_round)
+	# 스테이지 실패 창과 같은 배치. 재도전을 못 하면 넘어가는 버튼 하나만 크게
 	if retryable:
 		var cost: int = g.retry_price()
-		var retry = add_action("무료 재도전" if cost==0 else "재도전       ",107,175,88,true,retry_round)
-		retry.set_meta("action_sfx", true)
-		if cost:
-			retry.accessibility_name = tr("재도전 코인 %d") %cost
-			retry.draw.connect(func():
-				retry.draw_texture(g.icon_tex("coin2"),Vector2(52,11))
-				retry.draw_string(g.font,Vector2(68,22),str(cost),HORIZONTAL_ALIGNMENT_LEFT,16,12,Color("ffe69c")))
-	add_action("판 보기",17,214,87,true,inspect_board)
-	add_action("다시보기",107,214,88,true,g.replay)
+		add_retry("이어하기",17,false,cost,true)
+		add_retry("처음부터",109,true,cost,false)
+		add_action(action,17,217,178,34,true,accept_round)
+	else:
+		single = true
+		add_action(action,17,187,178,48,false,accept_round)
 	g.sfx.play("ting" if clear else "box_thud",-5.0)
 
-func add_action(text:String,x:int,y:int,w:int,wood:bool,cb:Callable) -> Button:
+func add_action(text:String,x:int,y:int,w:int,h:int,wood:bool,cb:Callable) -> Button:
 	var btn: Button = g.menu_btn(text,wood,cb,self)
 	btn.position = Vector2(x,y)
-	btn.size = Vector2(w,35)
+	btn.size = Vector2(w,h)
 	return btn
+
+# 윗줄에 이름, 아랫줄에 드는 코인. 둘 다 값이 같음
+func add_retry(text:String,x:int,wood:bool,cost:int,keep:bool) -> void:
+	var btn := add_action("",x,173,86,39,wood,retry_round.bind(keep))
+	btn.set_meta("action_sfx",true)
+	btn.accessibility_name = tr(text)+(tr(" 코인 %d")%cost if cost else tr(", 무료"))
+	btn.draw.connect(func():
+		var dy := 3 if btn.button_pressed else 0
+		btn.draw_string(g.font_bold,Vector2(0,16+dy),tr(text),HORIZONTAL_ALIGNMENT_CENTER,86,12,Color("faf0ce" if wood else "301a0b"))
+		if cost == 0:
+			btn.draw_string(g.font_bold,Vector2(0,30+dy),tr("무료"),HORIZONTAL_ALIGNMENT_CENTER,86,11,Color("8ffadc" if wood else "1c5a45"))
+			return
+		btn.draw_texture(g.icon_tex("coin2"),Vector2(31,19+dy))
+		btn.draw_string(g.font_bold,Vector2(47,30+dy),str(cost),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffe69c" if wood else "301a0b")))
 
 func accept_round():
 	g.res_panel.hide()
 	g.settle(outcome)
 
-func retry_round():
+func retry_round(keep := true):
 	g.res_panel.hide()
-	g.retry()
-
-func inspect_board():
-	g.res_hidden = true
+	if keep: g.retry_kept()
+	else: g.retry()
 
 func _process(dt):
 	if not is_visible_in_tree(): return

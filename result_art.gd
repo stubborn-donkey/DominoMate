@@ -7,6 +7,7 @@ var result
 var portraits := []
 var standing := []
 var highlights := {}
+var single := false   # 버튼이 하나뿐이면 버튼 두 줄 사이의 칸막이를 그리지 않음
 
 func setup(owner_result) -> void:
 	result = owner_result
@@ -174,11 +175,11 @@ func frame(t:float, gilded := false):
 		box(x-13,53,26,2,shade)
 		Art.rivet(self,x,50)
 	for x in [7,192]:
-		for y in [151,207,240]:
+		for y in ([151,240] if single else [151,207,240]):
 			box(x,y,13,12,INK)
 			box(x+1,y+1,11,9,mid)
 			Art.rivet(self,x+6,y+5)
-	for y in [170,214,252]:
+	for y in ([170,252] if single else [170,214,252]):
 		box(15,y,182,2,mid)
 		box(15,y,182,1,rim)
 	box(37,27,138,20,INK)

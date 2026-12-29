@@ -181,10 +181,12 @@ var tool_btns := {}
 var stage_result: Control
 const RoundResult = preload("res://round_result.gd")
 var res_panel: CenterContainer
-# 결과 패널: 메뉴와 같은 크기로 오른쪽에서 밀려 나옴. 숨기면 오른쪽 끝 "◀ 결과" 탭만 남음
+# 결과 패널: 메뉴와 같은 크기로 오른쪽에서 밀려 나옴. 스테이지 결과처럼 위에 "판 보기"·"다시보기"가 뜸
 var res_hidden := false
 var res_k := 0.0
-var res_tab: Button
+var res_board: Button    # 판 보기 ↔ 결과 보기
+var res_replay: Button
+var res_plate: StyleBoxFlat
 var modal: Control
 var modal_panel: PanelContainer
 var modal_box: VBoxContainer
@@ -991,10 +993,7 @@ func load_drafts() -> void:
 func note_draft() -> void:
 	if mode != "stage" or phase != "place":
 		return
-	var mine := []
-	for d in map.doms:
-		if not d.get("fixed", false):
-			mine.append([d.x, d.y, int(d.dir), d.p.k, d.p.el])
+	var mine := layout_rows(map.doms)
 	if mine.is_empty():
 		drafts.erase(Rules.level_id(level))
 	else:
@@ -1012,20 +1011,33 @@ func flush_drafts() -> void:
 	if not test_session:
 		SafeFile.write(DRAFT_PATH, var_to_bytes(drafts))
 
-# 저장된 배치를 판에 다시 놓음. 가방에 없는 도미노나 겹치는 칸은 건너뜀
-func restore_draft() -> void:
-	draft_sign = str(map.W, map.H, map.cells, map.enemies, map.balls).hash()
-	var saved = drafts.get(Rules.level_id(level))
-	if not saved is Dictionary or saved.get("sign") != draft_sign:
-		return
+# 적어 둔 배치 [x, y, 방향, 종류, 속성] 들을 판에 다시 놓고 놓은 개수를 돌려줌. 가방에 없는 도미노나 겹치는 칸은 건너뜀
+func place_rows(rows: Array) -> int:
 	var count := 0
-	for row in saved.doms:
+	for row in rows:
 		var k := hand.find_custom(func(p): return p.k == row[3] and p.el == row[4])
 		if k < 0 or dom_at(row[0], row[1]) != null:
 			continue
 		map.doms.append({x = row[0], y = row[1], dir = row[2], p = hand[k]})
 		hand.remove_at(k)
 		count += 1
+	return count
+
+# 내가 놓은 도미노만 적어 둠 (회색 고정 도미노 제외)
+static func layout_rows(doms: Array) -> Array:
+	var rows := []
+	for d in doms:
+		if not d.get("fixed", false):
+			rows.append([d.x, d.y, int(d.dir), d.p.k, d.p.el])
+	return rows
+
+# 저장된 배치를 판에 다시 놓음
+func restore_draft() -> void:
+	draft_sign = str(map.W, map.H, map.cells, map.enemies, map.balls).hash()
+	var saved = drafts.get(Rules.level_id(level))
+	if not saved is Dictionary or saved.get("sign") != draft_sign:
+		return
+	var count := place_rows(saved.doms)
 	if count == 0:
 		return
 	first_light_pending = false
@@ -1365,6 +1377,19 @@ func retry() -> void:
 	save_run("stage")
 	if not hint_list.is_empty():
 		show_hint()
+	ui()
+
+# 이어하기: 다시 하기와 같지만, 방금 민 배치를 그대로 놓아 두어 틀린 곳만 고치면 됨 (값도 다시 하기와 같음)
+func retry_kept() -> void:
+	var rows := layout_rows(pre_push.get("doms", []))
+	retry()
+	if place_rows(rows) == 0:
+		return
+	note_draft()
+	board.build_dynamic()
+	settle_board()
+	if mode == "stage":   # 도전 모드는 코인이 얼마 빠졌는지 알리는 글을 남겨 둠
+		say("앞서 놓은 배치 그대로")
 	ui()
 
 func dom_at(x: int, y: int):
@@ -5154,9 +5179,12 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	res_k = lerpf(res_k, 1.0 if rv else 0.0, 1.0 - exp(-delta * 12.0))
 	res_panel.size = Vector2(SIDE_W, vp.y)
 	res_panel.position = Vector2(vp.x - (SIDE_W + right) * res_k + (0.0 if res_panel.visible else SIDE_W), 0)
-	res_tab.visible = res_panel.visible and res_hidden and res_k < 0.1
-	res_tab.size = Vector2.ZERO
-	res_tab.position = Vector2(vp.x - right - res_tab.get_combined_minimum_size().x - 2, vp.y / 2.0 - 14)
+	res_board.visible = res_panel.visible
+	res_board.text = "결과 보기" if res_hidden else "판 보기"
+	res_plate.bg_color = Color("#1b1323e0") if res_hidden else Color.TRANSPARENT
+	res_board.position = Vector2(left + 3, 3)
+	res_replay.visible = rv and not pre_push.is_empty()
+	res_replay.position = Vector2(vp.x - right - 298, 3)
 	cam_btn.visible = cam_man != null
 	whole_btn.visible = animating and not paused and not title.visible and cam_man == null and not res_panel.visible
 	whole_btn.symbol = BoardButton.Symbol.WHOLE if follow else BoardButton.Symbol.FOLLOW
@@ -6257,9 +6285,13 @@ func build_ui() -> void:
 	res_panel = CenterContainer.new()
 	res_panel.visible = false
 	ui_root.add_child(res_panel)
-	res_tab = mk_btn("◀ 결과", func(): res_hidden = false, ui_root)
-	res_tab.custom_minimum_size = Vector2(0, 28)
-	res_tab.visible = false
+	res_board = plain_btn("판 보기", func(): res_hidden = not res_hidden, ui_root)
+	res_plate = StyleBoxFlat.new()   # 판 보기 중에는 글씨가 판과 겹칠 수 있어 뒤에 어두운 판을 깔아 줌
+	for state in ["normal", "pressed", "hover"]:
+		res_board.add_theme_stylebox_override(state, res_plate)
+	res_replay = plain_btn("다시보기", replay, ui_root)
+	res_board.visible = false
+	res_replay.visible = false
 	rail = RelicRail.new()
 	rail.game = self
 	ui_root.add_child(rail)
@@ -6781,6 +6813,16 @@ func mk_btn(t: String, cb: Callable, parent: Node) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
 	parent.add_child(b)
+	return b
+
+# 결과 화면 위쪽에 글씨만 놓는 버튼 (스테이지·도전 공통)
+func plain_btn(t: String, cb: Callable, parent: Node) -> Button:
+	var b := mk_btn(t, cb, parent)
+	for state in ["normal", "pressed", "hover"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.size = Vector2(76, 34)
+	b.add_theme_color_override("font_shadow_color", Color("#130e20"))
+	b.add_theme_constant_override("shadow_offset_y", 1)
 	return b
 
 # 글꼴에 없는 기호 대신 도트로 직접 그린 아이콘 버튼 (full = 전체 화면 네 모서리, close = X)
