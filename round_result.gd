@@ -153,28 +153,26 @@ func _draw():
 		else:
 			label(tr("남은 기물 %d개") %standing.size(),106,14,"ffedcb")
 		draw_health(114)
-	var divider := 106
 	var coin = g.icon_tex("coin2")
-	draw_texture(coin,Vector2(26,148))
-	var wallet := str(g.coins+last_gain)
-	draw_string(g.font,Vector2(42,159),wallet,HORIZONTAL_ALIGNMENT_LEFT,32,14,Color("ffda70"))
+	draw_texture(coin,Vector2(26,153))
+	draw_string(g.font,Vector2(42,166),str(g.coins+last_gain),HORIZONTAL_ALIGNMENT_LEFT,60,18,Color("ffda70"))
 	if outcome.gain:
-		var offset: int = g.font.get_string_size(wallet,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-		var gain_text := tr("다음 +%d") if not paid and final_hp > 0 else "(+%d)"
-		gain_text = gain_text%outcome.gain
-		# 코인이 두 자리면 글이 길어지므로 가운데 줄을 오른쪽으로 민다
-		divider = maxi(divider,49+offset+roundi(g.font.get_string_size(gain_text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x))
-		draw_string(g.font,Vector2(45+offset,159),gain_text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("e0bd91") if paid else Color("a99bb3"))
-	box(divider,144,1,20,"694e53")
-	draw_score(divider+3,186-divider-3)
+		var gain_text := tr("다음 +%d") if not paid and final_hp > 0 else "+%d"
+		small_gain(24,103,gain_text%outcome.gain,"b39c74" if paid else "8f8199")
+	box(106,144,1,22,"694e53")
+	draw_score(109,77)
 	for i in mini(4,outcome.gain) if paid else 0:
 		var u := (t-.18-i*.075)/.39
 		if u>0 and u<1:
-			draw_texture(coin,Vector2(42-16*u,99+49*u-19*sin(PI*u)).round())
+			draw_texture(coin,Vector2(42-16*u,99+54*u-19*sin(PI*u)).round())
+
+# 이번 판에서 얻은 코인·점수: 칸 오른쪽 위에 작게
+func small_gain(left: int, right: int, text: String, col: String) -> void:
+	draw_string(g.font,Vector2(left,149),text,HORIZONTAL_ALIGNMENT_RIGHT,right-left,8,Color(col))
 
 # 가운데: 올라가는 총점. 이번 판에서 얻은 점수는 눈에 덜 띄게 칸 오른쪽 위에 작게
 func draw_score(x: int, room: int) -> void:
-	draw_string(g.font,Vector2(x,149),tr("+%d점") %points,HORIZONTAL_ALIGNMENT_RIGHT,190-x,8,Color("7faea3"))
+	small_gain(x,190,tr("+%d점") %points,"7faea3")
 	var text := Rank.comma(shown)
 	var age := t-SCORE_END
 	var landed := points > 0 and age >= 0 and age < .3

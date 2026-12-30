@@ -23,7 +23,7 @@ func board(stage: int, relic_n: int) -> void:
 	g.run = g.ChallengeScore.new_run()
 	g.run.merge({kills = 14, chain = 9, clean = 2, star_id = "shot"}, true)
 	g.stage = stage
-	g.coins = 7
+	g.coins = 7 if relic_n == 6 else 128
 	g.challenge_stars = 12
 	g.relics.clear()
 	for k in g.RELIC_EFFECT.keys().slice(0, relic_n): g.relics[k] = true
