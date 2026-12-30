@@ -5256,6 +5256,9 @@ func snap_camera() -> void:
 # 카메라를 손으로 움직이기 시작: 지금 보이는 그대로에서 출발
 func ensure_manual() -> void:
 	if cam_man == null:
+		# 보는 곳을 화면 가운데 그대로 둔 채 판 높이로 내림. 떠 있으면 돌릴 때 판이 옆으로 밀림
+		var eye: Vector3 = board.cam.basis.z
+		board.center_now -= eye * ((board.center_now.y - 0.35) / eye.y)
 		cam_man = {focus = board.center_now, size = board.size, yaw = board.yaw, pitch = board.pitch}
 		board.focus = board.center_now
 		board.off = Vector2.ZERO
@@ -5272,6 +5275,24 @@ func cam_pan(rel: Vector2) -> void:
 	var bx := board.cam.basis.x
 	var fwd := Vector3(-sin(cam_man.yaw), 0, -cos(cam_man.yaw))
 	cam_man.focus += -bx * rel.x * u + fwd * rel.y * u / maxf(0.35, sin(deg_to_rad(cam_man.pitch)))
+
+# 화면의 한 점이 보는 곳(focus)에서 판 위로 얼마나 떨어져 있는지
+func cam_offset(p: Vector2) -> Vector3:
+	var vp := get_viewport().get_visible_rect().size
+	var d: Vector2 = (p - vp / 2) * cam_man.size / vp.y
+	var right := Vector3(cos(cam_man.yaw), 0, -sin(cam_man.yaw))
+	var back := Vector3(sin(cam_man.yaw), 0, cos(cam_man.yaw))
+	return right * d.x + back * d.y / maxf(0.35, sin(deg_to_rad(cam_man.pitch)))
+
+# 두 손가락: 지도 앱처럼 판이 손가락에 붙어 다님. 손가락을 돌린 쪽으로 판이 돌고,
+# 두 손가락 가운데에 있던 곳은 확대하거나 돌려도 계속 손가락 가운데에 있음
+func cam_two(from: Dictionary, to: Dictionary) -> void:
+	ensure_manual()
+	var held: Vector3 = cam_man.focus + cam_offset(from.c)
+	if to.d > 1 and from.d > 1:
+		cam_zoom(from.d / to.d)
+	cam_man.yaw += wrapf(to.a - from.a, -PI, PI)
+	cam_man.focus = held - cam_offset(to.c)
 
 func cam_zoom(f: float) -> void:
 	ensure_manual()
@@ -5643,10 +5664,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if touches.size() >= 2:
 			var g := gesture_state()
 			if gesture != null:
-				cam_pan(g.c - gesture.c)
-				if g.d > 1 and gesture.d > 1:
-					cam_zoom(gesture.d / g.d)
-				cam_man.yaw -= wrapf(g.a - gesture.a, -PI, PI)
+				cam_two(gesture, g)
 			gesture = g
 		return
 	if ev is InputEventMouseButton:
