@@ -172,9 +172,9 @@ func _draw():
 		if u>0 and u<1:
 			draw_texture(coin,Vector2(42-16*u,99+49*u-19*sin(PI*u)).round())
 
-# 윗줄: 이번 판에서 얻은 점수, 아랫줄: 그만큼 올라가는 총점
+# 가운데: 올라가는 총점. 이번 판에서 얻은 점수는 눈에 덜 띄게 칸 오른쪽 위에 작게
 func draw_score(x: int, room: int) -> void:
-	draw_string(g.font,Vector2(x,150),tr("+%d점") %points,HORIZONTAL_ALIGNMENT_CENTER,room,11,Color("86eed6"))
+	draw_string(g.font,Vector2(x,149),tr("+%d점") %points,HORIZONTAL_ALIGNMENT_RIGHT,190-x,8,Color("7faea3"))
 	var text := Rank.comma(shown)
 	var age := t-SCORE_END
 	var landed := points > 0 and age >= 0 and age < .3
