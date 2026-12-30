@@ -155,24 +155,24 @@ func _draw():
 		draw_health(114)
 	# 코인 그림과 숫자를 한 덩어리로 칸 가운데에 두고, 받은 코인은 점수처럼 칸 오른쪽 위 구석에 붙임
 	var coin = g.icon_tex("coin2")
-	var final_width: int = ceili(g.font.get_string_size(str(g.coins+(outcome.gain if paid else 0)),HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)
+	var final_width: int = ceili(g.font.get_string_size(str(g.coins+(outcome.gain if paid else 0)),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
 	var left := 65-roundi((16+final_width)/2.)
 	var right := left+16+final_width
-	draw_texture(coin,Vector2(left,153))
-	draw_string(g.font,Vector2(24,166),str(g.coins+last_gain),HORIZONTAL_ALIGNMENT_RIGHT,right-24,18,Color("ffda70"))
+	draw_texture(coin,Vector2(left,151))
+	draw_string(g.font,Vector2(24,163),str(g.coins+last_gain),HORIZONTAL_ALIGNMENT_RIGHT,right-24,16,Color("ffda70"))
 	if outcome.gain:
 		var gain_text := tr("다음 +%d") if not paid and final_hp > 0 else "+%d"
 		small_gain(24,103,gain_text%outcome.gain,"b39c74" if paid else "8f8199")
-	box(106,144,1,22,"694e53")
+	box(106,144,1,20,"694e53")
 	draw_score(109,77)
 	for i in mini(4,outcome.gain) if paid else 0:
 		var u := (t-.18-i*.075)/.39
 		if u>0 and u<1:
-			draw_texture(coin,Vector2(left+16-16*u,99+54*u-19*sin(PI*u)).round())
+			draw_texture(coin,Vector2(left+16-16*u,99+52*u-19*sin(PI*u)).round())
 
 # 이번 판에서 얻은 코인·점수: 칸 오른쪽 위에 작게
 func small_gain(left: int, right: int, text: String, col: String) -> void:
-	draw_string(g.font,Vector2(left,149),text,HORIZONTAL_ALIGNMENT_RIGHT,right-left,8,Color(col))
+	draw_string(g.font,Vector2(left,148),text,HORIZONTAL_ALIGNMENT_RIGHT,right-left,8,Color(col))
 
 # 가운데: 올라가는 총점. 이번 판에서 얻은 점수는 눈에 덜 띄게 칸 오른쪽 위에 작게
 func draw_score(x: int, room: int) -> void:
@@ -180,8 +180,8 @@ func draw_score(x: int, room: int) -> void:
 	var text := Rank.comma(shown)
 	var age := t-SCORE_END
 	var landed := points > 0 and age >= 0 and age < .3
-	var up := roundi(3*sin(PI*age/.3)) if landed else 0
-	draw_string(g.font,Vector2(x,166-up),text,HORIZONTAL_ALIGNMENT_CENTER,room,18 if text.length() < 7 else 14,Color("fffbe0" if landed else "ffda70"))
+	var up := roundi(2*sin(PI*age/.3)) if landed else 0
+	draw_string(g.font,Vector2(x,163-up),text,HORIZONTAL_ALIGNMENT_CENTER,room,16 if text.length() < 8 else 14,Color("fffbe0" if landed else "ffda70"))
 	if points > 0: sparks(Vector2(x+room/2.,161),age,10)
 
 func draw_health(y:int):
