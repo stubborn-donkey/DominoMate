@@ -1,7 +1,4 @@
 rules_version = '2';
-// 플레이 기록 받는 규칙 (telemetry.gd)
-//  - 게임은 "events" 모음에 새 기록을 만들기만 할 수 있어요.
-//  - 읽기·고치기·지우기는 막혀 있어요. 기록은 Firebase 콘솔에서 주인만 봐요.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /events/{id} {
@@ -9,7 +6,119 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() < 40
         && request.resource.data.size() < 60;
-      allow read, update, delete: if false;
+      allow read: if request.auth != null && request.auth.uid == 'DKdKuwLWHcWioXlbFcy0kWV0BWI3';
+      allow update, delete: if false;
+    }
+    // 닉네임 (account.gd): 뽑은 번호이거나, 직접 쓴 한글·영어·숫자 2~8자
+    function nick(n) {
+      return (n is int && n >= 0 && n < 100000)
+        || (n is string && n.size() >= 2 && n.size() <= 8 && n.matches('^[가-힣A-Za-z0-9 ]+$'));
+    }
+    // 도전 랭킹 (rank.gd): 한 사람이 한 줄. 누구나 보고, 자기 줄만 올리고, 점수는 내려가지 않음
+    match /ranks/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function good(d) {
+        return d.keys().hasOnly(['name', 'stage', 'score']) && d.keys().hasAll(['name', 'stage', 'score'])
+          && nick(d.name)
+          && d.stage is int && d.stage >= 1 && d.stage < 10000
+          && d.score is int && d.score > 0 && d.score < 10000000;
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 1000;
+      allow create: if mine() && good(request.resource.data);
+      allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
+      allow delete: if mine();
+    }
+    // 보관한 기록 (account.gd): 구글로 로그인한 사람이 자기 것만 읽고 씀
+    match /saves/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function good(d) {
+        return d.keys().hasOnly(['save', 'arena', 'name', 't']) && d.keys().hasAll(['save', 'arena', 'name', 't'])
+          && d.save is string && d.save.size() < 200000
+          && d.arena is string && d.arena.size() < 600000
+          && nick(d.name) && d.t is int;
+      }
+      allow get, delete: if mine();
+      allow create, update: if mine() && good(request.resource.data)
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+      // 주간 대결 (weekly_rank.gd): 1주차 = 2026-12-28 월요일 09:00(한국)부터. 주마다 한 사람이 한 줄
+    //  ranks = 순위 줄(누구나 봄), plays = 그 배치(그 주가 끝나야 남에게 보임). 두 줄은 한꺼번에 올려야 함
+    match /weekly/{w} {
+      function starts(n) {
+        return timestamp.value(1798416000000 + n * 604800000);
+      }
+      function live() {
+        return w.matches('^[0-9]{1,4}$') && request.time >= starts(int(w)) && request.time < starts(int(w) + 1);
+      }
+      function over() {
+        return w.matches('^[0-9]{1,4}$') && request.time >= starts(int(w) + 1);
+      }
+      match /ranks/{uid} {
+        function mine() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+        // 총점 = 부순 말 × 10 + 전멸 80 - 도미노 하나에 2~4
+        function good(d) {
+          return d.keys().hasOnly(['name', 'score', 'kills', 'count']) && d.keys().hasAll(['name', 'score', 'kills', 'count'])
+            && nick(d.name)
+            && d.kills is int && d.kills > 0 && d.kills <= 60
+            && d.count is int && d.count > 0 && d.count <= 40
+            && d.score is int && d.score > 0
+            && d.score <= d.kills * 10 + 80 - d.count * 2 && d.score >= d.kills * 10 - d.count * 4
+            && getAfter(/databases/$(database)/documents/weekly/$(w)/plays/$(uid)).data.score == d.score;
+        }
+        allow get: if true;
+        allow list: if request.query.limit <= 1000;
+        allow create: if live() && mine() && good(request.resource.data);
+        allow update: if live() && mine() && good(request.resource.data)
+          && (request.resource.data.score >= resource.data.score || resource.data.score > resource.data.kills * 10 + 80);   // 뒤쪽: 첫날의 100점 단위 줄은 새 단위로 바꿀 수 있음
+        allow delete: if mine();
+      }
+      match /plays/{uid} {
+        function mine() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+        allow get: if over() || mine();
+        allow create, update: if live() && mine()
+          && request.resource.data.keys().hasOnly(['score', 'sol'])
+          && request.resource.data.sol is string && request.resource.data.sol.size() < 600
+          && getAfter(/databases/$(database)/documents/weekly/$(w)/ranks/$(uid)).data.score == request.resource.data.score;
+        allow delete: if mine();
+      }
+    }
+
+    // 모두의 맵 (arena_online.gd): 누구나 보고, 자기 맵만 올리고 내림. 남은 성공 수나 신고 수를 1씩만 올릴 수 있음
+    match /maps/{id} {
+      function good(d) {
+        return d.keys().hasOnly(['uid', 'name', 'code', 't', 'clears', 'flags'])
+          && d.keys().hasAll(['uid', 'name', 'code', 't', 'clears', 'flags'])
+          && d.uid == request.auth.uid && nick(d.name) && d.t == request.time && d.clears == 0 && d.flags == 0
+          && d.code is string && d.code.size() < 1005 && d.code.matches('^DM1-[A-Za-z0-9_-]+$');
+      }
+      function one_more(field) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field])
+          && request.resource.data[field] == resource.data[field] + 1;
+      }
+      function first_report() {
+        let path = /databases/$(database)/documents/reports/$(id + '_' + request.auth.uid);
+        return !exists(path) && existsAfter(path);
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      allow create: if request.auth != null && id.matches('^[0-9a-f]{20}$') && good(request.resource.data);
+      allow update: if request.auth != null && request.auth.uid != resource.data.uid
+        && (one_more('clears') || (one_more('flags') && first_report()));
+      allow delete: if request.auth != null && request.auth.uid == resource.data.uid;
+    }
+    // 맵 신고: 한 사람이 한 맵에 한 번. 읽기는 콘솔에서 주인만
+    match /reports/{id} {
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['map'])
+        && request.resource.data.map is string && id == request.resource.data.map + '_' + request.auth.uid;
     }
   }
 }
