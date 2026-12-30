@@ -2914,3 +2914,33 @@ msgstr "Your best: %d"
 
 msgid "도미노 값의 합"
 msgstr "Total domino cost"
+
+msgid "위클리 메이트 %d주차"
+msgstr "Weekly Mate · Week %d"
+
+msgid "이번 주"
+msgstr "Now"
+
+msgid "지난주"
+msgstr "Last"
+
+msgid "1위 배치 보기"
+msgstr "Watch No. 1"
+
+msgid "%d일 %d시간 남음"
+msgstr "%dd %dh left"
+
+msgid "%d시간 %d분 남음"
+msgstr "%dh %dm left"
+
+msgid "%d명 참가"
+msgstr "%d players"
+
+msgid "상위 %d%%"
+msgstr "Top %d%%"
+
+msgid "아직 내 기록 없음"
+msgstr "No record yet"
+
+msgid "값"
+msgstr "Cost"
