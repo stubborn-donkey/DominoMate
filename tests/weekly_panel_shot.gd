@@ -11,7 +11,7 @@ func frames(n: int) -> void:
 
 func rows(list: Array) -> Array:
 	var names := ["도미노장인", "밤샘나이트", "룩앤롤", "퀸갬빗", "한수위", "비숍의꿈", "구슬굴러", "느긋한폰", "체크맨", "불꽃갈래"]
-	return range(list.size()).map(func(i): return {place = list[i][0], count = list[i][1], score = list[i][2], name = names[i]})
+	return range(list.size()).map(func(i): return {place = list[i][0], count = list[i][1], score = list[i][2], kills = list[i][3], name = names[i]})
 
 func run() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -24,13 +24,16 @@ func run() -> void:
 	await frames(60)
 	g.show_screen("modes")
 	await frames(120)
-	var base := {week = 2, over = false, left = 5 * 86400 + 19 * 3600, map = g.arena.weekly.board(), players = 128, best = 180,
-		rows = rows([[1, 13, 180], [2, 14, 185], [3, 13, 190], [4, 14, 190], [4, 14, 190], [6, 14, 195], [7, 15, 200], [8, 15, 205], [9, 16, 205], [10, 15, 210]]),
-		me = {place = 23, name = "당나귀", count = 17, score = 225, own = true}}
+	var base := {week = 2, over = false, left = 5 * 86400 + 19 * 3600, map = g.arena.weekly.board(), players = 128, best = 180, foes = 34,
+		rows = rows([[1, 13, 185, 34], [2, 14, 190, 34], [3, 15, 205, 34], [3, 15, 205, 34], [5, 18, 240, 34], [6, 14, 195, 33], [7, 15, 210, 33], [8, 12, 170, 32], [9, 14, 195, 32], [10, 16, 230, 32]]),
+		me = {place = 23, name = "당나귀", count = 13, score = 185, kills = 29, own = true}}
 	var first := base.duplicate()
 	first.me = {}
 	var last := base.duplicate()
 	last.over = true
+	last.me = {place = 6, name = "당나귀", count = 19, score = 255, kills = 34, own = true}
+	last.rows = base.rows.duplicate()
+	last.rows[5] = last.me
 	last.week = 1
 	for shot in [["now", base], ["first", first], ["last", last]]:
 		g.remove_popup()

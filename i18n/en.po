@@ -2944,3 +2944,12 @@ msgstr "No record yet"
 
 msgid "값"
 msgstr "Cost"
+
+msgid "부순 말"
+msgstr "Broken"
+
+msgid "전멸"
+msgstr "Clear"
+
+msgid "내 값"
+msgstr "My cost"

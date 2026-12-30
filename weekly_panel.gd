@@ -1,6 +1,7 @@
-# 주간 대결 창: 왼쪽 = 이번 주 맵과 내 기록, 오른쪽 = 순위 (값의 합 → 같으면 도미노가 적은 쪽 → 그래도 같으면 공동 순위)
+# 주간 대결 창: 왼쪽 = 이번 주 맵과 내 기록, 오른쪽 = 순위
+# 순서: 부순 말이 많은 쪽 → 값의 합이 낮은 쪽 → 도미노가 적은 쪽 → 모두 같으면 공동 순위. 그래서 전멸시킨 사람은 늘 못 깬 사람보다 위
 # 아직 화면 시안이라 게임에서 열리지 않음. 보여 줄 자료는 info 로 받음:
-#  {week, over 끝난 주인지, left 남은 초, map, players 참가자 수, best 컴퓨터 값, rows [{place, name, score, count, own}], me 내 줄 또는 {}}
+#  {week, over 끝난 주인지, left 남은 초, map, players 참가자 수, best 컴퓨터 값, foes 말 수, rows [{place, name, kills 부순 말, score 값, count 도미노, own}], me 내 줄 또는 {}}
 extends "res://popup_panel.gd"
 
 const Art = preload("res://arena_art.gd")
@@ -43,9 +44,11 @@ func line(y: int, row: Dictionary) -> void:
 	if own: box(X, y - 11, RW, ROW - 1, "8a5424")
 	var col := "fff4c9" if own else "eadccd"
 	cell(X + 2, y, 34, str(row.place), MEDAL[row.place - 1] if row.place <= 3 else col)
-	cell(X + 44, y, 122, row.name, col, HORIZONTAL_ALIGNMENT_LEFT)
-	cell(X + 168, y, 50, str(row.count), col)
-	cell(X + 218, y, 46, str(row.score), "ffd86d" if own else "f3c65c", HORIZONTAL_ALIGNMENT_RIGHT)
+	cell(X + 40, y, 100, row.name, col, HORIZONTAL_ALIGNMENT_LEFT)
+	var all: bool = row.kills == info.foes
+	cell(X + 138, y, 50, "전멸" if all else "%d/%d" % [row.kills, info.foes], "97f2cd" if all else col)
+	cell(X + 190, y, 40, str(row.count), col)
+	cell(X + 230, y, 36, str(row.score), "ffd86d" if own else "f3c65c", HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _draw() -> void:
 	Frame.frame(self)
@@ -59,19 +62,21 @@ func _draw() -> void:
 		cell(14, 160, 146, "아직 내 기록 없음", "d9b98f")
 		cell(14, 184, 146, tr("%d명 참가") % info.players, "d9b98f")
 	else:
-		cell(16, 155, 71, "내 기록", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
-		cell(87, 155, 71, "컴퓨터", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
+		var all: bool = info.me.kills == info.foes   # 못 깼으면 컴퓨터 값 대신 부순 말을 보여 줌
+		cell(16, 155, 71, "내 기록" if all else "부순 말", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
+		cell(87, 155, 71, "컴퓨터" if all else "내 값", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
 		box(87, 144, 1, 36, "543743")
-		cell(16, 176, 71, str(info.me.score), "ffdc7c", HORIZONTAL_ALIGNMENT_CENTER, 18)
-		cell(87, 176, 71, str(info.best), "fff1cc", HORIZONTAL_ALIGNMENT_CENTER, 18)
+		cell(16, 176, 71, str(info.me.score) if all else "%d/%d" % [info.me.kills, info.foes], "ffdc7c", HORIZONTAL_ALIGNMENT_CENTER, 18)
+		cell(87, 176, 71, str(info.best if all else info.me.score), "fff1cc", HORIZONTAL_ALIGNMENT_CENTER, 18)
 		bevel(20, 183, 134, 18, "19443e")
 		cell(20, 196, 134, tr("상위 %d%%") % maxi(1, ceili(100.0 * info.me.place / info.players)), "97f2cd")
 	# 오른쪽: 순위표
 	box(X, 40, RW, 16, "54301f")
 	cell(X + 2, 52, 34, "순위", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
-	cell(X + 44, 52, 110, "닉네임", "d9b98f", HORIZONTAL_ALIGNMENT_LEFT, 11)
-	cell(X + 168, 52, 50, "도미노", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
-	cell(X + 218, 52, 46, "값", "d9b98f", HORIZONTAL_ALIGNMENT_RIGHT, 11)
+	cell(X + 40, 52, 96, "닉네임", "d9b98f", HORIZONTAL_ALIGNMENT_LEFT, 11)
+	cell(X + 138, 52, 50, "부순 말", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
+	cell(X + 184, 52, 52, "도미노", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
+	cell(X + 230, 52, 36, "값", "d9b98f", HORIZONTAL_ALIGNMENT_RIGHT, 11)
 	for i in info.rows.size():
 		if i % 2: box(X, TOP_Y + i * ROW, RW, ROW - 1, "38202a")
 		line(TOP_Y + 11 + i * ROW, info.rows[i])
