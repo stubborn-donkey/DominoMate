@@ -2891,20 +2891,26 @@ msgstr "Restart"
 msgid "시험 맵"
 msgstr "Test Map"
 
-msgid "크고 어려운 판에서 도미노 적게 쓰기\n푸는 길 여러 개, 다시 하기 무제한"
-msgstr "Use few dominoes on a big, hard board\nMany solutions, unlimited retries"
+msgid "놓은 도미노 값의 합이 낮을수록 좋은 기록\n1칸 10 · 2칸과 갈래 15 · 속성 20"
+msgstr "Lower total domino cost is better\nSingle 10 · Double, split 15 · Element 20"
 
 msgid "크고 어려운\n시험 맵"
 msgstr "A big, hard\ntest map"
 
-msgid "최고 %d개"
+msgid "내 기록 %d"
 msgstr "Best: %d"
 
 msgid "컴퓨터"
 msgstr "Computer"
 
-msgid "컴퓨터와 같은 개수"
+msgid "컴퓨터와 같은 값"
 msgstr "Matched the computer"
 
-msgid "컴퓨터보다 %d개 절약"
-msgstr "%d fewer than the computer"
+msgid "컴퓨터보다 %d 낮음"
+msgstr "%d below the computer"
+
+msgid "내 최고 기록 %d"
+msgstr "Your best: %d"
+
+msgid "도미노 값의 합"
+msgstr "Total domino cost"

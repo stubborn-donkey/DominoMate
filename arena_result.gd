@@ -7,7 +7,7 @@ var keys: Array
 var creator: bool
 var used: int
 var record: int
-var par: int          # 견줄 기록: 제작자의 수, 주간 시험 맵은 컴퓨터의 수
+var par: int          # 견줄 기록: 제작자의 수, 주간 시험 맵은 컴퓨터의 값
 var rival := "제작자"
 var clock := 0.0
 var sfx
@@ -51,12 +51,13 @@ func _draw() -> void:
 	if creator:
 		note = tr("코드로 공유 가능")
 	elif used == best:
-		note = tr("컴퓨터와 같은 개수" if rival == "컴퓨터" else "제작자와 같은 개수")
+		note = tr("컴퓨터와 같은 값" if rival == "컴퓨터" else "제작자와 같은 개수")
 	elif used < best:
-		note = tr("컴퓨터보다 %d개 절약" if rival == "컴퓨터" else "제작자보다 %d개 절약") % (best-used)
+		note = tr("컴퓨터보다 %d 낮음" if rival == "컴퓨터" else "제작자보다 %d개 절약") % (best-used)
 	else:
-		note = tr("내 최고 기록 %d개") % record
+		note = tr("내 최고 기록 %d" if rival == "컴퓨터" else "내 최고 기록 %d개") % record
 	var title: String = board.name if board.name != "" else tr("이름 없는 맵")
+	if rival == "컴퓨터": title = tr("도미노 값의 합")
 	draw_string(font,Vector2(179,64),title,HORIZONTAL_ALIGNMENT_CENTER,172,12,Color("fff1cc"))
 	box(184,72,162,1,"543743")
 	txt(224,90,"이번 배치","e5cfa1")

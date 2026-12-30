@@ -8,8 +8,11 @@
 # 실행: godot --headless -s tests/weekly_mine.gd -- 씨앗 개수 W H 테마 깔개도미노 최소말수 빔폭 가지수 [저장 폴더]
 extends "res://tests/mine3.gd"
 
-const BAG := {"n": 16, "big": 3, "split": 3, "n:fire": 3, "n:water": 3, "n:elec": 3}
-const DEPTH := 20
+const BAG := {"n": 20, "big": 4, "split": 4, "n:fire": 4, "n:water": 4, "n:elec": 4}
+const DEPTH := 30
+# 도미노 하나의 값: 1칸 10, 2칸·갈래 15, 속성 20. 합이 낮을수록 좋은 풀이
+static func cost(p: Array) -> int:
+	return p.reduce(func(s, q): return s + (20 if q.el != "" else (10 if q.k == "n" else 15)), 0)
 
 # 결과: {깊이: [이긴 배치들]}. 처음 이긴 깊이에서 extra 단계 더 보고 멈춤
 func beam(m: Dictionary, width: int, branch: int, extra: int, cap := DEPTH) -> Dictionary:
@@ -117,6 +120,7 @@ func main() -> void:
 		return again(int(a[0]), int(a[7]), int(a[8]), a[9], int(a[10]), int(a[1]))
 	dmax = int(a[5])
 	min_en = int(a[6])
+	guard_max = 400
 	for sd in range(int(a[0]), int(a[0]) + int(a[1])):
 		seed(sd)
 		if not build():

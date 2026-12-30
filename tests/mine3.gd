@@ -15,8 +15,12 @@ var W := 10
 var H := 8
 var theme := "pond"
 var dmax := 8
+var guard_max := 80   # build 가 이만큼 돌아도 안 끝나면 버림 (큰 맵은 늘림)
 var min_en := 6
 var use_door := false
+var ball_max := 0        # 구슬을 이만큼까지 놓음 (0 = 안 씀)
+var door_max := 1
+var n_door := 0
 var bhp := 0
 var cells := []
 var res := {}
@@ -139,6 +143,7 @@ func build() -> bool:
 	leaves = []
 	sw_done = false
 	door_done = false
+	n_door = 0
 	special = 0
 	for i in W * H:
 		cells.append({t = "f", push = false})
@@ -157,7 +162,7 @@ func build() -> bool:
 	var n_en_target := min_en + randi() % 4
 	while q.size() > 0:
 		guard += 1
-		if guard > 80:
+		if guard > guard_max:
 			return false
 		var a = q.pop_front()
 		var c: Vector2i = a[0]
@@ -264,7 +269,8 @@ func build() -> bool:
 				sol.append({x = c.x, y = c.y, dir = f, k = "big", el = ""})
 				cells[key(dc)].t = "door"
 				take(dc)
-				door_done = true
+				n_door += 1
+				door_done = n_door >= door_max
 				q.append([dc + D8[f], f, el])
 				continue
 		if use_door and not sw_done and randf() < 0.3 and q.size() > 0:
@@ -285,6 +291,19 @@ func build() -> bool:
 				take(c + vv)
 				leaves.append([c + vv, v])
 			continue
+		# ---- 구슬: 굴러가는 길에 버튼을 둘 수 있음 (mine2.gd 와 같은 방법) ----
+		if balls.size() < ball_max and randf() < 0.25:
+			var L := 2 + randi() % 4
+			if range(1, L + 1).all(func(j): return isfree(c + vv * j)):
+				balls.append({x = c.x, y = c.y})
+				take(c)
+				for j in range(1, L + 1):
+					take(c + vv * j)
+				if use_door and not sw_done:
+					cells[key(c + vv * (1 + randi() % L))].t = "sw"
+					sw_done = true
+				q.append([c + vv * (L + 1), v, el])
+				continue
 		# ---- 말 ----
 		var pcs := ["pawn", "bishop", "knight", "rook"]
 		var pc: String = pcs[randi() % 4]
@@ -329,13 +348,15 @@ func build() -> bool:
 				for j in range(1, L + 1):
 					take(c + vv * j)
 				q.append([c + vv * (L + 1), v, el])
+	if ball_max > 0 and balls.is_empty():
+		return false
 	if ens.size() < min_en:
 		stat[1] += 1
 		return false
 	if special < (2 if theme != "mix" else mix_sp):
 		stat[2] += 1
 		return false
-	if use_door and not door_done:
+	if use_door and n_door == 0:
 		return false
 	# 장식 지형·바위·구멍 (정답 길은 피함)
 	var fr := []

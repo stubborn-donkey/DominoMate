@@ -8,6 +8,10 @@ extends RefCounted
 var m: Dictionary
 var nodes := 0
 var hp_left := 0     # 마지막 probe 뒤에 남은 말 체력 합 (tests/weekly_mine.gd 가 씀)
+var loose := false   # 참이면 아직 안 넘어진 도미노가 있어도 계속 봄 (tests/weekly_big.gd)
+var fell := []       # 마지막 probe 에서 놓은 도미노가 하나씩 넘어졌는지
+var pressed := false # 마지막 probe 에서 버튼이 눌렸는지
+var rolled := 0      # 마지막 probe 에서 굴러간 구슬 수
 var seen := {}
 var limit_nodes := 3000000
 var have := {}   # 가방: "n", "big", "n:water" 같은 종류 → 개수
@@ -43,9 +47,12 @@ func probe(placed: Array) -> Array:
 	var s = Rules.Sim.new(mm, {})
 	var out: Dictionary = s.run(starts, false)
 	nodes += 1
+	fell = range(m.doms.size(), doms.size()).map(func(i): return s.fallen.has(i))
+	pressed = s.press_t >= 0
+	rolled = s.rolled.size()
 	# 놓은 도미노가 하나라도 안 넘어지면 쓸모없는 배치 (더 볼 필요 없음)
 	for i in range(m.doms.size(), doms.size()):
-		if not s.fallen.has(i):
+		if not loose and not s.fallen.has(i):
 			return [false, [], true]
 	var win := true
 	hp_left = 0

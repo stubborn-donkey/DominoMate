@@ -1,6 +1,6 @@
 # 주간 시험 맵 검사: 맵 자료가 캐낸 맵과 같은지(저장된 풀이로 확인), 들어가기 → 밀기 → 결과 → 나갔다 와서 이어 하기
-# XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --script tests/weekly_test.gd -- 풀이.var [--shots=폴더]
-#  풀이.var 는 tests/weekly_mine.gd 가 저장한 것. 정답이라 저장소에는 넣지 않음
+# XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --script tests/weekly_test.gd -- 풀이.var [--shots=폴더] [--ko]
+#  풀이.var 는 tests/weekly_big.gd 가 저장한 것. 정답이라 저장소에는 넣지 않음
 extends SceneTree
 
 const Weekly = preload("res://weekly.gd")
@@ -66,17 +66,25 @@ func run() -> void:
 	var d := Weekly.board()
 	var n := 0
 	var ok := 0
-	for k in data.wins:
-		for p in data.wins[k]:
-			n += 1
-			if Code.wins(d, layout(p)): ok += 1
+	var best: Array = data.wins[0]
+	var worst: Array = data.wins[0]
+	for p in data.wins:
+		n += 1
+		if Code.wins(d, layout(p)): ok += 1
+		if Weekly.total(layout(p)) < Weekly.total(layout(best)): best = p
+		if Weekly.total(layout(p)) > Weekly.total(layout(worst)): worst = p
+	var hi := Weekly.total(layout(worst))
+	var m := Code.to_board(d)
+	var same := func(k): return m[k].size() == data.m[k].size() and m[k].all(func(e): return data.m[k].any(func(o): return ["x", "y", "pc", "hp", "imm", "weak"].all(func(f): return o.get(f) == e.get(f))))
+	check(same.call("enemies") and same.call("balls") and range(m.cells.size()).all(func(i): return m.cells[i].t == data.m.cells[i].t and m.cells[i].push == data.m.cells[i].push), "캐낸 맵과 칸·말·구슬이 같음")
 	check(n > 0 and ok == n, "저장된 풀이 %d개가 모두 전멸 (%d)" % [n, ok])
-	check(data.wins.keys().min() == Weekly.PAR, "컴퓨터 기록 %d개" % Weekly.PAR)
+	check(Weekly.total(layout(best)) == Weekly.PAR and best.size() == Weekly.PAR_COUNT, "컴퓨터 기록 %d" % Weekly.PAR)
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
 	game.tele.enabled = false
 	if game.logo_layer: game.leave_logo()
+	if OS.get_cmdline_user_args().has("--ko"): TranslationServer.set_locale("ko")
 	await settle()
 	game.show_screen("modes")
 	await settle()
@@ -85,9 +93,10 @@ func run() -> void:
 	await shot("2_intro")
 	await press("플레이")
 	await settle()
-	check(game.mode == "arena" and game.map.W == 16 and game.hand.size() == 31, "큰 판과 도미노 31개")
+	check(game.mode == "arena" and game.map.W == 20 and game.hand.size() == 40, "큰 판과 도미노 40개")
 	await shot("3_board")
-	var long: Array = layout(data.wins[14][0])
+	var long: Array = layout(worst)
+	long.sort_custom(func(a, b): return m.cells[a.y * m.W + a.x].push and not m.cells[b.y * m.W + b.x].push)   # 시작 칸 도미노부터
 	game.arena.put_back(long.slice(0, 5))
 	await wait(70)
 	check(game.arena.weekly.layout.size() == 5, "놓은 배치 저장")
@@ -100,26 +109,26 @@ func run() -> void:
 	await press("데일리 메이트")
 	await press("플레이")
 	await settle()
-	check(game.arena.placed_now(game.map).size() == 5 and game.hand.size() == 26, "다시 들어오면 놓던 배치 그대로")
+	check(game.arena.placed_now(game.map).size() == 5 and game.hand.size() == 35, "다시 들어오면 놓던 배치 그대로")
 	game.reset_stage()
 	game.arena.put_back(long)
 	await push_until_result()
-	check(game.arena.weekly.best == 14, "14개로 성공")
+	check(game.arena.weekly.best == hi, "값 %d 로 성공" % hi)
 	await shot("5_clear")
 	await press("다시 하기")
 	await wait(30)
 	check(game.arena.goal() == Weekly.PAR, "깬 뒤 목표는 컴퓨터 기록")
 	await shot("6_again")
 	game.reset_stage()
-	game.arena.put_back(layout(data.wins[8][0]))
+	game.arena.put_back(layout(best))
 	await push_until_result()
-	check(game.arena.weekly.best == 8, "8개로 줄임")
+	check(game.arena.weekly.best == Weekly.PAR, "컴퓨터 기록까지 낮춤")
 	await press("나가기")
 	await settle()
 	await shot("7_modes_after")
 	var again := Weekly.new()
 	again.setup(game.arena)
-	check(again.best == 8 or game.test_session, "껐다 켜도 기록 남음")
+	check(again.best == Weekly.PAR or game.test_session, "껐다 켜도 기록 남음")
 	again.free()
 	print("주간 시험 맵 검사: 문제 %d개" % bad)
 	quit(1 if bad else 0)

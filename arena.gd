@@ -736,14 +736,15 @@ func start(from_editor: bool) -> void:
 	game.map = Code.to_board(d)
 	game.cur_theme = "mix" if d.theme == "boss" else d.theme
 	game.dock.arena = {title = title_of(d), theme = d.theme}
+	if playing.has("weekly"): game.dock.arena.cost = weekly.cost
 	game.dock.enter_stage(0, game.groups().size())
 	game.begin_map("")
 	if not from_editor: record.start(chosen())
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:
-	# 주간 시험 맵: 처음 깰 때까지는 개수를 신경 쓰지 않게 가방 전체, 깬 뒤에는 컴퓨터 기록
-	if playing.has("par") and playing.best > 0: return playing.par
+	# 주간 시험 맵은 개수가 아니라 값의 합. 처음 깰 때까지는 목표를 안 보여 주고(0), 깬 뒤에는 컴퓨터 기록
+	if playing.has("weekly"): return playing.par if playing.best > 0 else 0
 	var d: Dictionary = chosen().map
 	return d.sol.size() if not d.sol.is_empty() else Code.bag_total(d)
 
@@ -772,13 +773,14 @@ func finish() -> void:
 		prove(used)
 		return result(used.size(), [["계속 편집", leave], ["코드 복사", share]])
 	var first: bool = e.best == 0
-	if first or used.size() < e.best:
-		e.best = used.size()
+	var score: int = weekly.total(used) if e.has("weekly") else used.size()   # 낮을수록 좋음
+	if first or score < e.best:
+		e.best = score
 		if e.has("weekly"): weekly.cleared(e.best)
 		elif e.has("id"): done[e.id] = e.best
 		save_soon()
 	if first and e.has("id") and not e.has("weekly"): online.cleared(e)
-	result(used.size(), [["나가기", leave], ["다시 하기", again]])
+	result(score, [["나가기", leave], ["다시 하기", again]])
 
 # 다시 하기: 방금 민 배치를 그대로 놓아 두고 고쳐서 다시 밀 수 있게 함
 func again() -> void:

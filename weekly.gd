@@ -1,34 +1,44 @@
 # ===== 주간 대결 시험 맵: 난이도를 알아보려고 순위 없이 맵 하나만 넣어 둔 것 =====
 # 판을 풀고 결과를 보여 주는 일은 메이트 아레나(arena.gd)의 "모두의 맵 풀기"를 그대로 써요.
-# 여기서는 맵 자료, 내 기록, 놓다 만 배치를 맡아요. 맵은 tests/weekly_mine.gd 로 찾은 것 (씨앗 50029).
+# 여기서는 맵 자료, 내 기록, 놓다 만 배치를 맡아요. 맵은 tests/weekly_big.gd 로 찾은 것 (씨앗 126432).
 extends Node
 
 const Code = preload("res://arena_code.gd")
 const PATH := "user://weekly.bin"
-const ID := "weekly_test_50029"
-const PAR := 8     # 컴퓨터가 찾은 가장 적은 도미노 수 (증명된 최소는 아님)
-const BAG := {"n": 16, "big": 3, "split": 3, "n:fire": 3, "n:water": 3, "n:elec": 3}
-# P 시작 칸, p 폰, b 비숍, n 나이트, r 룩, k 체력 2 물 나이트 / o 구멍, # 바위, = 전선, ~ 물, ^ 용암, % 장작
+const ID := "weekly_test_126432"
+const PAR := 180        # 컴퓨터가 찾은 가장 낮은 값의 합 (증명된 최소는 아님)
+const PAR_COUNT := 13   # 그 풀이의 도미노 수
+const BAG := {"n": 20, "big": 4, "split": 4, "n:fire": 4, "n:water": 4, "n:elec": 4}
+# P 시작 칸, O 구슬, s 버튼, D 문, p 폰, b 비숍, n 나이트, r 룩, k 체력 2 나이트, i 체력 2 룩
+# o 구멍, # 바위, = 전선, ~ 물, ^ 용암, % 장작
 const ROWS := [
-	"...=.p...rpb....",
-	"..==..o^~....n%%",
-	".k=.o...^..p...%",
-	".....P....p....%",
-	"..........b%pb..",
-	"....%%...n.%.^.%",
-	".....%%....P.r.%",
-	"............bp.%",
-	".#....p.~...p...",
-	".o....b#..#.p...",
+	"===.pp....p....p#...",
+	"=..=.%..~..p..Pk=n=n",
+	"%.==n%.......kp=...=",
+	"%.b....pp.rb....#b..",
+	"..i..P~...=n...%.%%.",
+	"%%..#O...nb=.D.%.p..",
+	"..p...bb..n.p.....o.",
+	"#^p..k.nb...~.#=====",
+	".^.b=O...s..D.====.=",
+	"..===.p.p~#....o....",
 ]
-const ELEMENTS := "12,7,elec 12,8,water 12,9,elec 13,6,water 12,4,elec 10,4,elec 9,5,elec 13,1,elec 6,8,elec 11,0,elec 11,2,water 6,9,water 10,0,water 10,3,water 9,0,elec 1,2,water"
-const TILE := {"o": "hole", "#": "rock", "=": "wire", "~": "water", "^": "lava", "%": "wood"}
-const PIECE := {"p": "pawn", "b": "bishop", "n": "knight", "r": "rook", "k": "knight"}
+const UNDER := {Vector2i(10, 5): "wire", Vector2i(19, 1): "wire", Vector2i(15, 1): "wire"}   # 말이 서 있는 칸의 지형
+const ELEMENTS := "4,2,elec 2,3,water 2,6,water 2,7,water 10,5,fire 17,3,elec 17,5,elec 9,5,water 7,6,fire 8,7,fire 17,1,fire 14,2,water 6,6,fire 7,7,water 15,0,fire 6,9,water 8,9,water 3,8,water 10,0,fire 10,3,fire 8,3,water 12,6,fire 2,4,elec 15,1,water 13,2,water 5,7,water"
+const TILE := {"o": "hole", "#": "rock", "=": "wire", "~": "water", "^": "lava", "%": "wood", "s": "sw", "D": "door"}
+const PIECE := {"p": "pawn", "b": "bishop", "n": "knight", "r": "rook", "k": "knight", "i": "rook"}
 
 var arena
-var best := 0        # 내 가장 적은 도미노 수 (0 = 아직)
+var best := 0        # 내 가장 낮은 값의 합 (0 = 아직)
 var layout := []     # 마지막으로 놓아 둔 배치. 나갔다 와도 이어서 고침
 var wait := 0.0
+
+# 도미노 하나의 값: 1칸 10, 2칸·갈래 15, 속성 20. 순위는 놓은 도미노 값의 합이 낮은 순
+static func cost(p: Dictionary) -> int:
+	return 20 if p.el != "" else (10 if p.k == "n" else 15)
+
+static func total(placed: Array) -> int:
+	return placed.reduce(func(sum, q): return sum + cost(Code.kind_of(q.i)), 0)
 
 func setup(a) -> void:
 	arena = a
@@ -56,7 +66,10 @@ static func board() -> Dictionary:
 			var k: int = y * d.W + x
 			if TILE.has(c): d.tiles[k] = Code.TILES.find(TILE[c])
 			elif c == "P": d.things[k] = {t = "push"}
-			elif PIECE.has(c): d.things[k] = {t = "piece", pc = PIECE[c], el = els.get(k, ""), hp = 2 if c == "k" else 1}
+			elif c == "O": d.things[k] = {t = "ball"}
+			elif PIECE.has(c):
+				d.things[k] = {t = "piece", pc = PIECE[c], el = els.get(k, ""), hp = 2 if c in "ki" else 1}
+				d.tiles[k] = Code.TILES.find(UNDER.get(Vector2i(x, y), "f"))
 	for kind in BAG:
 		var p: PackedStringArray = kind.split(":")
 		d.bag[Code.kind_index(p[0], p[1] if p.size() > 1 else "")] = BAG[kind]
@@ -77,8 +90,8 @@ func play() -> void:
 		arena.put_back(layout)
 		arena.game.ui())
 
-func cleared(used: int) -> void:
-	best = used if best == 0 else mini(best, used)
+func cleared(score: int) -> void:
+	best = score if best == 0 else mini(best, score)
 	save()
 
 # 놓은 배치를 1초마다 보고, 달라졌으면 저장. 웹은 창이 갑자기 닫혀도 알려 주지 않아서 미리 해 둠

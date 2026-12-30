@@ -21,7 +21,7 @@ func start(e: Dictionary) -> void:
 	var own: bool = e.uid == arena.game.account.me.uid if online else not e.got
 	now = {schema = 1, board_id = BoardRecord.new_id(), t = int(Time.get_unix_time_from_system()), dev = arena.game.dev_on,
 		map_id = e.id if online else arena.online.id_of(e.map), from = "weekly" if e.has("weekly") else ("own" if own else ("online" if online else "code")),
-		result = "leave", tries = 0, clear_try = 0, play_sec = 0, used = 0, par = e.get("par", arena.goal())}
+		result = "leave", tries = 0, clear_try = 0, play_sec = 0, used = 0, par = arena.weekly.PAR_COUNT if e.has("weekly") else arena.goal()}
 	checkpoint()
 
 func tick(delta: float) -> void:

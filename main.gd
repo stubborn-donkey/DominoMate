@@ -654,7 +654,7 @@ var arena: Arena
 func open_daily() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
-	show_modal("시험 맵", "크고 어려운 판에서 도미노 적게 쓰기\n푸는 길 여러 개, 다시 하기 무제한", [["플레이", arena.weekly.play], ["취소", close_modal]])
+	show_modal("시험 맵", "놓은 도미노 값의 합이 낮을수록 좋은 기록\n1칸 10 · 2칸과 갈래 15 · 속성 20", [["플레이", arena.weekly.play], ["취소", close_modal]])
 
 func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -2422,7 +2422,7 @@ func refresh_modes() -> void:
 	mode_rec.arena[0].texture = icon_tex("chest" if open else "lock")
 	mode_rec.arena[1].text = tr("내 맵 %d") % arena.maps.size() if open else "잠김"
 	mode_rec.daily[0].texture = icon_tex("flag")
-	mode_rec.daily[1].text = tr("최고 %d개") % arena.weekly.best if arena.weekly.best > 0 else "첫 도전"
+	mode_rec.daily[1].text = tr("내 기록 %d") % arena.weekly.best if arena.weekly.best > 0 else "첫 도전"
 
 # 메인 화면 뒤에 보이는 판: 마지막 스테이지 맵에 정답 도미노를 세워 둔 모습
 func load_showcase() -> void:
@@ -7254,6 +7254,7 @@ func ui() -> void:
 	if mode != "challenge":
 		for d in map.get("doms", []):
 			if not d.get("fixed",false): placed_count += 1
+		if mode == "arena" and arena.playing.has("weekly"): placed_count = arena.weekly.total(arena.placed_now(map))
 	if mode != "arena": dock.arena = {}
 	dock.refresh(g, sel_key, mode != "challenge", arena.goal() if mode == "arena" else par(), placed_count, stars.get(level,0), fails.get(level,false))
 	view_btn.symbol = BoardButton.Symbol.TOP if view == 1 else BoardButton.Symbol.TILT
