@@ -190,6 +190,8 @@ var modal: Control
 var modal_panel: PanelContainer
 var modal_box: VBoxContainer
 var help: Control
+var logo_font: FontFile
+var caption_font: FontVariation
 var font: FontFile
 var font_bold: FontFile   # 굵은 글씨 (제목, 밀기 버튼)
 var font_big: FontFile    # 큰 글씨 (처음 화면 제목, 연쇄 숫자, 전멸!)
@@ -3110,7 +3112,7 @@ const THEME_COL := {tutorial = Color("#a8dbc6"), normal = Color("#faf0ce"), pond
 
 # 제목 글자 크기: 뒤로 버튼과 별 개수 사이에 들어가는 가장 큰 크기
 func head_size(t: String) -> int:
-	for px in [24, 20]:
+	for px in [23, 19]:
 		if font_bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= 240:
 			return px
 	return 16
@@ -3657,7 +3659,7 @@ func build_home() -> void:
 	wordmark.text = "도미노 메이트"
 	wordmark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wordmark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	wordmark.add_theme_font_override("font", font_bold)
+	wordmark.add_theme_font_override("font", logo_font)
 	wordmark.add_theme_font_size_override("font_size", 36)
 	wordmark.add_theme_color_override("font_color", Color("#fff1cc"))
 	wordmark.add_theme_color_override("font_shadow_color", Color("#140f1b"))
@@ -3674,7 +3676,7 @@ func build_home() -> void:
 	var sub := Label.new()
 	sub.text = "D O M I N O   M A T E"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", font_bold)
+	sub.add_theme_font_override("font", logo_font)
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", Color("#facb42"))
 	sub.add_theme_color_override("font_outline_color", Color("#18101d"))
@@ -3742,6 +3744,7 @@ func set_lang(to: String) -> void:
 		return
 	lang = to
 	TranslationServer.set_locale(lang)
+	caption_font.spacing_glyph = 1 if lang == "ko" else 0
 	title_sub.visible = lang == "ko"
 	write_save()
 	refresh_settings()
@@ -4182,7 +4185,7 @@ func selection_header(parent: Control, caption: String, back_text: String, targe
 	back.position = Vector2(10, 8)
 	back.size = Vector2(90, 34)
 	var heading := shadow_label(caption, Color("#fff1cc"))
-	heading.add_theme_font_size_override("font_size", 24)
+	heading.add_theme_font_size_override("font_size", 23)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.anchor_right = 1.0
 	heading.offset_top = 12
@@ -4546,6 +4549,7 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	mode_cards.append(pc)
 	v.add_child(mode_art(rec))
 	var label := shadow_label(caption, Color("#fff1cc"))
+	label.add_theme_font_override("font", caption_font)
 	label.custom_minimum_size = Vector2(94, 30)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 11)
@@ -5281,7 +5285,7 @@ func text_at(p: Vector2, t: String, col: Color, fsize := 16, outline := Color("#
 	var w := 400.0
 	var pos := Vector2(round(p.x - w / 2), round(p.y))
 	t = tr(t)
-	# 글씨는 모두 갈무리11 굵게(화면 글꼴과 같게). 점 크기는 1점(12px)·2점(24px) 두 가지만 (12-16 사용자: 점 크기 통일)
+	# 점 크기는 1점(12px)·2점(24px) 두 가지만 (12-16 사용자: 점 크기 통일)
 	var f := font
 	var fs := 12
 	if fsize > 16:
@@ -6144,10 +6148,16 @@ func pixel_font(path: String) -> FontFile:
 	return f
 
 func make_theme() -> Theme:
-	# 글꼴: 갈무리(Galmuri, 한글 도트 글꼴, SIL OFL). 사용자 선택: 기본 글씨도 갈무리11 굵게(12px). 14는 15px 배수로만 씀
-	font = pixel_font("res://fonts/Galmuri11-Bold.ttf")
-	font_bold = pixel_font("res://fonts/Galmuri11-Bold.ttf")
-	font_big = font_bold   # 큰 글씨도 굵게로 통일 (예전 갈무리14는 안 씀)
+	logo_font = pixel_font("res://fonts/Galmuri11-Bold.ttf")
+	font = load("res://fonts/GmarketSansTTFBold.ttf")
+	font.hinting = TextServer.HINTING_LIGHT
+	font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	font_bold = font
+	font_big = font
+	# 짧은 안내 문장만 넓게. 좁은 목록과 숫자에는 기본 자간을 유지한다.
+	caption_font = FontVariation.new()
+	caption_font.base_font = font
+	caption_font.spacing_glyph = 1 if TranslationServer.get_locale().begins_with("ko") else 0
 	var th := Theme.new()
 	th.default_font = font
 	th.default_font_size = 12

@@ -640,6 +640,15 @@ func _draw() -> void:
 	for i in spots.size():
 		draw_spot(spots[i], i == hot)
 
+static func icon_size(face: Font, text: String, room: float) -> int:
+	for px in [11, 10]:
+		if face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= room:
+			return px
+	return 9
+
+func icon_caption(mid: float, y: float, text: String, on: bool, width: float) -> void:
+	txt(mid, y, text, "ffe9a8" if on else "f0dcc0", icon_size(font, tr(text), width - 2))
+
 func draw_spot(s: Dictionary, down: bool) -> void:
 	var r := Rect2(s.r.position.floor(), s.r.size)
 	var x := r.position.x
@@ -726,11 +735,11 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 			var names := {normal = "노말", pond = "연못", elec = "공장", lava = "용암", boss = "왕궁"}
 			box(x + 5, y + 5, r.size.x - 10, 14, Art.FLOOR[s.v][0])
 			box(x + 5, y + 5, floorf(r.size.x / 2) - 5, 14, Art.FLOOR[s.v][1])
-			txt(mid, y + 36, names[s.v], "ffe9a8" if s.on else "f0dcc0", 11)
+			icon_caption(mid, y + 36, names[s.v], s.on, r.size.x)
 		"tile", "gear":
 			icon(s.v, mid, y, r.size.x)
-			txt(mid, y + 41, tr(SHORT[s.v], "icon") if s.v == "ball" else SHORT[s.v],   # 영어 "구슬"은 판 이름으로도 쓰여 따로 옮김
-					"ffe9a8" if s.on else "f0dcc0", 11)
+			icon_caption(mid, y + 41, tr(SHORT[s.v], "icon") if s.v == "ball" else SHORT[s.v],   # 영어 "구슬"은 판 이름으로도 쓰여 따로 옮김
+					s.on, r.size.x)
 		"bag":
 			txt(mid, y + 17, "가방", "ffe9a8" if s.on else "f0dcc0", 11)
 			txt(mid, y + 34, "%d / %d" % [Code.bag_total(map), Code.BAG_MAX], "ffe9a8", 12)
@@ -739,7 +748,7 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 				draw_piece({k = s.v, el = el_of(s.v)}, mid - 4, y + 38)
 			else:
 				icon(icon_key(s.v, el_of(s.v)), mid, y, r.size.x)
-				txt(mid, y + 41, PIECE_NAMES[s.v] if tab == Tab.PIECE else "중립", "ffe9a8" if s.on else "f0dcc0", 11)
+				icon_caption(mid, y + 41, PIECE_NAMES[s.v] if tab == Tab.PIECE else "중립", s.on, r.size.x)
 			for i in 4:   # 위로 열린다는 표시
 				box(x + r.size.x - 8 - i, y + 5 + i, 1 + i * 2, 1, "ffe9a8")
 		"choice":
@@ -747,7 +756,7 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 				draw_piece(s.v, mid - 1, y + 38)
 			else:
 				icon(icon_key(s.v.k, s.v.el), mid, y, r.size.x)
-				txt(mid, y + 41, EL_NAMES[s.v.el], "ffe9a8" if s.on else "f0dcc0", 11)
+				icon_caption(mid, y + 41, EL_NAMES[s.v.el], s.on, r.size.x)
 
 func icon_key(k: String, el: String) -> String:
 	return "%s_%s_%s" % ["piece" if tab == Tab.PIECE else "dom", k, el]

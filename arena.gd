@@ -347,6 +347,8 @@ func show_card(cur: Dictionary) -> void:
 			else tr("도미노 %d개 · 제작자 %d개로 성공") % [Code.bag_total(cur.map), cur.map.sol.size()], "e5cfa1")
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size", 11)
+	if game.caption_font.get_string_size(info.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= 176:
+		info.add_theme_font_override("font", game.caption_font)
 	side.add_child(info)
 	var r1 := HBoxContainer.new()
 	var r2 := HBoxContainer.new()

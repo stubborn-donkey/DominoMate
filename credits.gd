@@ -72,13 +72,14 @@ func people() -> Array:
 		["Domino Mate", "STUBBORN DONKEY"],
 		[tr("감수"), "녀허"],
 		[tr("소리"), "Pixabay\n" + ", ".join(SOUND_MAKERS)],
-		[tr("글꼴"), "Galmuri, Lee Minseo (quiple)"],
+		[tr("글꼴"), "Gmarket Sans, eBay Korea Co., Ltd.\nGalmuri, Lee Minseo (quiple)"],
 		[tr("게임 엔진"), "Godot Engine"],
 	]
 
 func licenses() -> Array:
 	var out := [
 		["Godot Engine", "This game uses Godot Engine, available under the following license:\n\n" + Engine.get_license_text().strip_edges()],
+		["Gmarket Sans", FileAccess.get_file_as_string("res://fonts/GmarketSans-OFL.md").strip_edges()],
 		["Galmuri", FileAccess.get_file_as_string(FONT_LICENSE).strip_edges()],
 	]
 	# 엔진 안에 들어 있는 다른 사람들의 부품: 이름, 저작권, 쓰는 라이선스

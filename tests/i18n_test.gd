@@ -22,8 +22,14 @@ func fits(where: String, text: String, room: float, px := 12) -> void:
 	if w > room:
 		fail("%s: '%s' 폭 %d > 칸 %d" % [where, en, w, room])
 
+func fits_icon(where: String, text: String, room: float) -> void:
+	var editor = preload("res://arena_editor.gd")
+	fits(where, text, room, editor.icon_size(font, tr(text), room))
+
 func _init() -> void:
-	font = load("res://fonts/Galmuri11-Bold.ttf")
+	font = load("res://fonts/GmarketSansTTFBold.ttf")
+	font.hinting = TextServer.HINTING_LIGHT
+	font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	var po: Translation = load("res://i18n/en.po")
 	for k in po.get_message_list():
 		table[String(k)] = String(po.get_message(k))
@@ -117,10 +123,10 @@ func check_widths() -> void:
 	var Editor = load("res://arena_editor.gd")
 	for t in Editor.TABS + ["되돌리기", "지우개"]: fits("맵 만들기 단추", t, 48 if t == "지우개" else 56)
 	fits("맵 만들기 단추", "나가기", 54)
-	for t in Editor.SHORT: fits("맵 만들기 그림 이름", tr(Editor.SHORT[t], "icon") if t == "ball" else Editor.SHORT[t], 42 if t in Editor.GROUND + ["push"] else (39 if t == "sw" else 38), 11)
-	for t in Editor.EL_NAMES.values(): fits("맵 만들기 그림 이름", t, 45, 11)
-	for t in Editor.PIECE_NAMES.values(): fits("맵 만들기 그림 이름", t, 42, 11)
-	fits("맵 만들기 그림 이름", "중립", 38, 11)
+	for t in Editor.SHORT: fits_icon("맵 만들기 그림 이름", tr(Editor.SHORT[t], "icon") if t == "ball" else Editor.SHORT[t], 42 if t in Editor.GROUND + ["push"] else (39 if t == "sw" else 38))
+	for t in Editor.EL_NAMES.values(): fits_icon("맵 만들기 그림 이름", t, 45)
+	for t in Editor.PIECE_NAMES.values(): fits_icon("맵 만들기 그림 이름", t, 42)
+	fits_icon("맵 만들기 그림 이름", "중립", 38)
 	fits("맵 만들기 단추", "가방", 56, 11)
 	fits("맵 만들기 단추", "완성 시험", 66)
 	fits("맵 만들기 단추", "밀기", 80, 17)
@@ -129,7 +135,7 @@ func check_widths() -> void:
 	for t in ["퍼즐을 풀고\n별 모으기", "무작위 8판\n뒤 보스전", "서로 만든\n맵에 도전", "하루 한 판\n새로운 퍼즐"]:
 		for one in tr(t).split("\n"): fits("모드 소개", one, 94, 11)
 	for t in ["가로", "세로", "체력"]: fits("맵 만들기 숫자", t, 34, 11)
-	for t in ["노말", "연못", "공장", "용암", "왕궁"]: fits("맵 만들기 테마", t, 47 if t == "공장" else 39, 11)
+	for t in ["노말", "연못", "공장", "용암", "왕궁"]: fits_icon("맵 만들기 테마", t, 47 if t == "공장" else 39)
 	fits("편집기 밀기", "밀어 보기", 86, 13)
 	fits("아레나 관리", "관리", 58)
 	fits("아레나 수량", tr("도미노 %d개 · 제작자 %d개로 성공") % [16,16], 178, 11)

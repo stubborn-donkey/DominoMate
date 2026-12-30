@@ -164,7 +164,7 @@ msgid "모드"
 msgstr "Modes"
 
 msgid "속성"
-msgstr "Elements"
+msgstr "Element"
 
 msgid "기물"
 msgstr "Pieces"
@@ -329,7 +329,7 @@ msgid "L자 끝의 두 칸을 동시에 타격"
 msgstr "Hits both L-shaped targets at once"
 
 msgid "말을 꾹 누르고 공격이 오는 쪽으로 끌어 확인"
-msgstr "Hold and drag toward the attack to preview"
+msgstr "Hold and drag to preview the attack"
 
 msgid "맞은 방향으로 미끄러져 첫 대상 타격"
 msgstr "Slides and hits the first thing in its way"
@@ -356,7 +356,7 @@ msgid "금색 시작 칸부터 빈칸 잇기"
 msgstr "Build from the gold start tile"
 
 msgid "오른쪽 아래 밀기 버튼 누르기"
-msgstr "Tap PUSH at the bottom right"
+msgstr "Tap PUSH at bottom right"
 
 msgid "빈칸을 누르면 선택한 도미노 배치"
 msgstr "Tap an empty tile to place a domino"
@@ -755,7 +755,7 @@ msgid "감전!"
 msgstr "Shock!"
 
 msgid "대각선 감전"
-msgstr "Diagonal zap"
+msgstr "Diagonal arc"
 
 msgid "불 피해 +1"
 msgstr "Fire dmg +1"
@@ -1257,7 +1257,7 @@ msgid ", 무료"
 msgstr ", free"
 
 msgid "판 보기"
-msgstr "View Board"
+msgstr "See Board"
 
 msgid "다시보기"
 msgstr "Replay"
@@ -1434,7 +1434,7 @@ msgid "용암 건너기"
 msgstr "Lava Crossing"
 
 msgid "번지는 불"
-msgstr "Spreading Fire"
+msgstr "Wildfire"
 
 msgid "잿더미"
 msgstr "Ash Heap"
@@ -1461,7 +1461,7 @@ msgid "불과 전기"
 msgstr "Fire and Volt"
 
 msgid "얽힌 원소"
-msgstr "Tangled Magic"
+msgstr "Tangled Arts"
 
 msgid "원소의 길"
 msgstr "Element Road"
@@ -1606,7 +1606,7 @@ msgid "스테이지 목록"
 msgstr "Stage List"
 
 msgid "결과 보기"
-msgstr "View Result"
+msgstr "See Result"
 
 msgid "첫 물"
 msgstr "First Water"

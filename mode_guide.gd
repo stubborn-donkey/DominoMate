@@ -3,6 +3,7 @@ extends "res://popup_panel.gd"
 const KING = preload("res://art/title/cascade.png")
 var stage_mode: bool
 var arena_mode: bool
+var caption_font: Font
 var rise := 10
 var hint_cost: int
 
@@ -12,6 +13,7 @@ func present(game, key_name: String, rules: Array, first: bool, confirm: Callabl
 	stage_mode = stage
 	hint_cost = game.STAGE_HINT_STARS
 	font = game.font_bold
+	caption_font = game.caption_font
 	heading = "스테이지 모드" if stage else "도전 모드"
 	if arena_mode: heading = "메이트 아레나"
 	lines = PackedStringArray(rules)
@@ -105,7 +107,7 @@ func _draw() -> void:
 				box(112,cy-13,2,26,trim)
 			bevel(118,cy-9,18,18,"70bca9" if i==1 else "263b3a",2)
 			draw_texture(icons[i],(Vector2(127,cy)-icons[i].get_size()*.5).floor())
-			draw_string(font,Vector2(142,cy+4),tr(lines[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0cd"))
+			draw_string(caption_font,Vector2(142,cy+4),tr(lines[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0cd"))
 		return
 	if stage_mode: txt(63,174,"다시 하기 무료",trim,11)
 	var centers := [57,84,111,151] if stage_mode else [56,81,113,155]
