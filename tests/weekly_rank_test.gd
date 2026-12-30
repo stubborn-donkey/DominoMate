@@ -118,6 +118,7 @@ func run() -> void:
 	game.show_screen("modes")
 	await moved()
 	await shot("1_modes")
+	game.stars[preload("res://rules.gd").LEVELS.size() - 1] = 1   # 스테이지 모드를 끝까지 깨야 열림
 	game.open_daily()
 	await settle()
 	check(rank.state == "error" and game.popup.again.visible and game.popup.go_btn.visible, "서버가 없어도 플레이는 됨")

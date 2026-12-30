@@ -98,7 +98,8 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 	actions.mouse_filter = MOUSE_FILTER_IGNORE
 	var next: int = game.level + 1
 	var more := next < Rules.LEVELS.size() and Rules.group_of(next) == Rules.group_of(game.level)
-	has_list = failed or more
+	var last := next == Rules.LEVELS.size()   # 마지막 판을 깨면 새 모드가 열리니 모드 고르기로 안내
+	has_list = failed or more or last
 	if failed:
 		fail_actions()
 	else:
@@ -107,6 +108,8 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 		action("재도전", game.retry)
 		if more:
 			action("다음 스테이지", func(): game.enter_next_stage(next, last_pointer), true)
+		elif last:
+			action("모드 선택", game.leave_last_stage, true)
 		elif game.pending_theme != "":
 			action("테마 선택", func(): game.show_screen("themes"), true)
 		else:

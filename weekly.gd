@@ -220,9 +220,9 @@ func open(e: Dictionary, placed: Array) -> void:
 		arena.game.ui())
 
 # ----- 미리 해 보기: 아레나의 "코드 입력"에 "위클리 3" 이라고 쓰면 3주차 맵이 열림. 기록은 안 남음 -----
-# 만드는 사람이 난이도를 보려는 것이라, 앱 출시용 파일(store)에서는 막음
+# 만드는 사람이 난이도를 보려는 것이라, 게임 주인의 계정이나 개발자 모드에서만 됨
 func ahead(text: String) -> int:
-	if OS.has_feature("store"): return -1
+	if not arena.game.is_dev(): return -1
 	var m := RegEx.create_from_string("^\\s*(?i:위클리|weekly)[\\s-]*([0-9]{1,3})\\s*$").search(text)
 	var w := int(m.get_string(1)) - 1 if m else -1
 	return w if w < maxi(feed.size(), Maps.MAPS.size()) and not newer(w) else -1
