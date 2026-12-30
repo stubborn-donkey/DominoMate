@@ -59,6 +59,7 @@ func update() -> void:
 				button("이 닉네임으로 시작" if from_start else "확인", false, finish, Rect2(24, 162, 256, 40))
 			"account":
 				button("바꾸기", true, show_page.bind("name"), Rect2(218, 50, 64, 30))
+				if not acc.me.blocked.is_empty(): button("차단 해제", true, game.ask_unblock, Rect2(10, 5, 74, 30))
 				if acc.me.google:
 					button("로그아웃", true, acc.logout, Rect2(18, 158, 130, 38))
 					button("계정 삭제", true, show_page.bind("erase"), Rect2(156, 158, 130, 38))

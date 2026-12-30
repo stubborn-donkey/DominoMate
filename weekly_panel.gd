@@ -40,6 +40,7 @@ func present(g) -> void:
 	put(go_btn, Rect2(14, 212, 146, 36))
 	again = game.menu_btn("다시 시도", false, rank.refresh, self)
 	put(again, Rect2(X + RW / 2 - 60, 146, 120, 36))
+	mouse_filter = MOUSE_FILTER_STOP
 	rank.changed.connect(update)
 	weekly.changed.connect(renew)
 	show_week(weekly.this_week())
@@ -84,6 +85,13 @@ func _process(delta: float) -> void:
 		show_week(weekly.this_week())
 	queue_redraw()
 
+# 순위 줄을 누르면 그 사람을 신고하거나 차단
+func _gui_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or rank.state != "ok" or asking: return
+	var i := floori((e.position.y - TOP_Y) / ROW)
+	if e.position.x < X or i < 0 or i >= info.rows.size() or info.rows[i].uid == game.account.me.uid: return
+	game.about_user(info.rows[i], game.open_weekly)
+
 func start() -> void:
 	if asking: return
 	if over: watch()
@@ -122,7 +130,7 @@ func line(y: int, row: Dictionary) -> void:
 	if own: box(X, y - 11, RW, ROW - 1, "8a5424")
 	var col := "fff4c9" if own else "eadccd"
 	cell(X + 2, y, 34, str(row.place) if row.place > 0 else "-", MEDAL[row.place - 1] if row.place in [1, 2, 3] else col)
-	cell(X + 40, y, 100, game.account.name_text(row.name), col, HORIZONTAL_ALIGNMENT_LEFT)
+	cell(X + 40, y, 100, game.account.shown_name(row), col, HORIZONTAL_ALIGNMENT_LEFT)
 	var all: bool = row.kills == info.foes
 	cell(X + 138, y, 50, "전멸" if all else "%d/%d" % [row.kills, info.foes], "97f2cd" if all else col)
 	cell(X + 190, y, 40, str(row.count), col)
@@ -157,7 +165,7 @@ func _draw() -> void:
 	box(X, 40, RW, 16, "54301f")
 	var fs := 11 if TranslationServer.get_locale().begins_with("ko") else 9   # 영어는 칸 이름이 길어 서로 붙음
 	cell(X + 2, 52, 34, "순위", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, fs)
-	cell(X + 40, 52, 96, "닉네임", "d9b98f", HORIZONTAL_ALIGNMENT_LEFT, fs)
+	cell(X + 40, 52, 98, "닉네임 (신고)", "d9b98f", HORIZONTAL_ALIGNMENT_LEFT, fs)
 	cell(X + 138, 52, 50, "부순 말", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, fs)
 	cell(X + 184, 52, 52, "도미노", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, fs)
 	cell(X + 230, 52, 36, "총점", "d9b98f", HORIZONTAL_ALIGNMENT_RIGHT, fs)

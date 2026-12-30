@@ -36,7 +36,7 @@ func posted() -> bool:
 
 func unsent() -> bool:
 	var row := mine()
-	if game.test_session or not weekly.sure() or row.is_empty() or row.score <= weekly.quiet: return false
+	if game.test_session or not account.me.terms or not weekly.sure() or row.is_empty() or row.score <= weekly.quiet: return false
 	if not posted(): return true
 	return row.score > weekly.sent.score or (var_to_str(row.name) != var_to_str(weekly.sent.name) and row.score == weekly.sent.score)
 

@@ -567,7 +567,50 @@ func open_rank() -> void:
 # 처음 한 번은 시작 방법과 닉네임을 정하고 들어감
 func start_game() -> void:
 	if modal.visible or tr_t0 >= 0: return
-	go(func(): show_screen("intro"), "box")
+	var enter := func():
+		close_modal()
+		go(func(): show_screen("intro"), "box")
+	if agreed(): enter.call()
+	else: ask_terms(enter, enter)
+
+# ----- 이용 규칙·신고·차단 (구글 플레이: 남에게 보이는 글과 맵이 있으면 필요) -----
+# 규칙이 크게 바뀌면 TERMS 를 1 올림 → 모두에게 다시 물어봄
+const TERMS := 1
+const TERMS_URL := "https://stubborn-donkey.github.io/terms/domino-mate/"
+
+func agreed() -> bool:
+	return test_session or account.me.terms >= TERMS
+
+# 동의하지 않아도 게임은 할 수 있고, 순위와 맵만 올라가지 않음
+func ask_terms(yes: Callable, later: Callable) -> void:
+	show_modal("이용 규칙", "순위와 공개한 맵은 모두에게 보임\n욕설·음란물·비방·개인정보 금지\n어기면 닉네임과 맵 삭제", [["동의", func():
+		account.me.terms = TERMS
+		account.save()
+		close_modal()
+		yes.call()], ["규칙 보기", func(): OS.shell_open(TERMS_URL)], ["나중에", later]])
+
+# 순위표에서 누른 사람. back = 보던 순위표 다시 열기
+func about_user(row: Dictionary, back: Callable) -> void:
+	var again := func():
+		close_modal()
+		back.call()
+	var set_block := func(on: bool):
+		account.block(row.uid, on)
+		again.call()
+	if account.me.blocked.has(row.uid):
+		return show_modal("차단한 사용자", "닉네임과 맵을 숨기는 중", [["확인", again], ["차단 해제", set_block.bind(false)]])
+	show_modal(account.name_text(row.name), "나쁜 닉네임은 신고\n차단하면 닉네임과 맵 숨김", [["취소", again], ["차단", set_block.bind(true)], ["신고", func():
+		show_modal("닉네임 신고", "보내는 중", [])
+		var ok: bool = await arena.online.report_user(row.uid)
+		show_modal("닉네임 신고", "신고 완료" if ok else "서버 연결 실패 · 다시 시도", [["확인", again]])]])
+
+func ask_unblock() -> void:
+	var again := func():
+		close_modal()
+		open_account("account")
+	show_modal("차단 해제", tr("차단한 사용자 %d명 모두 다시 보기") % account.me.blocked.size(), [["취소", again], ["차단 해제", func():
+		for uid in account.me.blocked.keys(): account.block(uid, false)
+		again.call()]])
 
 # 처음 켰을 때: "게임 시작" 줄에 로그인 단추가 먼저 있고, 닉네임을 정하면 원래 단추들로 바뀜.
 # 그래야 되찾은 꾸미기와 진행이 시작 화면부터 맞음
@@ -3906,9 +3949,14 @@ func build_settings() -> void:
 	pp.pressed.connect(func(): OS.shell_open(PRIVACY_URL))
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	foot.add_theme_constant_override("separation", 20)
+	foot.add_theme_constant_override("separation", 12)
 	v.add_child(foot)
 	foot.add_child(pp)
+	var tm: Button = pp.duplicate(0)
+	tm.text = "이용 규칙"
+	tm.accessibility_name = "이용 규칙 열기"
+	tm.pressed.connect(func(): OS.shell_open(TERMS_URL))
+	foot.add_child(tm)
 	var cr: Button = pp.duplicate(0)
 	cr.text = "만든 사람들"
 	cr.accessibility_name = "만든 사람들 열기"

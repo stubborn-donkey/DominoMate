@@ -149,12 +149,13 @@ func run() -> void:
 	# 목록에서 골라 풀기
 	game.test_session = false
 	acc.me.ready = true
+	acc.me.terms = game.TERMS
 	await arena.online.load_rows()
 	check(arena.online.rows.size() == 3 and arena.online.rows[2].id == id and arena.online.rows[2].author == "당나귀 왕", "최신 순서")
 	arena.pick = id
 	arena.refresh()
 	await shot("4_list")
-	check(arena.chosen().map.name == "용암 다리" and has_button("신고"), "고른 맵")
+	check(arena.chosen().map.name == "용암 다리" and has_button("신고·차단"), "고른 맵")
 	await press("플레이")
 	await create_timer(1.6).timeout
 	check(game.mode == "arena" and arena.goal() == 5, "모두의 맵 플레이")
@@ -196,7 +197,7 @@ func run() -> void:
 	await ready_list()
 	arena.pick = Online.id_of(own)
 	arena.refresh()
-	check(has_button("내리기") and not has_button("신고"), "내 맵은 내리기")
+	check(has_button("내리기") and not has_button("신고·차단"), "내 맵은 내리기")
 	await shot("9_own")
 	# 구글로 로그인하면 올린 맵도 새 계정으로
 	var old: String = acc.me.uid
@@ -217,9 +218,18 @@ func run() -> void:
 	# 신고: 세 사람이 신고하면 모두에게 숨음
 	arena.pick = id
 	arena.refresh()
-	await press("신고")
-	await shot("10_report")
+	var maker: String = arena.chosen().uid
+	await press("신고·차단")
 	game.popup.buttons[1].pressed.emit()
+	check(acc.me.blocked.has(maker) and not arena.online.rows.any(func(e): return e.uid == maker), "차단하면 그 사람의 맵이 모두 사라짐")
+	acc.block(maker, false)
+	await arena.online.load_rows()
+	check(arena.online.rows.any(func(e): return e.id == id), "차단을 풀면 다시 보임")
+	arena.pick = id
+	arena.refresh()
+	await press("신고·차단")
+	await shot("10_report")
+	game.popup.buttons[2].pressed.emit()
 	check(not arena.online.rows.any(func(e): return e.id == id), "신고하면 내 목록에서 바로 사라짐")
 	await create_timer(.6).timeout
 	await b.online.report(id)

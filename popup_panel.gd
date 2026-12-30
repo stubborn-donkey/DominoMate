@@ -18,7 +18,7 @@ func setup(game, caption: String, body: String, actions: Array, symbols: Array):
 	var width := 316 if rows >= 3 else 292
 	var height := 102 + (rows * 29 + 10 if rows else 0)
 	custom_minimum_size = Vector2(width,height)
-	var bw := (width-40)/2 if actions.size()==2 else 148
+	var bw := (width-24-actions.size()*8)/actions.size() if actions.size()>1 else 148
 	for i in actions.size():
 		var button: Button = game.menu_btn(actions[i][0], i>0, actions[i][1],self)
 		button.position = Vector2((width-bw)/2 if actions.size()==1 else 16+i*(bw+8), height-53)

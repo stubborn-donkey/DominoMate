@@ -2713,12 +2713,6 @@ msgstr "Removing"
 msgid "내리기 실패"
 msgstr "Could not remove"
 
-msgid "맵 신고"
-msgstr "Report Map"
-
-msgid "이상한 맵이나 나쁜 이름 신고\n내 목록에서도 사라짐"
-msgstr "Report a bad map or name\nIt also leaves your list"
-
 msgid "감수"
 msgstr "Reviewed by"
 
@@ -2983,3 +2977,60 @@ msgstr "Uses new rules"
 
 msgid "게임 업데이트 필요"
 msgstr "Update the game"
+
+msgid "차단한 사용자"
+msgstr "Blocked player"
+
+msgid "닉네임 (눌러서 신고)"
+msgstr "Name (tap to report)"
+
+msgid "닉네임 (신고)"
+msgstr "Name (report)"
+
+msgid "차단 해제"
+msgstr "Unblock"
+
+msgid "차단"
+msgstr "Block"
+
+msgid "신고·차단"
+msgstr "Report"
+
+msgid "이용 규칙"
+msgstr "Rules"
+
+msgid "이용 규칙 열기"
+msgstr "Open rules"
+
+msgid "순위와 공개한 맵은 모두에게 보임\n욕설·음란물·비방·개인정보 금지\n어기면 닉네임과 맵 삭제"
+msgstr "Ranks and shared maps are public\nNo abuse, sexual content or private info\nRule breakers lose their name and maps"
+
+msgid "동의"
+msgstr "Agree"
+
+msgid "규칙 보기"
+msgstr "Read rules"
+
+msgid "나중에"
+msgstr "Later"
+
+msgid "닉네임과 맵을 숨기는 중"
+msgstr "Their name and maps are hidden"
+
+msgid "나쁜 닉네임은 신고\n차단하면 닉네임과 맵 숨김"
+msgstr "Report an offensive name\nBlock to hide their name and maps"
+
+msgid "닉네임 신고"
+msgstr "Report name"
+
+msgid "보내는 중"
+msgstr "Sending"
+
+msgid "신고 완료"
+msgstr "Reported"
+
+msgid "차단한 사용자 %d명 모두 다시 보기"
+msgstr "Show all %d blocked players again"
+
+msgid "이상한 맵이나 나쁜 이름은 신고\n차단하면 만든 사람의 맵 모두 숨김"
+msgstr "Report a bad map or name\nBlock to hide all maps by this player"

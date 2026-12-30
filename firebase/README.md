@@ -157,6 +157,8 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 1. **빌드 → Firestore Database → 규칙** 에서, 위에서 붙여넣은 `match /saves/{uid} { … }` 의 바로 위나 아래에
    `firebase/firestore.rules` 의 `match /maps/{id} { … }` 와 `match /reports/{id} { … }` 두 덩어리만 붙여넣기 → **게시**
 
+닉네임 신고: `reports` 에 `user-{번호}_{신고한 사람}` 문서가 생기면 `ranks/{번호}` 나 `weekly/{주차}/ranks/{번호}` 에서 닉네임을 확인해요. 나쁜 닉네임이면 그 줄을 지우고, 계속 올리면 **Authentication → 사용자** 에서 그 사용자를 사용 중지하면 더는 못 올려요. 신고는 저절로 알려 주지 않으니 가끔 `reports` 를 열어 봐야 해요.
+
 이상한 맵 지우기: Firestore → 데이터 → `maps` 에서 그 맵의 문서를 삭제하면 돼요. `flags` 는 신고한 사람 수이고, 3이 되면 게임 목록에서 저절로 숨겨져요. 잘못 숨겨진 맵은 `flags` 를 0으로 고치면 다시 보여요.
 
 검사: `tests/arena_online_test.gd` (모의 서버만 사용)

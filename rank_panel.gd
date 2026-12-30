@@ -28,9 +28,17 @@ func present(game) -> void:
 	again = game.menu_btn("다시 시도", false, rank.refresh, self)
 	again.position = Vector2(W / 2 - 60, 146)
 	again.size = Vector2(120, 36)
+	mouse_filter = MOUSE_FILTER_STOP
 	rank.changed.connect(update)
 	rank.refresh()
 	update()
+
+# 순위 줄을 누르면 그 사람을 신고하거나 차단
+func _gui_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or rank.state != "ok": return
+	var i := floori((e.position.y - TOP_Y) / ROW)
+	if i < 0 or i >= rank.rows.size() or rank.rows[i].uid == acc.me.uid: return
+	rank.game.about_user(rank.rows[i], rank.game.open_rank)
 
 func reroll_name() -> void:
 	if rank.state == "loading": return
@@ -55,7 +63,7 @@ func line(y: int, place: String, row: Dictionary, own: bool) -> void:
 	if own: box(LEFT, y - 11, W - LEFT * 2, ROW - 1, "8a5424")
 	var col := "fff4c9" if own else "eadccd"
 	cell(LEFT + 4, y, 50, place, MEDAL[row.place - 1] if row.place in [1, 2, 3] else col, HORIZONTAL_ALIGNMENT_CENTER)
-	cell(LEFT + 64, y, 150, acc.name_text(row.name), col)
+	cell(LEFT + 64, y, 150, acc.shown_name(row), col)
 	cell(LEFT + 210, y, 56, str(row.stage), col, HORIZONTAL_ALIGNMENT_CENTER)
 	cell(LEFT + 266, y, 70, comma(row.score), "ffd86d" if own else "f3c65c", HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -67,7 +75,7 @@ func _draw() -> void:
 		return
 	box(LEFT, 40, W - LEFT * 2, 16, "54301f")
 	cell(LEFT + 4, 52, 50, "순위", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER)
-	cell(LEFT + 64, 52, 140, "닉네임", "d9b98f")
+	cell(LEFT + 64, 52, 146, "닉네임 (눌러서 신고)", "d9b98f")
 	cell(LEFT + 210, 52, 56, "스테이지", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER)
 	cell(LEFT + 266, 52, 70, "점수", "d9b98f", HORIZONTAL_ALIGNMENT_RIGHT)
 	if rank.rows.is_empty():

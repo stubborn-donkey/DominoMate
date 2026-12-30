@@ -85,6 +85,13 @@ func press(text: String) -> void:
 			return
 	check(false, "단추 없음: " + text)
 
+func tap_row(i: int) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = Vector2(120, game.popup.TOP_Y + (i + .5) * game.popup.ROW)
+	game.popup._gui_input(e)
+
 func busy(a) -> void:
 	while a.state == "busy": await process_frame
 
@@ -173,6 +180,8 @@ func run() -> void:
 	game.run.merge({kills = 30, chain = 7, clean = 5}, true)
 	rank.loaded_at = -Rank.FRESH_MSEC
 	acc.google_ok = true   # 웹처럼: 결과창에 "구글로 기록 지키기"가 나와야 함
+	check(not rank.unsent(), "이용 규칙에 동의하기 전에는 올리지 않음")
+	acc.me.terms = game.TERMS
 	game.run_over(false)
 	await settle(rank)
 	check(rank.state == "ok" and rank.place == 13 and acc.me.sent.stage == 8, "내 순위 13위 (%d)" % rank.place)
@@ -180,6 +189,30 @@ func run() -> void:
 	await shot("4_result")
 	game.open_rank()
 	await shot("5_mine_below")
+	# 순위 줄을 눌러 신고·차단
+	tap_row(1)
+	check(game.popup.heading == acc.name_text(rank.rows[1].name) and game.popup.buttons.size() == 3, "누른 줄의 사람")
+	await shot("5b_about")
+	press("신고")
+	while game.popup.heading == "닉네임 신고" and game.popup.buttons.is_empty(): await process_frame
+	check(game.popup.lines[0] == game.tr("신고 완료"), "닉네임 신고")
+	var told: Dictionary = await acc.ask("%s/reports/user-%s_%s" % [acc.docs(), others[1].me.uid, acc.me.uid], HTTPClient.METHOD_GET, "", OWNER)
+	check(told.code == 200, "신고가 서버에 남음 (%d)" % told.code)
+	check(await game.arena.online.report_user(others[1].me.uid), "두 번 신고해도 괜찮음")
+	press("확인")
+	tap_row(1)
+	press("차단")
+	check(game.popup.get("reroll") != null and acc.shown_name(rank.rows[1]) == game.tr("차단한 사용자"), "차단하면 닉네임이 가려짐")
+	await shot("5c_blocked")
+	game.close_modal()
+	game.open_account("account")
+	await shot("5d_unblock")
+	press("차단 해제")
+	await shot("5e_unblock")
+	press("차단 해제")
+	check(acc.me.blocked.is_empty() and game.popup.page == "account", "차단 해제")
+	game.close_modal()
+	game.open_rank()
 	check(game.popup.get_global_rect().size.y <= 270, "창이 화면 안에 들어옴")
 	var uid: String = acc.me.uid
 	var was: String = acc.name_text(acc.me.name)
@@ -311,6 +344,18 @@ func run() -> void:
 	press("이 닉네임으로 시작")
 	await create_timer(.2).timeout
 	check(acc.me.ready and game.screen == "menu" and not game.modal.visible and game.home_buttons[2].visible, "닉네임 다음에 시작 화면")
+	acc.me.terms = 0
+	game.start_game()
+	check(game.popup != null and game.popup.heading == "이용 규칙" and game.tr_t0 < 0, "처음 시작할 때 이용 규칙")
+	await shot("11b_terms")
+	press("동의")
+	check(acc.me.terms == game.TERMS and not game.modal.visible and game.tr_t0 >= 0, "동의하면 시작")
+	while game.tr_t0 >= 0: await process_frame
+	game.show_screen("menu")
+	await create_timer(1.5).timeout
+	game.open_settings()
+	await shot("11c_settings")
+	game.settings.visible = false
 	game.show_screen("modes")
 	check(game.name_plate.text == acc.name_text(acc.me.name), "모드 선택에 내 닉네임")
 	# 도전 시작: 닉네임을 부르는 연출
@@ -340,6 +385,7 @@ func wipe() -> void:
 	var acc = game.account
 	acc.me = Account.EMPTY.duplicate(true)
 	acc.me.name = 777
+	acc.me.terms = game.TERMS
 	acc.token = ""
 	acc.save_at = -1
 	acc.google_ok = true

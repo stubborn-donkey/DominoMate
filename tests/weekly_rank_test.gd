@@ -164,6 +164,7 @@ func run() -> void:
 	# 내 기록: 못 깬 판도 올라감 (검사 실행은 전송이 막혀 있어 잠깐 풂. 저장은 임시 폴더)
 	game.test_session = false
 	acc.me.ready = true
+	acc.me.terms = game.TERMS
 	acc.me.name = "당나귀"
 	var part := []
 	for i in best.size():

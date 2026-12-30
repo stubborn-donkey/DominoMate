@@ -38,8 +38,9 @@ var google_ok := OS.has_feature("web")
 
 # 기기에 저장하는 내 정보
 #  refresh = 다음에도 같은 사람으로 로그인하는 열쇠, ready = 시작 화면을 지났는지, sent = 순위표에 올린 내 줄
+#  terms = 동의한 이용 규칙의 판수(0 = 아직. 동의해야 순위와 맵이 올라감), blocked = 차단한 사람들 {로그인 번호: true}. 이 기기에만 둠
 #  quiet = 로그아웃·삭제 때의 점수(이보다 높아야 새로 올림), cloud = 마지막으로 맞춘 서버 저장본의 시각
-const EMPTY := {uid = "", refresh = "", google = false, ready = false, name = -1, sent = {}, quiet = 0, cloud = 0}
+const EMPTY := {uid = "", refresh = "", google = false, ready = false, name = -1, sent = {}, quiet = 0, cloud = 0, terms = 0, blocked = {}}
 var me := EMPTY.duplicate(true)
 var patience := 12.0   # 답을 기다리는 시간(초). 검사는 게임 시간이 빨라 길게 잡음
 var token := ""              # 한 시간쯤 쓰는 로그인 표
@@ -92,6 +93,16 @@ func name_text(n: Variant) -> String:
 		n = absi(n.hash()) % (FIRST.size() * LAST.size() * 100)
 	var word: int = n / 100
 	return "%s %s %02d" % [tr(FIRST[(word / LAST.size()) % FIRST.size()]), tr(LAST[word % LAST.size()]), n % 100]
+
+# 순위표에 보일 닉네임. 차단한 사람은 가림
+func shown_name(row: Dictionary) -> String:
+	return tr("차단한 사용자") if me.blocked.has(row.get("uid", "")) else name_text(row.name)
+
+func block(uid: String, on: bool) -> void:
+	if on: me.blocked[uid] = true
+	else: me.blocked.erase(uid)
+	save()
+	game.arena.online.hide_blocked()
 
 # 대사에서 부를 때는 번호를 뺌: "용감한 비숍"
 func call_name() -> String:
@@ -376,6 +387,7 @@ func forget() -> void:
 	next.ready = true
 	next.name = me.name
 	next.quiet = game.best.score
+	next.blocked = me.blocked
 	if game.arena: game.arena.weekly.sign_out()
 	me = next
 	is_owner = false
