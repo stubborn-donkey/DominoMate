@@ -2250,9 +2250,6 @@ msgstr "%d maps"
 msgid "맵을 만들어\n코드로 교환"
 msgstr "Build maps,\nswap codes"
 
-msgid "하루 한 판\n새로운 퍼즐"
-msgstr "A new puzzle\neach day"
-
 msgid "밀어 보기"
 msgstr "Test Push"
 
@@ -2890,3 +2887,24 @@ msgstr "Edit Layout"
 
 msgid "다시 시작"
 msgstr "Restart"
+
+msgid "시험 맵"
+msgstr "Test Map"
+
+msgid "크고 어려운 판에서 도미노 적게 쓰기\n푸는 길 여러 개, 다시 하기 무제한"
+msgstr "Use few dominoes on a big, hard board\nMany solutions, unlimited retries"
+
+msgid "크고 어려운\n시험 맵"
+msgstr "A big, hard\ntest map"
+
+msgid "최고 %d개"
+msgstr "Best: %d"
+
+msgid "컴퓨터"
+msgstr "Computer"
+
+msgid "컴퓨터와 같은 개수"
+msgstr "Matched the computer"
+
+msgid "컴퓨터보다 %d개 절약"
+msgstr "%d fewer than the computer"

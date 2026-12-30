@@ -87,7 +87,7 @@ WHERE schema = 2 AND name = 'board' AND dev = 0 AND COALESCE(practice, 0) = 0
 | 필드 | 의미 |
 |---|---|
 | `map_id` | 맵 번호. 공개된 맵이면 `maps` 문서 이름과 같다. |
-| `from` | online(모두의 맵), code(받은 맵 칸. 보관한 모두의 맵 포함), own(자기가 만든 맵) |
+| `from` | online(모두의 맵), code(받은 맵 칸. 보관한 모두의 맵 포함), own(자기가 만든 맵), weekly(주간 대결 시험 맵. `par`는 컴퓨터가 찾은 수) |
 | `result` | clear(한 번이라도 깸), fail(밀었지만 못 깸), leave(한 번도 끝까지 안 밀고 나감) |
 | `tries`, `clear_try` | 민 횟수, 처음 깬 것이 몇 번째 시도인지(0이면 못 깸) |
 | `play_sec` | 판 위에 있던 초. 메뉴, 다시보기, 결과 창은 뺀다. |

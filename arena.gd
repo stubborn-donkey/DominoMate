@@ -23,6 +23,7 @@ var scroll: ScrollContainer
 var received := false
 var online := preload("res://arena_online.gd").new()   # 모두의 맵
 var record := preload("res://arena_record.gd").new(self)   # 플레이 기록
+var weekly := preload("res://weekly.gd").new()   # 주간 대결 시험 맵
 var browsing := false    # 모두의 맵을 보는 중
 var pick := ""           # 모두의 맵에서 고른 맵 번호
 var playing := {}        # 풀고 있는 모두의 맵. 그동안 목록이 바뀌어도 그대로
@@ -41,6 +42,8 @@ func setup(g) -> void:
 	load_maps()
 	add_child(online)
 	online.setup(self)
+	add_child(weekly)
+	weekly.setup(self)
 	record.recover()
 	online.changed.connect(func(): if browsing and home.visible: refresh())
 	home = Control.new()
@@ -117,6 +120,7 @@ func save_soon() -> void:
 	save_at = game.clock + 500.0
 
 func flush() -> void:
+	weekly.keep()
 	if save_at < 0.0:
 		return
 	save_at = -1.0
@@ -738,6 +742,8 @@ func start(from_editor: bool) -> void:
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:
+	# 주간 시험 맵: 처음 깰 때까지는 개수를 신경 쓰지 않게 가방 전체, 깬 뒤에는 컴퓨터 기록
+	if playing.has("par") and playing.best > 0: return playing.par
 	var d: Dictionary = chosen().map
 	return d.sol.size() if not d.sol.is_empty() else Code.bag_total(d)
 
@@ -768,9 +774,10 @@ func finish() -> void:
 	var first: bool = e.best == 0
 	if first or used.size() < e.best:
 		e.best = used.size()
-		if e.has("id"): done[e.id] = e.best
+		if e.has("weekly"): weekly.cleared(e.best)
+		elif e.has("id"): done[e.id] = e.best
 		save_soon()
-	if first and e.has("id"): online.cleared(e)
+	if first and e.has("id") and not e.has("weekly"): online.cleared(e)
 	result(used.size(), [["나가기", leave], ["다시 하기", again]])
 
 # 다시 하기: 방금 민 배치를 그대로 놓아 두고 고쳐서 다시 밀 수 있게 함
@@ -789,4 +796,6 @@ func watch() -> void:
 func leave() -> void:
 	if sandbox:   # 여러 번 고쳐 가며 밀어 보니, 전환 연출 없이 바로 돌아감
 		return game.show_screen("arena_edit")
-	game.go(func(): game.show_screen("arena"))
+	weekly.keep()
+	var back_to := "modes" if playing.has("weekly") else "arena"
+	game.go(func(): game.show_screen(back_to))

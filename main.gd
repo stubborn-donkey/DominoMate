@@ -654,7 +654,7 @@ var arena: Arena
 func open_daily() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
-	show_modal("데일리 메이트", "준비 중", [["확인", close_modal]])
+	show_modal("시험 맵", "크고 어려운 판에서 도미노 적게 쓰기\n푸는 길 여러 개, 다시 하기 무제한", [["플레이", arena.weekly.play], ["취소", close_modal]])
 
 func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -2421,9 +2421,8 @@ func refresh_modes() -> void:
 	var open := theme_open("normal")
 	mode_rec.arena[0].texture = icon_tex("chest" if open else "lock")
 	mode_rec.arena[1].text = tr("내 맵 %d") % arena.maps.size() if open else "잠김"
-	mode_rec.daily[0].texture = icon_tex("lock")
-	mode_rec.daily[1].text = "준비 중"
-	mode_rec.daily[1].add_theme_color_override("font_color", Color("#c8becf"))
+	mode_rec.daily[0].texture = icon_tex("flag")
+	mode_rec.daily[1].text = tr("최고 %d개") % arena.weekly.best if arena.weekly.best > 0 else "첫 도전"
 
 # 메인 화면 뒤에 보이는 판: 마지막 스테이지 맵에 정답 도미노를 세워 둔 모습
 func load_showcase() -> void:
@@ -4324,7 +4323,7 @@ func build_title() -> void:
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
 	mode_card(hb, "메이트 아레나", "서로 만든\n맵에 도전", [], open_arena, "arena")
-	mode_card(hb, "데일리 메이트", "하루 한 판\n새로운 퍼즐", [], open_daily, "daily")
+	mode_card(hb, "데일리 메이트", "크고 어려운\n시험 맵", [], open_daily, "daily")
 	selection_header(modes_content,"모드 선택","처음 화면","menu")
 	name_plate = menu_btn("", true, open_account.bind("account"), modes_content)
 	name_plate.anchor_left = 1.0

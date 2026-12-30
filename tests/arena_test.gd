@@ -130,7 +130,7 @@ func run() -> void:
 	check(game.modal.visible and game.screen == "modes", "튜토리얼 전에는 잠김")
 	game.close_modal()
 	await press("데일리 메이트")
-	check(game.modal.visible and game.screen == "modes", "데일리는 준비 중")
+	check(game.modal.visible and game.screen == "modes", "시험 맵 안내")
 	game.close_modal()
 	for i in Rules.theme_levels("tutorial"):
 		game.stars[i] = 1

@@ -1,0 +1,125 @@
+# 주간 시험 맵 검사: 맵 자료가 캐낸 맵과 같은지(저장된 풀이로 확인), 들어가기 → 밀기 → 결과 → 나갔다 와서 이어 하기
+# XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --script tests/weekly_test.gd -- 풀이.var [--shots=폴더]
+#  풀이.var 는 tests/weekly_mine.gd 가 저장한 것. 정답이라 저장소에는 넣지 않음
+extends SceneTree
+
+const Weekly = preload("res://weekly.gd")
+const Code = preload("res://arena_code.gd")
+var game
+var bad := 0
+var shots := ""
+
+func _initialize() -> void:
+	if not OS.get_environment("XDG_DATA_HOME").begins_with("/tmp/"): return quit(1)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="): shots = a.substr(8)
+	RenderingServer.render_loop_enabled = false   # --fixed-fps 와 함께: 찍을 때만 그림
+	create_timer(400.0).timeout.connect(func(): quit(2))
+	run.call_deferred()
+
+func check(ok: bool, what: String) -> void:
+	if not ok: bad += 1
+	print("통과: " if ok else "실패: ", what)
+
+func wait(n: int) -> void:
+	for i in n: await process_frame
+
+func shot(n: String) -> void:
+	if shots == "": return
+	RenderingServer.render_loop_enabled = true
+	await wait(6)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(shots + "/" + n + ".png")
+	RenderingServer.render_loop_enabled = false
+
+func press(t: String) -> void:
+	for b in game.find_children("*", "Button", true, false):
+		if b.text == t and b.is_visible_in_tree():
+			for down in [true, false]:
+				var e := InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.position = b.get_global_rect().get_center()
+				e.pressed = down
+				root.push_input(e, true)
+			await wait(3)
+			return
+	check(false, "단추 없음: " + t)
+
+func settle() -> void:
+	for i in 300:
+		await process_frame
+		if game.tr_t0 < 0: break
+	await wait(60)
+
+func layout(p: Array) -> Array:
+	return p.map(func(q): return {x = q.x, y = q.y, dir = q.dir, i = Code.kind_index(q.k, q.el)})
+
+func push_until_result() -> void:
+	game.try_push()
+	for i in 4000:
+		await process_frame
+		if game.phase == "result": break
+	await wait(60)
+
+func run() -> void:
+	var data: Dictionary = FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.READ).get_var()
+	var d := Weekly.board()
+	var n := 0
+	var ok := 0
+	for k in data.wins:
+		for p in data.wins[k]:
+			n += 1
+			if Code.wins(d, layout(p)): ok += 1
+	check(n > 0 and ok == n, "저장된 풀이 %d개가 모두 전멸 (%d)" % [n, ok])
+	check(data.wins.keys().min() == Weekly.PAR, "컴퓨터 기록 %d개" % Weekly.PAR)
+	game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	current_scene = game
+	game.tele.enabled = false
+	if game.logo_layer: game.leave_logo()
+	await settle()
+	game.show_screen("modes")
+	await settle()
+	await shot("1_modes")
+	await press("데일리 메이트")
+	await shot("2_intro")
+	await press("플레이")
+	await settle()
+	check(game.mode == "arena" and game.map.W == 16 and game.hand.size() == 31, "큰 판과 도미노 31개")
+	await shot("3_board")
+	var long: Array = layout(data.wins[14][0])
+	game.arena.put_back(long.slice(0, 5))
+	await wait(70)
+	check(game.arena.weekly.layout.size() == 5, "놓은 배치 저장")
+	await push_until_result()
+	check(game.modal.visible and game.arena.weekly.best == 0, "실패하면 기록 없음")
+	await shot("4_fail")
+	await press("나가기")
+	await settle()
+	check(game.screen == "modes", "나가면 모드 선택")
+	await press("데일리 메이트")
+	await press("플레이")
+	await settle()
+	check(game.arena.placed_now(game.map).size() == 5 and game.hand.size() == 26, "다시 들어오면 놓던 배치 그대로")
+	game.reset_stage()
+	game.arena.put_back(long)
+	await push_until_result()
+	check(game.arena.weekly.best == 14, "14개로 성공")
+	await shot("5_clear")
+	await press("다시 하기")
+	await wait(30)
+	check(game.arena.goal() == Weekly.PAR, "깬 뒤 목표는 컴퓨터 기록")
+	await shot("6_again")
+	game.reset_stage()
+	game.arena.put_back(layout(data.wins[8][0]))
+	await push_until_result()
+	check(game.arena.weekly.best == 8, "8개로 줄임")
+	await press("나가기")
+	await settle()
+	await shot("7_modes_after")
+	var again := Weekly.new()
+	again.setup(game.arena)
+	check(again.best == 8 or game.test_session, "껐다 켜도 기록 남음")
+	again.free()
+	print("주간 시험 맵 검사: 문제 %d개" % bad)
+	quit(1 if bad else 0)

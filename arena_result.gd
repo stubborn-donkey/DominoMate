@@ -7,6 +7,8 @@ var keys: Array
 var creator: bool
 var used: int
 var record: int
+var par: int          # 견줄 기록: 제작자의 수, 주간 시험 맵은 컴퓨터의 수
+var rival := "제작자"
 var clock := 0.0
 var sfx
 const IMPACT := 0.31
@@ -17,6 +19,8 @@ func present(game, entry: Dictionary, amount: int, actions: Array) -> void:
 	creator = not entry.got
 	used = amount
 	record = entry.best
+	par = entry.get("par", board.sol.size())
+	if entry.has("par"): rival = "컴퓨터"
 	sfx = game.sfx
 	font = game.font_bold
 	heading = "맵 완성" if creator else "체크메이트"
@@ -42,21 +46,21 @@ func _draw() -> void:
 	bevel(14,44,344,108,"211925",3)
 	bevel(18,48,154,100,"12292e",3)
 	Art.map(self,Rect2(26,55,138,84),board,keys)
-	var best: int = board.sol.size()
+	var best := par
 	var note: String
 	if creator:
 		note = tr("코드로 공유 가능")
 	elif used == best:
-		note = tr("제작자와 같은 개수")
+		note = tr("컴퓨터와 같은 개수" if rival == "컴퓨터" else "제작자와 같은 개수")
 	elif used < best:
-		note = tr("제작자보다 %d개 절약") % (best-used)
+		note = tr("컴퓨터보다 %d개 절약" if rival == "컴퓨터" else "제작자보다 %d개 절약") % (best-used)
 	else:
 		note = tr("내 최고 기록 %d개") % record
 	var title: String = board.name if board.name != "" else tr("이름 없는 맵")
 	draw_string(font,Vector2(179,64),title,HORIZONTAL_ALIGNMENT_CENTER,172,12,Color("fff1cc"))
 	box(184,72,162,1,"543743")
 	txt(224,90,"이번 배치","e5cfa1")
-	txt(306,90,"내 기록" if creator else "제작자","e5cfa1")
+	txt(306,90,"내 기록" if creator else rival,"e5cfa1")
 	box(265,80,1,36,"543743")
 	txt(224,113,str(used),"ffdc7c",20)
 	txt(306,113,str(best),"fff1cc",20)
