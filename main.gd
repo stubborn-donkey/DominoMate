@@ -186,7 +186,6 @@ var res_hidden := false
 var res_k := 0.0
 var res_board: Button    # 판 보기 ↔ 결과 보기
 var res_replay: Button
-var res_plate: StyleBoxFlat
 var modal: Control
 var modal_panel: PanelContainer
 var modal_box: VBoxContainer
@@ -659,7 +658,7 @@ func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
 	if not theme_open("normal"):
-		show_modal("메이트 아레나", "직접 만든 맵을 코드로 주고받는 곳\n튜토리얼을 모두 깨면 열림", [["확인", close_modal]])
+		show_modal("메이트 아레나", "서로 만든 맵에 도전하는 곳\n튜토리얼을 모두 깨면 열림", [["확인", close_modal]])
 		return
 	var enter := func(): go(func(): show_screen("arena"))
 	if mode_briefed.has("arena"):
@@ -1876,6 +1875,7 @@ func open_stage_result(alive: Array, used: int, earned: int, first_clear := fals
 	dock.hide()
 	hud.hide()
 	pause_btn.hide()
+	whole_btn.hide()
 	cam_box.hide()
 	overlay.hide()
 	stage_result = preload("res://stage_result.gd").new()
@@ -2335,6 +2335,7 @@ func show_screen(n: String) -> void:
 	close_modal()
 	res_panel.visible = false
 	side_open = false
+	var from_modes := screen == "modes"
 	var from_intro := screen == "intro"
 	if screen == "modes": finish_mode_entry()
 	screen = n
@@ -2364,7 +2365,7 @@ func show_screen(n: String) -> void:
 		refresh_levels()
 	if n == "themes":
 		refresh_themes()
-	arena.show_page(n)
+	arena.show_page(n, from_modes)
 	if n == "modes":
 		refresh_modes()
 		if from_intro: begin_mode_entry()
@@ -4319,7 +4320,7 @@ func build_title() -> void:
 		"캡슐 %d코인부터 · 1장 선택",
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
-	mode_card(hb, "메이트 아레나", "맵을 만들어\n코드로 교환", [], open_arena, "arena")
+	mode_card(hb, "메이트 아레나", "서로 만든\n맵에 도전", [], open_arena, "arena")
 	mode_card(hb, "데일리 메이트", "하루 한 판\n새로운 퍼즐", [], open_daily, "daily")
 	selection_header(modes_content,"모드 선택","처음 화면","menu")
 	name_plate = menu_btn("", true, open_account.bind("account"), modes_content)
@@ -5182,10 +5183,9 @@ func update_layout(delta: float, at: float, animating: bool) -> void:
 	res_panel.position = Vector2(vp.x - (SIDE_W + right) * res_k + (0.0 if res_panel.visible else SIDE_W), 0)
 	res_board.visible = res_panel.visible
 	res_board.text = "결과 보기" if res_hidden else "판 보기"
-	res_plate.bg_color = Color("#1b1323e0") if res_hidden else Color.TRANSPARENT
-	res_board.position = Vector2(left + 3, 3)
+	res_board.position = Vector2(left + 6, 5)
 	res_replay.visible = rv and not pre_push.is_empty()
-	res_replay.position = Vector2(vp.x - right - 298, 3)
+	res_replay.position = res_board.position + Vector2(res_board.size.x + 4, 0)
 	cam_btn.visible = cam_man != null
 	whole_btn.visible = animating and not paused and not title.visible and cam_man == null and not res_panel.visible
 	whole_btn.symbol = BoardButton.Symbol.WHOLE if follow else BoardButton.Symbol.FOLLOW
@@ -6286,11 +6286,8 @@ func build_ui() -> void:
 	res_panel = CenterContainer.new()
 	res_panel.visible = false
 	ui_root.add_child(res_panel)
-	res_board = plain_btn("판 보기", func(): res_hidden = not res_hidden, ui_root)
-	res_plate = StyleBoxFlat.new()   # 판 보기 중에는 글씨가 판과 겹칠 수 있어 뒤에 어두운 판을 깔아 줌
-	for state in ["normal", "pressed", "hover"]:
-		res_board.add_theme_stylebox_override(state, res_plate)
-	res_replay = plain_btn("다시보기", replay, ui_root)
+	res_board = result_button("판 보기", func(): res_hidden = not res_hidden, ui_root)
+	res_replay = result_button("다시보기", replay, ui_root)
 	res_board.visible = false
 	res_replay.visible = false
 	rail = RelicRail.new()
@@ -6816,12 +6813,17 @@ func mk_btn(t: String, cb: Callable, parent: Node) -> Button:
 	parent.add_child(b)
 	return b
 
-# 결과 화면 위쪽에 글씨만 놓는 버튼 (스테이지·도전 공통)
-func plain_btn(t: String, cb: Callable, parent: Node) -> Button:
+# 결과 화면의 보조 조작. 판 위에서도 글자가 묻히지 않게 한다.
+func result_button(t: String, cb: Callable, parent: Node) -> Button:
 	var b := mk_btn(t, cb, parent)
-	for state in ["normal", "pressed", "hover"]:
-		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	b.size = Vector2(76, 34)
+	for state in ["normal","hover","pressed"]:
+		var hot: bool = state != "normal"
+		var fill := Color("201929df") if not hot else Color("443047f5")
+		var edge := Color("8c7780") if not hot else Color("ffd38b")
+		b.add_theme_stylebox_override(state, pix_box([fill,Color("130f1c"),edge,Color("513d48")],Vector2(4,1)))
+	b.size = Vector2(76,30)
+	b.add_theme_font_size_override("font_size",12)
+	b.add_theme_color_override("font_color",Color("fff0ca"))
 	b.add_theme_color_override("font_shadow_color", Color("#130e20"))
 	b.add_theme_constant_override("shadow_offset_y", 1)
 	return b

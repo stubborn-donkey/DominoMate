@@ -2851,3 +2851,42 @@ msgstr "Checkmate!"
 
 msgid "처음부터"
 msgstr "Start Over"
+
+msgid "내 맵을 만들고 공개"
+msgstr "Build and publish a map"
+
+msgid "보관함"
+msgstr "Saved"
+
+msgid "보관한 맵 없음"
+msgstr "No saved maps"
+
+msgid "코드로 받은 맵도 여기에 보관"
+msgstr "Maps from codes appear here"
+
+msgid "아레나 입장"
+msgstr "Enter Arena"
+
+msgid "서로 만든\n맵에 도전"
+msgstr "Play shared\nmaps"
+
+msgid "모두의 맵에서 골라 도전"
+msgstr "Pick a map from All Maps"
+
+msgid "마음에 드는 맵은 보관함에 저장"
+msgstr "Save favorites to Saved"
+
+msgid "받은 코드는 보관함에서 입력"
+msgstr "Enter codes in Saved"
+
+msgid "새 맵을 만들고 완성 시험 후 공개"
+msgstr "Build, test and publish a map"
+
+msgid "서로 만든 맵에 도전하는 곳\n튜토리얼을 모두 깨면 열림"
+msgstr "Play maps made by others\nFinish the tutorial to unlock"
+
+msgid "배치 수정"
+msgstr "Edit Layout"
+
+msgid "다시 시작"
+msgstr "Restart"

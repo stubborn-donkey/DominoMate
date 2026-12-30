@@ -119,6 +119,8 @@ func run() -> void:
 	if game.logo_layer: game.leave_logo()
 	arena = game.arena
 	ed = arena.editor
+	arena.online.state = "ok"
+	arena.online.loaded_at = Time.get_ticks_msec()
 	await settle()
 	await wait(30)
 	game.show_screen("modes")
@@ -136,9 +138,12 @@ func run() -> void:
 	check(game.popup != null and not game.mode_briefed.has("arena"), "첫 안내")
 	game.back_pressed()
 	await press("메이트 아레나")
-	await press("공방 입장")
+	await press("아레나 입장")
 	await settle()
 	check(game.read_save().get_value("mode_guide","arena",false), "첫 안내 완료 저장")
+	check(arena.browsing and not arena.code_button.visible, "첫 화면은 모두의 맵")
+	await tap(arena.shelves.get_child(2).get_global_rect().get_center())
+	check(arena.received and arena.code_button.visible, "빈 보관함에서 코드 입력 가능")
 	await press("?", arena)
 	check(game.modal.visible,"도움말 다시 열기")
 	await press("확인")
@@ -146,7 +151,7 @@ func run() -> void:
 	await press("메이트 아레나")
 	await settle()
 	check(not game.modal.visible, "재입장 시 안내 생략")
-	check(game.screen == "arena", "아레나 열림")
+	check(game.screen == "arena" and arena.browsing, "재입장도 모두의 맵")
 	await shot("02_empty")
 
 	# 만들기
@@ -332,7 +337,7 @@ func run() -> void:
 	await shot("11_stamp")
 	await tool("text", "나가기")
 	await settle()
-	check(game.screen == "arena", "목록으로")
+	check(game.screen == "arena" and not arena.browsing and not arena.received, "편집 후 내 맵으로")
 
 	# 저장 파일
 	arena.save_soon()
@@ -350,6 +355,8 @@ func run() -> void:
 	game.close_modal()
 	arena.maps.clear()
 	arena.refresh()
+	await wait(3)
+	await tap(arena.shelves.get_child(2).get_global_rect().get_center())
 	await press("코드 입력")
 	check(arena.asking != null, "입력 창")
 	await wait(5)
@@ -364,14 +371,14 @@ func run() -> void:
 	arena.refresh()
 	await wait(5)
 	await shot("14_list")
-	await tap(arena.shelves.get_child(0).get_global_rect().get_center())
+	await tap(arena.shelves.get_child(1).get_global_rect().get_center())
 	check(arena.sel == 1 and arena.list.get_child_count() == 1, "내 맵만 표시")
 	check(arena.side.get_child(-1).get_child_count() == 1, "제작 중 코드 복사 숨김")
 	await press("관리")
 	await press("삭제",game.popup)
 	check(game.modal.visible and arena.maps.size()==2,"삭제 전 재확인")
 	await press("취소",game.popup)
-	await tap(arena.shelves.get_child(1).get_global_rect().get_center())
+	await tap(arena.shelves.get_child(2).get_global_rect().get_center())
 	check(arena.sel == 0 and arena.list.get_child_count() == 1, "받은 맵 선택")
 	check(arena.side.get_child(-1).get_child_count() == 2, "받은 맵은 복사 가능")
 
@@ -393,7 +400,7 @@ func run() -> void:
 	await shot("16_clear")
 	await press("나가기")
 	await settle()
-	check(game.screen == "arena", "플레이 뒤 목록으로")
+	check(game.screen == "arena" and arena.received and not arena.browsing, "플레이 뒤 보관함으로")
 	game.back_pressed()
 	check(game.screen == "modes", "뒤로 가기")
 

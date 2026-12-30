@@ -55,8 +55,17 @@ func _initialize() -> void:
 		await push_to_end()
 		if g.stage_result == null or not g.stage_result.failed: continue
 		tested += 1
-		if i == 14: await shot("1-fail")
-		button(g.stage_result, "이어하기").pressed.emit()
+		if i == 14:
+			await shot("1-fail")
+			check("결과창에서 카메라 버튼 숨김", not g.whole_btn.visible)
+			check("다시 시작 버튼", button(g.stage_result,"다시 시작") != null)
+			var view := button(g.stage_result, "판 보기")
+			var replay := button(g.stage_result, "다시보기")
+			check("보기 버튼 나란히 표시", replay.position.x == view.position.x + view.size.x + 4)
+			view.pressed.emit()
+			check("판 보기 전환", view.text == "결과 보기" and not replay.visible)
+			view.pressed.emit()
+		button(g.stage_result, "배치 수정").pressed.emit()
 		await frames(2)
 		var same: bool = g.layout_rows(g.map.doms) == want and g.hand.size() == bag and g.phase == "place"
 		same = same and not g.map.doms.any(func(d): return d.get("fell", false)) and g.kills == 0

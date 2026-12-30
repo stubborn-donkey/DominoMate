@@ -17,13 +17,13 @@ func present(game, key_name: String, rules: Array, first: bool, confirm: Callabl
 	lines = PackedStringArray(rules)
 	if not stage and not arena_mode: lines[2] = tr(lines[2]) % game.COST
 	var symbols := ["star","star","star","book"] if stage else ["king","heart","coin2","star_dare"]
-	if arena_mode: symbols = ["gear","play","check","book"]
+	if arena_mode: symbols = ["play","star","book","gear"]
 	for key in symbols:
 		icons.append(game.icon_tex(key))
 	custom_minimum_size = Vector2(376,240)
 	texture_filter = TEXTURE_FILTER_NEAREST
 	var label := "시작하기" if stage else "도전하기"
-	if arena_mode: label = "공방 입장"
+	if arena_mode: label = "아레나 입장"
 	var action: Button = game.menu_btn(label if first else "확인",false,confirm,self)
 	action.position = Vector2(112,189)
 	action.size = Vector2(152,38)

@@ -126,7 +126,7 @@ func check_widths() -> void:
 	fits("맵 만들기 단추", "밀기", 80, 17)
 	for t in ["메이트 아레나", "데일리 메이트", "스테이지", "도전"]: fits("모드 단추", t, 86)
 	for t in [tr("최고 %d단계") % 99, tr("진행 %d단계") % 99, "150 / 150", tr("내 맵 %d") % 20, "준비 중"]: fits("모드 기록", t, 76)
-	for t in ["퍼즐을 풀고\n별 모으기", "무작위 8판\n뒤 보스전", "맵을 만들어\n코드로 교환", "하루 한 판\n새로운 퍼즐"]:
+	for t in ["퍼즐을 풀고\n별 모으기", "무작위 8판\n뒤 보스전", "서로 만든\n맵에 도전", "하루 한 판\n새로운 퍼즐"]:
 		for one in tr(t).split("\n"): fits("모드 소개", one, 94, 11)
 	for t in ["가로", "세로", "체력"]: fits("맵 만들기 숫자", t, 34, 11)
 	for t in ["노말", "연못", "공장", "용암", "왕궁"]: fits("맵 만들기 테마", t, 47 if t == "공장" else 39, 11)
@@ -139,7 +139,7 @@ func check_widths() -> void:
 		if line.contains("show_modal("):
 			for m in RegEx.create_from_string('"([^"]*[가-힣][^"]*)"').search_all(line):
 				for t in tr(m.get_string(1).c_unescape()).split("\n"): fits("아레나 알림창", t, 262)
-	for t in ["판 보기", "다시보기", "결과 보기", "목록", "재도전", "다시 도전", "처음 화면", "이어하기", "처음부터"]: fits("결과 버튼", t, 76)
+	for t in ["판 보기", "다시보기", "결과 보기", "목록", "배치 수정", "다시 시작", "재도전", "다시 도전", "처음 화면", "이어하기", "처음부터"]: fits("결과 버튼", t, 76)
 	for t in ["남은 도미노는 최대 10개까지 반영", "감점 후 최저 점수는 0점", "최저 점수는 0점"]: fits("점수 설명", t, 201)
 	for L in Rules.LEVELS:
 		if L.get("tm", "") == "tutorial": fits("튜토리얼 안내(한 줄)", L.tip, 368)

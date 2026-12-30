@@ -7,6 +7,7 @@ const HEART_STEP := 0.075
 const HEART_BREAK_DURATION := 0.33
 var g
 var outcome: Dictionary
+const CLEAR_TRIM := 16
 var clear: bool
 var final_hp: int
 var points: int
@@ -20,9 +21,9 @@ func setup_round(game, settlement: Dictionary) -> void:
 	g = game
 	outcome = settlement
 	texture_filter = TEXTURE_FILTER_NEAREST
-	custom_minimum_size = Vector2(W,H)
 	var count: int = g.map.enemies.size()
 	clear = g.kills == count
+	custom_minimum_size = Vector2(W,H-CLEAR_TRIM if clear else H)
 	var boss_alive: bool = g.boss_survived()
 	var heal: int = g.boss_heal(outcome.hp)
 	final_hp = maxi(0, outcome.hp + heal)
@@ -55,7 +56,7 @@ func setup_round(game, settlement: Dictionary) -> void:
 		add_action(action,17,217,178,34,true,accept_round)
 	else:
 		single = true
-		add_action(action,17,187,178,48,false,accept_round)
+		add_action(action,17,179 if clear else 187,178,48,false,accept_round)
 	g.sfx.play("ting" if clear else "box_thud",-5.0)
 
 func add_action(text:String,x:int,y:int,w:int,h:int,wood:bool,cb:Callable) -> Button:
@@ -106,7 +107,7 @@ func _process(dt):
 		set_process(false)
 
 func _draw():
-	frame(t+LAND-.5 if clear else t,clear)
+	frame(t+LAND-.5 if clear else t,clear,CLEAR_TRIM if clear else 0)
 	if clear:
 		box(24,76,164,60,"1b1323da")
 		label(tr("처치  %d / %d") %[g.kills,g.map.enemies.size()],90,12,"ffedcb")

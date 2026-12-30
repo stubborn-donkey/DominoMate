@@ -125,16 +125,16 @@ func tower(x:int,t:float,gold:bool):
 	box(9,-31,2,21,"cc902d" if gold else "b39c86")
 	draw_set_transform(Vector2.ZERO)
 
-func frame(t:float, gilded := false):
+func frame(t:float, gilded := false, trim := 0):
 	var gold:bool=gilded or (result.earned==7 and t>=result.star_time(2))
 	var rim:="ffed8f" if gold else "a39faa"
 	var mid:="ecaa2e" if gold else "5e5a75"
 	var shade:="88401d" if gold else "373046"
 	var accent:="ff8860" if result.failed else ("ffe27c" if gold else "74eed3")
 	# 도미노 탑 사이의 계단식 아치
-	box(5,48,202,204,INK)
-	box(9,51,194,205,INK)
-	box(11,52,190,202,shade)
+	box(5,48,202,204-trim,INK)
+	box(9,51,194,205-trim,INK)
+	box(11,52,190,202-trim,shade)
 	for i in 5:
 		var inset:=65-i*12
 		box(inset,13+i*6,W-2*inset,14,INK)
@@ -175,11 +175,11 @@ func frame(t:float, gilded := false):
 		box(x-13,53,26,2,shade)
 		Art.rivet(self,x,50)
 	for x in [7,192]:
-		for y in ([151,240] if single else [151,207,240]):
+		for y in ([151,240-trim] if single else [151,207,240]):
 			box(x,y,13,12,INK)
 			box(x+1,y+1,11,9,mid)
 			Art.rivet(self,x+6,y+5)
-	for y in ([170,252] if single else [170,214,252]):
+	for y in ([170,252-trim] if single else [170,214,252]):
 		box(15,y,182,2,mid)
 		box(15,y,182,1,rim)
 	box(37,27,138,20,INK)
@@ -247,6 +247,12 @@ func remaining(t:float, base_y := 129, max_h := 68, brightness := 1.0):
 		var bounce:=sin(PI*clampf((t-delay)/.15,0,1))
 		var y:=roundf(base_y-10*(1-u*u)-4*bounce)
 		var r:=mini(gap-2,int(w*.8))
+		if result.failed:
+			# 남은 말 아래에 한 겹 더 넓은 접지 그림자를 깐다.
+			draw_rect(Rect2(x-roundf(r*.5)-3,base_y-3,r+6,6),Color("1b102887"))
+			var radius := minf(gap*.58, h*.29)
+			for j in 6:
+				draw_circle(Vector2(x,y-h*.4).round(),radius*(1.-.12*j),Color(1.,.80,.38,.048*u))
 		box(x-roundf(r*.5),base_y-2,r,4,"221725")
 		var angle:=sin(TAU*clampf((t-.60)/.55,0,1))*.12
 		draw_set_transform(Vector2(x,y),angle)
@@ -294,7 +300,7 @@ func _draw():
 	var t:float=result.t
 	frame(t)
 	if result.failed:
-		remaining(t)
+		remaining(t,130,80,1.12)
 	else:
 		stars(t)
 		if result.earned==7 and t>=LAND-.12:

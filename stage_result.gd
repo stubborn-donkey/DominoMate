@@ -111,20 +111,20 @@ func begin(owner_game, alive: Array, used: int, got: int, beat: float) -> void:
 			action("테마 선택", func(): game.show_screen("themes"), true)
 		else:
 			action("스테이지 목록", show_list, true)
-	inspect_btn = game.plain_btn("판 보기", toggle_board, self)
-	replay_btn = game.plain_btn("다시보기", func(): leave(game.replay), self)
+	inspect_btn = game.result_button("판 보기", toggle_board, self)
+	replay_btn = game.result_button("다시보기", func(): leave(game.replay), self)
 	advance(0.0)
 
 # 아랫줄은 목록 한 칸, 여러 번 실패한 판에는 건너뛰기까지 두 칸 (다시보기는 깼을 때처럼 화면 위)
 func fail_actions() -> void:
 	var with_skip: bool = game.stage_skip_ready()
-	place(game.menu_btn("목록", true, func(): leave(show_list), actions), 17, 217, 86 if with_skip else 178, 34)
+	place(game.result_button("목록", func(): leave(show_list), actions), 20 if with_skip else 65, 219, 82, 30)
 	if with_skip:
-		skip_btn = game.menu_btn("건너뛰기", true, func(): leave(func(): game.skip_stage(last_pointer)), actions)
-		place(skip_btn, 109, 217, 86, 34)
+		skip_btn = game.result_button("건너뛰기", func(): leave(func(): game.skip_stage(last_pointer)), actions)
+		place(skip_btn, 110, 219, 82, 30)
 	# 아깝게 틀렸을 때는 놓은 배치에서 이어 고치고, 아예 다르게 풀 때는 빈 판에서 시작
-	var fix: Button = game.menu_btn("이어하기", false, func(): leave(game.retry_kept), actions)
-	var fresh: Button = game.menu_btn("처음부터", true, func(): leave(game.retry), actions)
+	var fix: Button = game.menu_btn("배치 수정", false, func(): leave(game.retry_kept), actions)
+	var fresh: Button = game.menu_btn("다시 시작", true, func(): leave(game.retry), actions)
 	for btn in [fix, fresh]:
 		btn.set_meta("action_sfx", true)
 	place(fix, 17, 173, 86, 39)
@@ -209,9 +209,9 @@ func advance(delta: float) -> void:
 	panel.queue_redraw()
 	actions.visible = not inspecting
 	inspect_btn.visible = failed or t >= READY
-	inspect_btn.position = Vector2(3,3)
+	inspect_btn.position = Vector2(game.edge_insets.x + 6,5)
 	replay_btn.visible = not inspecting and (failed or t >= READY)
-	replay_btn.position = Vector2(size.x - 298, 3)
+	replay_btn.position = inspect_btn.position + Vector2(inspect_btn.size.x + 4,0)
 	var beat := start_at + t * 1.92
 	if not failed and delta < 1.0:
 		if start_at + prev * 1.92 < impact and beat >= impact:
@@ -237,7 +237,7 @@ func advance(delta: float) -> void:
 	board.shake = 0.0
 	board.off = Vector2.ZERO
 	if inspecting:
-		var area := Rect2(6, 30, size.x - 12, size.y - 36)
+		var area := Rect2(6, 37, size.x - 12, size.y - 43)
 		board.pitch = game.stage_pitch()
 		board.yaw = 0
 		var fit := board.fit_params(area, size, board.pitch)

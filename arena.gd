@@ -1,4 +1,4 @@
-# ===== 메이트 아레나: 맵 만들기와 코드로 주고받기 =====
+# ===== 메이트 아레나: 공개 맵 도전, 제작과 보관 =====
 # 이 파일은 내 맵 목록, 코드 넣기, 시험과 플레이의 시작과 끝을 맡아요.
 #  맵 자료와 공유 코드 = arena_code.gd, 만들기 화면 = arena_editor.gd, 칸 그림 = arena_art.gd
 extends Control
@@ -17,8 +17,7 @@ var editor: Editor
 var home: Control
 var list: VBoxContainer
 var side: Control        # 오른쪽: 고른 맵의 그림과 할 일
-var library: HBoxContainer
-var welcome: HBoxContainer
+var code_button: Button
 var shelves: HBoxContainer
 var scroll: ScrollContainer
 var received := false
@@ -55,6 +54,12 @@ func setup(g) -> void:
 	help.set_anchors_preset(PRESET_TOP_RIGHT)
 	help.position = Vector2(home.size.x-49,8)
 	help.size = Vector2(39,34)
+	var create: Button = game.menu_btn("새 맵 만들기",true,make_new,home)
+	jade(create)
+	create.set_anchors_preset(PRESET_TOP_RIGHT)
+	create.position = Vector2(home.size.x-142,8)
+	create.size = Vector2(88,34)
+	create.add_theme_font_size_override("font_size",12)
 	build_home()
 	editor = Editor.new()
 	add_child(editor)
@@ -64,19 +69,20 @@ func setup(g) -> void:
 # main.gd 의 show_screen 이 부름
 func guide(enter := Callable()) -> void:
 	game.show_mode_guide("arena", [
-		"말을 놓고 도미노로 길을 연결",
-		"밀어 보기로 연쇄 확인",
-		"완성 시험으로 전멸 확인 후 공유",
-		"모두의 맵과 코드로 다른 맵 도전"
+		"모두의 맵에서 골라 도전",
+		"마음에 드는 맵은 보관함에 저장",
+		"받은 코드는 보관함에서 입력",
+		"새 맵을 만들고 완성 시험 후 공개"
 	],enter)
 
-func show_page(n: String) -> void:
+func show_page(n: String, from_modes := false) -> void:
 	home.visible = n == "arena"
 	editor.visible = n == "arena_edit"
 	close_ask()
 	playing = {}
 	if n == "arena":
-		refresh()
+		if from_modes: browse()
+		else: refresh()
 	elif n == "arena_edit":
 		if sel < 0 or sel >= maps.size() or maps[sel].got:
 			new_map()
@@ -119,6 +125,11 @@ func flush() -> void:
 		game.account.save_soon()
 
 # ----- 목록 화면 -----
+func jade(button: Button) -> void:
+	for i in 3:
+		button.add_theme_stylebox_override(["normal","hover","pressed"][i],
+			game.push_box(1 if i==2 else 4, i>0, false, game.JADE_H if i else game.JADE))
+
 func add_intro(parent: Control, build: bool) -> void:
 	var frame := Control.new()
 	frame.custom_minimum_size = Vector2(170,84)
@@ -126,18 +137,60 @@ func add_intro(parent: Control, build: bool) -> void:
 	parent.add_child(frame)
 	var art := Court.new(Court.Scene.WORKSHOP if build else Court.Scene.THRONE, game.icon_tex("star"))
 	frame.add_child(art)
-	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	if build:
-		art.set_anchors_and_offsets_preset(PRESET_CENTER)
+	# 성 양쪽에 기둥과 긴 깃장을 두고, 공방 양쪽에는 말과 도미노를 진열한다.
+	art.set_anchors_and_offsets_preset(PRESET_CENTER)
+	art.offset_top = -42
+	art.offset_bottom = 42
+	if not build:
+		art.offset_left = -90
+		art.offset_right = 90
+		frame.draw.connect(func(): Art.box(frame,0,0,frame.size.x,84,"241724"))
+		var trim := Control.new()
+		trim.mouse_filter = MOUSE_FILTER_IGNORE
+		trim.set_anchors_preset(PRESET_FULL_RECT)
+		frame.add_child(trim)
+		trim.draw.connect(func():
+			var w := int(trim.size.x)
+			var pillar := maxi(12,ceili((w-170)/2.0))
+			for x in [0,w-pillar]:
+				Art.box(trim,x,0,pillar,84,"321d2d")
+				Art.box(trim,x+3,0,pillar-6,80,"4f2b36")
+				for y in [0,6,70,76]:
+					Art.box(trim,x,y,pillar,5,"774137")
+					Art.box(trim,x,y,pillar,1,"c58049")
+				if pillar >= 34:
+					var cx: int = x + pillar/2
+					Art.box(trim,cx-14,19,28,45,"2a1723")
+					Art.box(trim,cx-11,16,22,3,"2a1723")
+					Art.box(trim,cx-10,22,20,38,"5a2830")
+					Art.box(trim,cx-10,48,20,10,"9b4134")
+					Art.box(trim,cx-15,56,30,5,"814331")
+					Art.box(trim,cx-15,56,30,2,"e7a651")
+					Art.stamp(trim,Vector2(cx-14,28),28,editor.keys.find("piece_knight_"))
+			for x in [w/2-66,w/2+66]:
+				Art.box(trim,x-11,6,22,3,"ffbf55")
+				for i in 10:
+					Art.box(trim,x-10+i,9,20-i*2,24+i,"601833" if i==0 else "a32c38")
+				for i in 5: Art.box(trim,x-4+i,15-i,9-2*i,3+2*i,"ffcd65"))
+	else:
 		art.offset_left = -47
 		art.offset_right = 47
-		art.offset_top = -42
-		art.offset_bottom = 42
 		frame.draw.connect(func():
 			var w := int(frame.size.x)
 			Art.box(frame,0,0,w,84,"102833")
 			for x in range(0,w,12): Art.box(frame,x,0,1,84,"1d4148")
 			for y in range(6,84,12): Art.box(frame,0,y,w,1,"1d4148")
+			if w >= 256:
+				for cx in [w/4-4,w-w/4+4]:
+					for i in 3:
+						var px: int = cx + [-8,8,0][i]
+						var py := 23+i*18
+						Art.box(frame,px-6,py-6,12,12,"409188")
+						Art.box(frame,px-5,py-5,10,10,"143640")
+						Art.box(frame,px-1,py-1,3,3,"8bdebd")
+					Art.box(frame,cx-1,23,10,1,"409188")
+					Art.box(frame,cx+8,23,1,12,"409188")
+					Art.box(frame,cx+8,47,1,13,"409188")
 			for side_x in [19,w-19]:
 				for i in 3:
 					var y := 16+i*24
@@ -145,37 +198,13 @@ func add_intro(parent: Control, build: bool) -> void:
 					Art.box(frame,side_x-10,y+8,21,1,"cd9860")
 					var index: int = editor.keys.find("dom_n_" + ["water","fire","elec"][i] if side_x==19 else "piece_%s_" % ["pawn","rook","knight"][i])
 					Art.stamp(frame, Vector2(side_x-10,y-12),20,index))
-	var line := plain_label(tr("직접 만든 맵을 코드로 공유") if build else tr("다른 사람이 만든 맵에 도전"), "fff1cc")
+	var line := plain_label(tr("내 맵을 만들고 공개") if build else (tr("다른 사람이 만든 맵에 도전") if browsing else tr("코드로 받은 맵도 여기에 보관")), "fff1cc")
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.add_theme_font_size_override("font_size", 11)
 	parent.add_child(line)
 
 func build_home() -> void:
-	welcome = HBoxContainer.new()
-	welcome.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	welcome.offset_top = 36
-	welcome.alignment = BoxContainer.ALIGNMENT_CENTER
-	welcome.add_theme_constant_override("separation", 12)
-	home.add_child(welcome)
-	for build in [true, false]:
-		var stack := VBoxContainer.new()
-		stack.alignment = BoxContainer.ALIGNMENT_CENTER
-		stack.add_theme_constant_override("separation", 9)
-		var panel: Control = game.slab(stack, Vector2(9, 7))
-		panel.size_flags_vertical = SIZE_SHRINK_CENTER
-		panel.custom_minimum_size = Vector2(204, 196)
-		welcome.add_child(panel)
-		add_intro(stack,build)
-		if build:
-			game.menu_btn("새 맵 만들기", false, make_new, stack).custom_minimum_size.y = 42
-			continue
-		var pair := HBoxContainer.new()
-		stack.add_child(pair)
-		wide(pair, "모두의 맵", true, browse)
-		wide(pair, "코드 입력", true, ask_code)
-		for b in pair.get_children(): b.custom_minimum_size.y = 42
 	var row := HBoxContainer.new()
-	library = row
 	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	row.offset_top = 48
 	row.offset_bottom = -8
@@ -187,11 +216,6 @@ func build_home() -> void:
 	left.add_theme_constant_override("separation", 6)
 	left.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(left)
-	var tools := HBoxContainer.new()
-	tools.add_theme_constant_override("separation", 6)
-	left.add_child(tools)
-	game.menu_btn("새 맵 만들기", false, make_new, tools).size_flags_horizontal = SIZE_EXPAND_FILL
-	game.menu_btn("코드 입력", true, ask_code, tools).size_flags_horizontal = SIZE_EXPAND_FILL
 	shelves = HBoxContainer.new()
 	shelves.add_theme_constant_override("separation", 3)
 	left.add_child(shelves)
@@ -203,13 +227,16 @@ func build_home() -> void:
 	left.add_child(frame)
 	list = VBoxContainer.new()
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 3)
+	list.add_theme_constant_override("separation", 2)
 	scroll.add_child(list)
+	code_button = game.menu_btn("코드 입력", false, ask_code, left)
 	side = VBoxContainer.new()
 	side.add_theme_constant_override("separation", 4)
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	var card: Control = game.slab(side, Vector2(8, 6))
 	card.custom_minimum_size = Vector2(200, 0)
+	card.size_flags_horizontal = SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.24
 	row.add_child(card)
 
 func title_of(d: Dictionary) -> String:
@@ -258,22 +285,22 @@ func refresh() -> void:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
-	welcome.visible = maps.is_empty() and not browsing
-	library.visible = not welcome.visible
-	if welcome.visible:
-		sel = -1
-		received = false
-		return
 	if sel >= maps.size(): sel = -1
 	if sel < 0 and not browsing: sel = maps.find_custom(func(e): return e.got == received)
 	if sel >= 0: received = maps[sel].got
-	for n in 3:   # 내 맵, 받은 맵, 모두의 맵
-		var got := n == 1
-		var on := browsing if n == 2 else not browsing and received == got
-		var count := maps.filter(func(e): return e.got == got).size()
-		var tab: Button = game.mk_btn("모두의 맵" if n == 2 else (tr("받은 맵") if got else tr("내 맵")) + " " + str(count), browse if n == 2 else switch_shelf.bind(got), shelves)
+	code_button.visible = received and not browsing
+	for n in 3:
+		var got := n == 2
+		var on := browsing if n == 0 else not browsing and received == got
+		var label := tr("모두의 맵")
+		if n != 0:
+			var count := maps.filter(func(e): return e.got == got).size()
+			label = (tr("보관함") if got else tr("내 맵")) + " " + str(count)
+		var tab: Button = game.mk_btn(label, browse if n == 0 else switch_shelf.bind(got), shelves)
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
-		tab.custom_minimum_size.y = 29
+		tab.custom_minimum_size.y = 32
+		tab.add_theme_font_size_override("font_size", 12)
+		tab.add_theme_color_override("font_color", Color("fff3c9" if on else "cfb69f"))
 		for st in ["normal","hover","pressed"]:
 			tab.add_theme_stylebox_override(st, game.pix_box(game.JADE if on else game.WSLAB))
 	if browsing: return show_online()
@@ -284,7 +311,7 @@ func refresh() -> void:
 			sel = i
 			refresh())
 	if sel < 0:
-		var empty := plain_label(tr("받은 맵 없음") if received else tr("내 맵 없음"), "e5cfa1")
+		var empty := plain_label(tr("보관한 맵 없음") if received else tr("내 맵 없음"), "e5cfa1")
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		empty.custom_minimum_size.y = 92
@@ -295,9 +322,26 @@ func refresh() -> void:
 
 # 오른쪽 칸: 고른 맵의 그림과 할 일
 func show_card(cur: Dictionary) -> void:
+	var title := plain_label(title_of(cur.map),"ffdd8b")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.add_theme_font_size_override("font_size",13)
+	side.add_child(title)
 	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(170, 92)
-	pic.draw.connect(func(): Art.map(pic, Rect2(Vector2.ZERO, pic.size).grow(-5), cur.map, editor.keys))
+	pic.custom_minimum_size = Vector2(170, 74)
+	pic.size_flags_vertical = SIZE_EXPAND_FILL
+	pic.draw.connect(func():
+		var w := int(pic.size.x)
+		var h := int(pic.size.y)
+		Art.box(pic,0,0,w,h,"15232b")
+		for x in range(w/2%12,w,12): Art.box(pic,x,0,1,h,"213640")
+		for y in range(h/2%12,h,12): Art.box(pic,0,y,w,1,"213640")
+		for x in [0,w-2]:
+			for y in [0,h-2]:
+				Art.box(pic,x if x==0 else x-5,y,7,2,"d69753")
+				Art.box(pic,x,y if y==0 else y-5,2,7,"d69753")
+		Art.map(pic,Rect2(Vector2.ZERO,pic.size).grow(-6),cur.map,editor.keys))
 	side.add_child(pic)
 	var info := plain_label(tr("도미노 %d개") % Code.bag_total(cur.map) if cur.map.sol.is_empty()
 			else tr("도미노 %d개 · 제작자 %d개로 성공") % [Code.bag_total(cur.map), cur.map.sol.size()], "e5cfa1")
@@ -329,18 +373,20 @@ func show_card(cur: Dictionary) -> void:
 # 목록 한 줄: 작은 맵 그림, 이름, 상태
 func add_row(e: Dictionary, on: bool, tapped: Callable) -> void:
 	var b: Button = game.mk_btn("", tapped, list)
-	b.custom_minimum_size.y = 40
+	b.custom_minimum_size.y = 39
 	b.mouse_filter = MOUSE_FILTER_PASS
 	for st in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(st, game.pix_box(game.JADE if on else game.WSLAB))
-	b.draw.connect(func(): Art.map(b, Rect2(7,5,56,28),e.map))
+	b.draw.connect(func():
+		if on: Art.box(b,2,4,3,b.size.y-8,"ffce61")
+		Art.map(b, Rect2(9,4,54,28),e.map))
 	var name_l := plain_label(title_of(e.map), "fff1cc")
-	name_l.position = Vector2(69, 4)
+	name_l.position = Vector2(69, 3)
 	name_l.clip_text = true
 	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_l.anchor_right = 1.0
 	name_l.offset_right = -5
-	name_l.add_theme_font_size_override("font_size", 11)
+	name_l.add_theme_font_size_override("font_size", 12)
 	b.add_child(name_l)
 	var state := state_of(e)
 	var badge := PanelContainer.new()
@@ -351,9 +397,14 @@ func add_row(e: Dictionary, on: bool, tapped: Callable) -> void:
 	status.add_theme_font_size_override("font_size", 11)
 	badge.add_child(status)
 	b.add_child(badge)
-	if badge.get_combined_minimum_size().x > 156:   # 긴 닉네임은 줄 끝에서 "…"
-		status.custom_minimum_size.x = 146
-		status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status.clip_text = true
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var fit := func():
+		status.custom_minimum_size.x = minf(status.get_theme_font("font").get_string_size(
+			status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x+2, maxf(0,b.size.x-88))
+		badge.reset_size()
+	b.resized.connect(fit)
+	fit.call()
 
 # ----- 모두의 맵 -----
 func show_online() -> void:
@@ -416,7 +467,7 @@ func ask_report() -> void:
 		save_soon()
 		online.report(id)]])
 
-# 모두의 맵에서 본 맵을 받은 맵에 넣어 둠
+# 모두의 맵에서 고른 맵을 보관함에 넣어 둠
 func keep() -> void:
 	if full(): return
 	take_code(Code.encode(chosen().map))
