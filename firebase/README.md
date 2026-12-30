@@ -162,3 +162,16 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 검사: `tests/arena_online_test.gd` (모의 서버만 사용)
 
 규칙과 랭킹 검사: `tests/rank_test.gd` (내 컴퓨터의 모의 서버만 쓰고 진짜 기록은 건드리지 않음)
+
+## 위클리 메이트 순위 켜기 (무료 요금제 그대로, 1분)
+
+매주 월요일 오전 9시(한국)에 맵이 바뀌는 주간 순위예요 (게임 쪽 코드는 weekly.gd, weekly_rank.gd). `weekly/{주차}/ranks` 에 순위 줄, `weekly/{주차}/plays` 에 그때의 배치가 들어가요. 주차는 0부터 세요.
+
+1. **빌드 → Firestore Database → 규칙** 에서 `match /maps/{id} {` 의 바로 위에
+   `firebase/firestore.rules` 의 `match /weekly/{w} { … }` 한 덩어리만 붙여넣기 → **게시**. 다른 줄은 지우지 않기
+
+서버 시계로 그 주에만 기록을 받고, 남의 배치는 그 주가 끝나야 볼 수 있어요. 총점은 부순 말 수와 도미노 수로 나올 수 있는 범위인지만 확인해요.
+
+맵은 서버가 아니라 게임 안 `weekly_maps.gd` 에 순서대로 들어 있고, 날짜를 세어 저절로 다음 맵이 열려요. 목록이 끝나면 첫 맵부터 다시 돌아요. 맵 더하기: `tests/weekly_big.gd` 로 캐고 `tests/weekly_export.gd` 로 옮겨 적기.
+
+검사: `tests/weekly_rank_test.gd` (모의 서버만 사용)

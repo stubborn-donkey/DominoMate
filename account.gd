@@ -41,6 +41,7 @@ var google_ok := OS.has_feature("web")
 #  quiet = 로그아웃·삭제 때의 점수(이보다 높아야 새로 올림), cloud = 마지막으로 맞춘 서버 저장본의 시각
 const EMPTY := {uid = "", refresh = "", google = false, ready = false, name = -1, sent = {}, quiet = 0, cloud = 0}
 var me := EMPTY.duplicate(true)
+var patience := 12.0   # 답을 기다리는 시간(초). 검사는 게임 시간이 빨라 길게 잡음
 var token := ""              # 한 시간쯤 쓰는 로그인 표
 var token_until := 0
 
@@ -142,7 +143,7 @@ func rename(n: Variant) -> void:
 # ----- 서버와 주고받기 -----
 func ask(url: String, method: int, body := "", headers: Array = []) -> Dictionary:
 	var http := HTTPRequest.new()
-	http.timeout = 12.0
+	http.timeout = patience
 	http.accept_gzip = false   # 웹에서는 브라우저가 이미 압축을 풀어 줌 (telemetry.gd 와 같음)
 	add_child(http)
 	var out := {code = 0, data = null}
@@ -252,6 +253,7 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 	state = "busy"
 	found = false
 	changed.emit()
+	if me.uid != "" and me.uid != uid and not me.google: await game.weekly_rank.take_down()
 	if me.uid != "" and me.uid != uid and not me.google and not me.sent.is_empty():
 		await mine("ranks", HTTPClient.METHOD_DELETE)   # 익명으로 올린 줄이 순위표에 하나 더 남지 않게
 	var posted = null       # 로그인 없이 올린 맵은 구글 계정으로 옮김
@@ -261,6 +263,7 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 		me.sent = {}
 		me.cloud = 0
 	me.quiet = 0
+	game.arena.weekly.quiet = 0
 	me.google = true
 	keep_login(id_token, refresh, uid, 3600)
 	var r := await mine("ranks", HTTPClient.METHOD_GET)
@@ -275,6 +278,7 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 	if found: me.ready = true
 	save()
 	if game.rank: game.rank.renew()
+	if game.weekly_rank: game.weekly_rank.renew()
 	changed.emit()
 
 # 서버는 값마다 종류를 적어 주고받음: {integerValue = "3"} 이나 {stringValue = "글"}
@@ -362,6 +366,7 @@ func forget() -> void:
 	next.ready = true
 	next.name = me.name
 	next.quiet = game.best.score
+	if game.arena: game.arena.weekly.sign_out()
 	me = next
 	token = ""
 	save_at = -1
@@ -369,6 +374,7 @@ func forget() -> void:
 	save()
 	state = "idle"
 	if game.rank: game.rank.renew()
+	if game.weekly_rank: game.weekly_rank.renew()
 	changed.emit()
 
 func erase() -> void:
@@ -380,6 +386,7 @@ func erase() -> void:
 	if ok:
 		for e in game.arena.maps: e.erase("posted")
 		game.arena.save_soon()
+	if ok: ok = await game.weekly_rank.take_down(true)
 	for path in ["ranks", "saves"]:
 		if ok: ok = (await mine(path, HTTPClient.METHOD_DELETE)).code == 200
 	if ok:

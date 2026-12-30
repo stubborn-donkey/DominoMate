@@ -784,8 +784,12 @@ func finish() -> void:
 func finish_weekly(alive: int, used: Array) -> void:
 	var foes: int = game.map.enemies.size()
 	var points: int = weekly.score(foes - alive, foes, used)
-	weekly.scored(points)
-	playing.best = weekly.best
+	weekly.roll()
+	if not playing.past and playing.week == weekly.week:   # 푸는 사이에 주가 바뀌었으면 연습으로만 봄
+		weekly.scored(foes - alive, foes, used)
+		playing.best = weekly.best
+		if game.weekly_rank.unsent(): game.weekly_rank.show_week(weekly.week)
+	else: playing.best = maxi(playing.best, points)
 	playing.tally = {killed = foes - alive, foes = foes, minus = weekly.total(used), points = points}
 	result(used.size(), [["나가기", leave], ["다시 하기", again]] if alive == 0 else [["다시 하기", again], ["나가기", leave]])
 
@@ -806,5 +810,9 @@ func leave() -> void:
 	if sandbox:   # 여러 번 고쳐 가며 밀어 보니, 전환 연출 없이 바로 돌아감
 		return game.show_screen("arena_edit")
 	weekly.keep()
-	var back_to := "modes" if playing.has("weekly") else "arena"
-	game.go(func(): game.show_screen(back_to))
+	if playing.has("weekly"):   # 모드 고르기 위에 순위 창을 다시 띄움
+		game.go(func():
+			game.show_screen("modes")
+			game.open_weekly.call_deferred())
+		return
+	game.go(func(): game.show_screen("arena"))

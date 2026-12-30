@@ -33,6 +33,50 @@ service cloud.firestore {
       allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
       allow delete: if mine();
     }
+    // 주간 대결 (weekly_rank.gd): 1주차 = 2026-12-28 월요일 09:00(한국)부터. 주마다 한 사람이 한 줄
+    //  ranks = 순위 줄(누구나 봄), plays = 그 배치(그 주가 끝나야 남에게 보임). 두 줄은 한꺼번에 올려야 함
+    match /weekly/{w} {
+      function starts(n) {
+        return timestamp.value(1798416000000 + n * 604800000);
+      }
+      function live() {
+        return w.matches('^[0-9]{1,4}$') && request.time >= starts(int(w)) && request.time < starts(int(w) + 1);
+      }
+      function over() {
+        return w.matches('^[0-9]{1,4}$') && request.time >= starts(int(w) + 1);
+      }
+      match /ranks/{uid} {
+        function mine() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+        // 총점 = 부순 말 × 100 + 전멸 800 - 도미노 하나에 10~20
+        function good(d) {
+          return d.keys().hasOnly(['name', 'score', 'kills', 'count']) && d.keys().hasAll(['name', 'score', 'kills', 'count'])
+            && nick(d.name)
+            && d.kills is int && d.kills > 0 && d.kills <= 60
+            && d.count is int && d.count > 0 && d.count <= 40
+            && d.score is int && d.score > 0
+            && d.score <= d.kills * 100 + 800 - d.count * 10 && d.score >= d.kills * 100 - d.count * 20
+            && getAfter(/databases/$(database)/documents/weekly/$(w)/plays/$(uid)).data.score == d.score;
+        }
+        allow get: if true;
+        allow list: if request.query.limit <= 1000;
+        allow create: if live() && mine() && good(request.resource.data);
+        allow update: if live() && mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
+        allow delete: if mine();
+      }
+      match /plays/{uid} {
+        function mine() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+        allow get: if over() || mine();
+        allow create, update: if live() && mine()
+          && request.resource.data.keys().hasOnly(['score', 'sol'])
+          && request.resource.data.sol is string && request.resource.data.sol.size() < 600
+          && getAfter(/databases/$(database)/documents/weekly/$(w)/ranks/$(uid)).data.score == request.resource.data.score;
+        allow delete: if mine();
+      }
+    }
     // 모두의 맵 (arena_online.gd): 누구나 보고, 자기 맵만 올리고 내림. 남은 성공 수나 신고 수를 1씩만 올릴 수 있음
     match /maps/{id} {
       function good(d) {

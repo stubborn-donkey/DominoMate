@@ -2888,12 +2888,6 @@ msgstr "Edit Layout"
 msgid "다시 시작"
 msgstr "Restart"
 
-msgid "시험 맵"
-msgstr "Test Map"
-
-msgid "크고 어려운\n시험 맵"
-msgstr "A big, hard\ntest map"
-
 msgid "내 기록 %d"
 msgstr "Best: %d"
 
@@ -2933,9 +2927,6 @@ msgstr "Broken"
 msgid "전멸"
 msgstr "Clear"
 
-msgid "부순 말 하나 +100 · 전멸 +800\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 기록에 남음"
-msgstr "Each piece +100 · Clear +800\nSingle -10 · Double, split -15 · Element -20\nYour score counts without a clear"
-
 msgid "부순 말 %d/%d"
 msgstr "Broken %d/%d"
 
@@ -2953,3 +2944,21 @@ msgstr "Your best: %s"
 
 msgid "컴퓨터보다 %d점 높음"
 msgstr "%d above the computer"
+
+msgid "부순 말 하나 +100 · 전멸 +800\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 순위에 남음"
+msgstr "Each piece +100 · Clear +800\nSingle -10 · Double, split -15 · Element -20\nYour score counts without a clear"
+
+msgid "위클리 메이트"
+msgstr "Weekly Mate"
+
+msgid "매주 새 맵\n총점 겨루기"
+msgstr "New map weekly,\ntop the scores"
+
+msgid "맵 보기"
+msgstr "View map"
+
+msgid "순위에 아직 안 올라감"
+msgstr "Not ranked yet"
+
+msgid "불러오는 중"
+msgstr "Loading"

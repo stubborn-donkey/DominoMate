@@ -63,7 +63,7 @@ func push_until_result() -> void:
 
 func run() -> void:
 	var data: Dictionary = FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.READ).get_var()
-	var d := Weekly.board()
+	var d := Weekly.board(0)
 	var n := 0
 	var ok := 0
 	var best: Array = data.wins[0]
@@ -78,7 +78,7 @@ func run() -> void:
 	var same := func(k): return m[k].size() == data.m[k].size() and m[k].all(func(e): return data.m[k].any(func(o): return ["x", "y", "pc", "hp", "imm", "weak"].all(func(f): return o.get(f) == e.get(f))))
 	check(same.call("enemies") and same.call("balls") and range(m.cells.size()).all(func(i): return m.cells[i].t == data.m.cells[i].t and m.cells[i].push == data.m.cells[i].push), "캐낸 맵과 칸·말·구슬이 같음")
 	check(n > 0 and ok == n, "저장된 풀이 %d개가 모두 전멸 (%d)" % [n, ok])
-	check(Weekly.score(34, 34, layout(best)) == Weekly.PAR and best.size() == Weekly.PAR_COUNT, "컴퓨터 기록 %d" % Weekly.PAR)
+	check(Weekly.score(34, 34, layout(best)) == Weekly.info(0).par and best.size() == Weekly.info(0).count, "컴퓨터 기록 %d" % Weekly.info(0).par)
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
@@ -89,7 +89,10 @@ func run() -> void:
 	game.show_screen("modes")
 	await settle()
 	await shot("1_modes")
-	await press("데일리 메이트")
+	Weekly.shift = Weekly.EPOCH - int(Time.get_unix_time_from_system()) + 60   # 1주차로 맞춤
+	game.arena.weekly.roll()
+	await press("위클리 메이트")
+	await press("플레이")
 	await shot("2_intro")
 	await press("플레이")
 	await settle()
@@ -119,7 +122,7 @@ func run() -> void:
 	await press("나가기")
 	await settle()
 	check(game.screen == "modes", "나가면 모드 선택")
-	await press("데일리 메이트")
+	check(game.modal.visible, "나가면 순위 창")
 	await press("플레이")
 	await settle()
 	check(game.arena.placed_now(game.map).size() == some.size() and game.hand.size() == 40 - some.size(), "다시 들어오면 놓던 배치 그대로")
@@ -134,13 +137,13 @@ func run() -> void:
 	game.reset_stage()
 	game.arena.put_back(layout(best))
 	await push_until_result()
-	check(game.arena.weekly.best == Weekly.PAR, "컴퓨터 총점까지 올림")
+	check(game.arena.weekly.best == Weekly.info(0).par, "컴퓨터 총점까지 올림")
 	await press("나가기")
 	await settle()
 	await shot("7_modes_after")
 	var again := Weekly.new()
 	again.setup(game.arena)
-	check(again.best == Weekly.PAR or game.test_session, "껐다 켜도 기록 남음")
+	check(again.best == Weekly.info(0).par or game.test_session, "껐다 켜도 기록 남음")
 	again.free()
 	print("주간 시험 맵 검사: 문제 %d개" % bad)
 	quit(1 if bad else 0)

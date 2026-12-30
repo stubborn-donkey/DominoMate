@@ -130,6 +130,7 @@ var first_light_pending := false
 var stall_watch := preload("res://web_stall.gd").new()
 var account: Node   # 번호표·구글 로그인·기록 보관 (account.gd)
 var rank: Node   # 도전 랭킹 (rank.gd)
+var weekly_rank: Node   # 주간 대결 순위 (weekly_rank.gd)
 var tele: Node   # 플레이 기록 보내기 (telemetry.gd, Firebase)
 var ui_root: Control
 var overlay: Control
@@ -230,6 +231,9 @@ func _ready() -> void:
 	recover_stage_record()
 	load_lang()
 	build_ui()
+	weekly_rank = preload("res://weekly_rank.gd").new()
+	add_child(weekly_rank)
+	weekly_rank.setup(self)
 	set_dir(0)
 	load_save()
 	load_drafts()
@@ -651,10 +655,22 @@ static func resume_price(d: Dictionary) -> Dictionary:
 const Arena = preload("res://arena.gd")
 var arena: Arena
 
+# 위클리 메이트: 순위 창에서 이번 주 맵을 시작함
 func open_daily() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
-	show_modal("시험 맵", "부순 말 하나 +100 · 전멸 +800\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 기록에 남음", [["플레이", arena.weekly.play], ["취소", close_modal]])
+	open_weekly()
+
+func open_weekly() -> void:
+	arena.weekly.roll()
+	remove_popup()
+	modal_panel.hide()
+	var panel := preload("res://weekly_panel.gd").new()
+	popup = panel
+	modal.get_child(1).add_child(panel)
+	panel.present(self)
+	modal.move_to_front()
+	modal.show()
 
 func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -4323,7 +4339,7 @@ func build_title() -> void:
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
 	mode_card(hb, "메이트 아레나", "서로 만든\n맵에 도전", [], open_arena, "arena")
-	mode_card(hb, "데일리 메이트", "크고 어려운\n시험 맵", [], open_daily, "daily")
+	mode_card(hb, "위클리 메이트", "매주 새 맵\n총점 겨루기", [], open_daily, "daily")
 	selection_header(modes_content,"모드 선택","처음 화면","menu")
 	name_plate = menu_btn("", true, open_account.bind("account"), modes_content)
 	name_plate.anchor_left = 1.0
@@ -4584,7 +4600,7 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	var action := menu_btn(name_, not stage_mode, select, v)
 	action.custom_minimum_size.y = 44
 	if rec in ["arena", "daily"]:
-		var palette := [JADE, JADE_H] if rec == "arena" else [STONE, STONE_H]
+		var palette := [JADE, JADE_H] if rec == "arena" else [VIOLET, VIOLET_H]
 		for i in 3:
 			action.add_theme_stylebox_override(["normal","hover","pressed"][i], push_box(1 if i == 2 else 4, i > 0, false, palette[mini(i, 1)]))
 		action.add_theme_color_override("font_shadow_color", Color("#171522"))
@@ -6096,6 +6112,8 @@ const ICONS := {
 }
 const RelicArt = preload("res://relic_art.gd")
 const JADE := [Color("#21605a"), Color("#120e18"), Color("#64c6a6"), Color("#153637")]
+const VIOLET := [Color("#5a3f7d"), Color("#120e18"), Color("#a184cf"), Color("#352450")]
+const VIOLET_H := [Color("#6d4e96"), Color("#120e18"), Color("#c3a6ee"), Color("#432e65")]
 const JADE_H := [Color("#30766a"), Color("#120e18"), Color("#95edc6"), Color("#194641")]
 
 func charm(key: String, scale := 1) -> ImageTexture:

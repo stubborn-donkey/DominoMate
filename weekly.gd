@@ -1,42 +1,45 @@
-# ===== 주간 대결 시험 맵: 난이도를 알아보려고 순위 없이 맵 하나만 넣어 둔 것 =====
+# ===== 주간 대결 "위클리 메이트": 일주일에 맵 하나, 총점으로 겨루기 =====
 # 판을 풀고 결과를 보여 주는 일은 메이트 아레나(arena.gd)의 "모두의 맵 풀기"를 그대로 써요.
-# 여기서는 맵 자료, 내 기록, 놓다 만 배치를 맡아요. 맵은 tests/weekly_big.gd 로 찾은 것 (씨앗 126432).
+# 여기서는 이번 주가 몇 주차인지, 그 주의 맵, 점수 계산, 내 기록, 놓다 만 배치를 맡아요.
+# 맵은 weekly_maps.gd 에 미리 적어 두고, 월요일 오전 9시(한국)가 되면 다음 줄로 저절로 넘어감. 순위는 weekly_rank.gd.
 extends Node
 
 const Code = preload("res://arena_code.gd")
+const Maps = preload("res://weekly_maps.gd")
 const PATH := "user://weekly.bin"
-const ID := "weekly_test_126432"
-const PAR := 4020       # 컴퓨터가 찾은 가장 높은 총점: 말 34개 3400 + 전멸 800 - 도미노 180 (증명된 최고는 아님)
-const PAR_COUNT := 13   # 그 풀이의 도미노 수
+const EPOCH := 1798416000     # 1주차 시작: 2026-12-28 월요일 09:00 (한국). 서버 규칙(firebase/firestore.rules)에도 같은 값
+const WEEK := 604800          # 일주일은 604800초
 const BAG := {"n": 20, "big": 4, "split": 4, "n:fire": 4, "n:water": 4, "n:elec": 4}
-# P 시작 칸, O 구슬, s 버튼, D 문, p 폰, b 비숍, n 나이트, r 룩, k 체력 2 나이트, i 체력 2 룩
-# o 구멍, # 바위, = 전선, ~ 물, ^ 용암, % 장작
-const ROWS := [
-	"===.pp....p....p#...",
-	"=..=.%..~..p..Pk=n=n",
-	"%.==n%.......kp=...=",
-	"%.b....pp.rb....#b..",
-	"..i..P~...=n...%.%%.",
-	"%%..#O...nb=.D.%.p..",
-	"..p...bb..n.p.....o.",
-	"#^p..k.nb...~.#=====",
-	".^.b=O...s..D.====.=",
-	"..===.p.p~#....o....",
-]
-const UNDER := {Vector2i(10, 5): "wire", Vector2i(19, 1): "wire", Vector2i(15, 1): "wire"}   # 말이 서 있는 칸의 지형
-const ELEMENTS := "4,2,elec 2,3,water 2,6,water 2,7,water 10,5,fire 17,3,elec 17,5,elec 9,5,water 7,6,fire 8,7,fire 17,1,fire 14,2,water 6,6,fire 7,7,water 15,0,fire 6,9,water 8,9,water 3,8,water 10,0,fire 10,3,fire 8,3,water 12,6,fire 2,4,elec 15,1,water 13,2,water 5,7,water"
 const TILE := {"o": "hole", "#": "rock", "=": "wire", "~": "water", "^": "lava", "%": "wood", "s": "sw", "D": "door"}
 const PIECE := {"p": "pawn", "b": "bishop", "n": "knight", "r": "rook", "k": "knight", "i": "rook"}
-
-var arena
-var best := 0        # 내 가장 높은 총점 (0 = 아직)
-var layout := []     # 마지막으로 놓아 둔 배치. 나갔다 와도 이어서 고침
-var wait := 0.0
 
 # 총점 = 부순 말 × 100 + 전멸 보너스 800 - 쓴 도미노 감점 (0점 아래로는 안 내려감)
 # 가방을 다 써도 감점이 560이라, 전멸하면 언제나 못 깬 사람보다 높음 (이 조건에는 455점이면 충분하고, 800은 도전 모드와 맞춘 값)
 const KILL := 100
 const CLEAR := 800
+
+static var shift := 0         # 검사에서 날짜를 옮겨 볼 때만 씀 (초)
+var arena
+var week := 0        # best 와 layout 이 몇 주차 것인지 (0 = 1주차)
+var best := 0        # 내 가장 높은 총점 (0 = 아직)
+var record := {}     # 그때의 {kills, count, sol 배치}. 순위에 올릴 때 씀
+var layout := []     # 마지막으로 놓아 둔 배치. 나갔다 와도 이어서 고침
+var sent := {}       # 순위에 올라간 내 줄 {week, uid, name, score, kills, count}
+var quiet := 0       # 로그아웃할 때의 점수: 이보다 높아야 새 계정으로 올림
+var wait := 0.0
+
+static func now() -> int:
+	return int(Time.get_unix_time_from_system()) + shift
+
+static func this_week() -> int:
+	return maxi(0, floori(float(now() - EPOCH) / WEEK))
+
+static func left() -> int:
+	return EPOCH + (this_week() + 1) * WEEK - now()
+
+# 그 주의 맵. 적어 둔 맵이 다 떨어지면 처음부터 다시 씀
+static func info(w: int) -> Dictionary:
+	return Maps.MAPS[posmod(w, Maps.MAPS.size())]
 
 static func score(killed: int, foes: int, placed: Array) -> int:
 	return maxi(0, killed * KILL + (CLEAR if killed == foes else 0) - total(placed))
@@ -48,60 +51,109 @@ static func cost(p: Dictionary) -> int:
 static func total(placed: Array) -> int:
 	return placed.reduce(func(sum, q): return sum + cost(Code.kind_of(q.i)), 0)
 
-func setup(a) -> void:
-	arena = a
-	if arena.game.test_session: return
-	var r: Dictionary = arena.game.SafeFile.read(PATH)
-	var saved = bytes_to_var(r.body) if r.ok else null
-	if saved is Dictionary and saved.get("id") == ID:
-		# v0.1.75 까지는 전멸했을 때의 도미노 값(낮을수록 좋음)을 저장했음 → 총점으로 바꿈
-		best = saved.get("score", 4200 - saved.best if saved.get("best", 0) > 0 else 0)
-		layout = saved.layout
-
-func save() -> void:
-	if not arena.game.test_session:
-		arena.game.SafeFile.write(PATH, var_to_bytes({id = ID, score = best, layout = layout}), true)
-
-static func board() -> Dictionary:
-	var d := Code.blank("boss", ROWS[0].length(), ROWS.size())
-	d.name = Rules.tl("시험 맵")
-	var els := {}
-	for e in ELEMENTS.split(" "):
-		var p: PackedStringArray = e.split(",")
-		els[int(p[1]) * int(d.W) + int(p[0])] = p[2]
+static func board(w: int) -> Dictionary:
+	var m := info(w)
+	var d := Code.blank("boss", m.rows[0].length(), m.rows.size())
+	d.name = Rules.tl("위클리 메이트 %d주차") % (w + 1)
+	var spots := func(text: String) -> Dictionary:   # "x,y,값 ..." → {칸 번호: 값}
+		var out := {}
+		for e in text.split(" ", false):
+			var p: PackedStringArray = e.split(",")
+			out[int(p[1]) * int(d.W) + int(p[0])] = p[2]
+		return out
+	var els: Dictionary = spots.call(m.elements)
+	var under: Dictionary = spots.call(m.under)
 	for y in d.H:
 		for x in d.W:
-			var c: String = ROWS[y][x]
+			var c: String = m.rows[y][x]
 			var k: int = y * d.W + x
 			if TILE.has(c): d.tiles[k] = Code.TILES.find(TILE[c])
 			elif c == "P": d.things[k] = {t = "push"}
 			elif c == "O": d.things[k] = {t = "ball"}
 			elif PIECE.has(c):
 				d.things[k] = {t = "piece", pc = PIECE[c], el = els.get(k, ""), hp = 2 if c in "ki" else 1}
-				d.tiles[k] = Code.TILES.find(UNDER.get(Vector2i(x, y), "f"))
+				d.tiles[k] = Code.TILES.find(under.get(k, "f"))
 	for kind in BAG:
 		var p: PackedStringArray = kind.split(":")
 		d.bag[Code.kind_index(p[0], p[1] if p.size() > 1 else "")] = BAG[kind]
 	return d
 
-# 아레나가 쓰는 맵 한 줄의 모양
-func entry() -> Dictionary:
-	return {id = ID, weekly = true, uid = "", got = true, best = best, par = PAR, map = board()}
+# ----- 저장 -----
+func setup(a) -> void:
+	arena = a
+	week = this_week()
+	if arena.game.test_session: return
+	var r: Dictionary = arena.game.SafeFile.read(PATH)
+	var saved = bytes_to_var(r.body) if r.ok else null
+	if saved is Dictionary: restore(saved)
+
+func restore(saved: Dictionary) -> void:
+	if saved.has("week"):
+		for k in ["week", "best", "record", "layout", "sent", "quiet"]: set(k, saved.get(k, get(k)))
+	elif saved.get("id") == "weekly_test_" + info(0).id:
+		# 시험 맵 때의 기록에는 최고 점수의 배치가 없어서, 마지막에 놓아 둔 배치로 다시 계산함
+		week = 0
+		layout = saved.get("layout", [])
+		judge(layout)
+	roll()
+
+func save() -> void:
+	if not arena.game.test_session:
+		arena.game.SafeFile.write(PATH, var_to_bytes({week = week, best = best, record = record, layout = layout, sent = sent, quiet = quiet}), true)
+
+# 배치를 화면 없이 밀어 보고 기록에 넣음
+func judge(placed: Array) -> void:
+	var d := board(week)
+	var alive := Code.left_after(d, placed)
+	if alive < 0: return
+	var foes: int = d.things.values().filter(func(x): return x.t == "piece").size()
+	scored(foes - alive, foes, placed)
+
+# 월요일 9시가 지났으면 새 주로 넘어감
+func roll() -> void:
+	if week == this_week(): return
+	week = this_week()
+	best = 0
+	record = {}
+	layout = []
+	quiet = 0
+	save()
+
+# 로그아웃: 이 기기의 기록은 남고, 순위에는 더 높은 점수를 내야 다시 올라감
+func sign_out() -> void:
+	quiet = best
+	sent = {}
+	save()
+
+# ----- 풀기 -----
+# 아레나가 쓰는 맵 한 줄의 모양. past = 끝난 주의 맵이라 기록이 남지 않음
+func entry(w: int, past := false) -> Dictionary:
+	var m := info(w)
+	return {id = "weekly_" + m.id, weekly = true, week = w, past = past, uid = "", got = true, best = 0 if past else best, par = m.par, count = m.count, map = board(w)}
 
 func active() -> bool:
-	return arena.playing.get("weekly", false) and arena.game.mode == "arena" and arena.game.screen == ""
+	return arena.playing.get("weekly", false) and not arena.playing.past and arena.playing.week == week and arena.game.mode == "arena" and arena.game.screen == ""
 
 func play() -> void:
+	roll()
+	open(entry(week), layout)
+
+func open(e: Dictionary, placed: Array) -> void:
 	arena.game.close_modal()
-	arena.playing = entry()
+	arena.playing = e
 	arena.game.go(func():
 		arena.start(false)
-		arena.put_back(layout)
+		arena.put_back(placed)
 		arena.game.ui())
 
-func scored(points: int) -> void:
-	best = maxi(best, points)
-	save()
+# 이번 판의 총점을 돌려주고, 최고 기록이면 남김
+func scored(kills: int, foes: int, placed: Array) -> int:
+	var points := score(kills, foes, placed)
+	if points > best:
+		best = points
+		record = {kills = kills, count = placed.size(), sol = placed.duplicate(true)}
+		save()
+	return points
 
 # 놓은 배치를 1초마다 보고, 달라졌으면 저장. 웹은 창이 갑자기 닫혀도 알려 주지 않아서 미리 해 둠
 func _process(delta: float) -> void:
@@ -112,7 +164,7 @@ func _process(delta: float) -> void:
 
 func keep() -> void:
 	if not active() or arena.game.phase != "place": return
-	var now: Array = arena.placed_now(arena.game.map)
-	if now != layout:
-		layout = now
+	var placed: Array = arena.placed_now(arena.game.map)
+	if placed != layout:
+		layout = placed
 		save()
