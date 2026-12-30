@@ -2,6 +2,7 @@ extends "res://popup_panel.gd"
 
 # 완성한 판과 기록은 즉시 보이고, 도장은 조금 늦게 찍힌다.
 const Art = preload("res://arena_art.gd")
+const Weekly = preload("res://weekly.gd")
 var board: Dictionary
 var keys: Array
 var creator: bool
@@ -51,7 +52,7 @@ func _process(delta: float) -> void:
 	if clock > impact + 0.65: set_process(false)
 
 func count(before: float) -> void:
-	var goal := [tally.killed * 100, 800 if tally.killed == tally.foes else 0, -tally.minus]
+	var goal := [tally.killed * Weekly.KILL, Weekly.CLEAR if tally.killed == tally.foes else 0, -tally.minus]
 	for i in 3:
 		var u := clampf((clock-COUNT[i][0])/(COUNT[i][1]-COUNT[i][0]),0,1)
 		var value := roundi(goal[i]*(1-pow(1-u,2)))
