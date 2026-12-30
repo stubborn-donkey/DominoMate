@@ -172,6 +172,16 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 
 서버 시계로 그 주에만 기록을 받고, 남의 배치는 그 주가 끝나야 볼 수 있어요. 총점은 부순 말 수와 도미노 수로 나올 수 있는 범위인지만 확인해요.
 
-맵은 서버가 아니라 게임 안 `weekly_maps.gd` 에 순서대로 들어 있고, 날짜를 세어 저절로 다음 맵이 열려요. 목록이 끝나면 첫 맵부터 다시 돌아요. 맵 더하기: `tests/weekly_big.gd` 로 캐고 `tests/weekly_export.gd` 로 옮겨 적기.
+맵은 Firebase가 아니라 깃허브 페이지의 파일(저장소 stubborn-donkey.github.io 의 `domino-mate/weekly.json`)에 순서대로 들어 있고, 게임이 날짜를 세어 저절로 다음 맵을 열어요 (받는 쪽 코드는 weekly_feed.gd). 앱을 업데이트하지 않아도 이 파일만 올리면 새 맵이 나와요. 파일을 못 받으면 앱에 든 `weekly_maps.gd` 를 써요.
 
-검사: `tests/weekly_rank_test.gd` (모의 서버만 사용)
+새 맵 더하기:
+
+1. `tests/weekly_big.gd` 로 캐고 `tests/weekly_export.gd` 로 `weekly_maps.gd` 맨 뒤에 옮겨 적기
+2. `godot --headless -s tests/weekly_feed_export.gd -- 새파일.json 지금올라간파일.json` 으로 파일 만들기. 이미 열린 주의 맵이 달라지면 멈춤
+3. 새 파일을 홈 저장소의 `domino-mate/weekly.json` 으로 올리기. 이미 열린 주에는 맵을 더하거나 바꾸지 않기 (사람마다 다른 맵으로 겨루게 됨)
+
+새 말이나 장치처럼 연쇄 규칙이 달라지는 맵은 `arena_code.gd` 의 `RULES` 를 올린 앱에서만 열리고, 옛 앱에는 업데이트 안내가 나와요.
+
+미리 해 보기: 메이트 아레나 → 보관함 → 코드 입력에 `위클리 3` (3주차). 기록은 안 남고, 앱 출시용 파일에서는 안 돼요.
+
+검사: `tests/weekly_rank_test.gd` (모의 서버만 사용), `tests/weekly_feed_test.gd` (맵 파일 받기)

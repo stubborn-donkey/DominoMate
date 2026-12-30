@@ -663,6 +663,7 @@ func open_daily() -> void:
 
 func open_weekly() -> void:
 	arena.weekly.roll()
+	arena.weekly.pull()
 	remove_popup()
 	modal_panel.hide()
 	var panel := preload("res://weekly_panel.gd").new()

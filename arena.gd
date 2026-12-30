@@ -542,6 +542,8 @@ func ask_code() -> void:
 func take_code(text: String) -> void:
 	if text.strip_edges() == "":
 		return
+	var ahead := weekly.ahead(text)
+	if ahead >= 0: return weekly.practice(ahead)
 	var r := Code.decode(text)
 	if r.has("error"):
 		return game.show_modal("코드 확인 실패", r.error, [["확인", game.close_modal]])
@@ -785,7 +787,7 @@ func finish_weekly(alive: int, used: Array) -> void:
 	var foes: int = game.map.enemies.size()
 	var points: int = weekly.score(foes - alive, foes, used)
 	weekly.roll()
-	if not playing.past and playing.week == weekly.week:   # 푸는 사이에 주가 바뀌었으면 연습으로만 봄
+	if not playing.past and weekly.current(playing):   # 푸는 사이에 주가 바뀌었으면 연습으로만 봄
 		weekly.scored(foes - alive, foes, used)
 		playing.best = weekly.best
 		if game.weekly_rank.unsent(): game.weekly_rank.show_week(weekly.week)
@@ -810,7 +812,7 @@ func leave() -> void:
 	if sandbox:   # 여러 번 고쳐 가며 밀어 보니, 전환 연출 없이 바로 돌아감
 		return game.show_screen("arena_edit")
 	weekly.keep()
-	if playing.has("weekly"):   # 모드 고르기 위에 순위 창을 다시 띄움
+	if playing.has("weekly") and not playing.has("trial"):   # 모드 고르기 위에 순위 창을 다시 띄움
 		game.go(func():
 			game.show_screen("modes")
 			game.open_weekly.call_deferred())

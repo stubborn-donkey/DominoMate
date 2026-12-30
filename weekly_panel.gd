@@ -41,6 +41,7 @@ func present(g) -> void:
 	again = game.menu_btn("다시 시도", false, rank.refresh, self)
 	put(again, Rect2(X + RW / 2 - 60, 146, 120, 36))
 	rank.changed.connect(update)
+	weekly.changed.connect(renew)
 	show_week(weekly.this_week())
 
 func show_week(w: int) -> void:
@@ -50,6 +51,10 @@ func show_week(w: int) -> void:
 	info.foes = info.map.things.values().filter(func(x): return x.t == "piece").size()
 	rank.show_week(w)
 	update()
+
+# 맵 파일을 새로 받음: 보던 주를 새 맵으로 다시 그림
+func renew() -> void:
+	if not asking: show_week(week if over else weekly.this_week())
 
 func turn() -> void:
 	if not asking: show_week(week - 1 if not over else weekly.this_week())
@@ -66,6 +71,7 @@ func update() -> void:
 	flip.visible = weekly.this_week() > 0
 	flip.text = "이번 주" if over else "지난주"
 	go_btn.text = "플레이" if not over else ("불러오는 중" if asking else ("1위 배치 보기" if not info.rows.is_empty() else "맵 보기"))
+	go_btn.visible = not weekly.newer(week)
 	queue_redraw()
 
 # 남은 시간을 1초마다 고쳐 그림. 창을 켜 둔 채 월요일 9시가 되면 새 주로 바뀜
@@ -127,9 +133,11 @@ func _draw() -> void:
 	txt(W / 2, 26, tr("위클리 메이트 %d주차") % (week + 1), "ffe6ae", 14)
 	# 왼쪽: 맵, 남은 시간, 내 기록
 	bevel(14, 42, 146, 92, "12292e", 3)
-	Art.map(self, Rect2(20, 47, 134, 66), info.map, keys)
+	if weekly.newer(week): cell(14, 84, 146, "새 규칙의 맵", "fff0cd")
+	else: Art.map(self, Rect2(20, 47, 134, 66), info.map, keys)
 	cell(14, 128, 146, tr("%d명 참가") % info.players if over else left_text(weekly.left(), tr), "97f2cd", HORIZONTAL_ALIGNMENT_CENTER, 11)
 	bevel(14, 138, 146, 68, "261b28", 3)
+	if weekly.newer(week): cell(14, 234, 146, "게임 업데이트 필요", "ffdc7c")
 	if info.me.is_empty():
 		cell(14, 160, 146, "아직 내 기록 없음", "d9b98f")
 		if rank.state == "ok": cell(14, 184, 146, tr("%d명 참가") % info.players, "d9b98f")

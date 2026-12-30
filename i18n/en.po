@@ -2965,3 +2965,9 @@ msgstr "Loading"
 
 msgid "쓴 도미노 %d개"
 msgstr "Dominoes: %d"
+
+msgid "새 규칙의 맵"
+msgstr "Uses new rules"
+
+msgid "게임 업데이트 필요"
+msgstr "Update the game"
