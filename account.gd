@@ -33,8 +33,10 @@ var game
 var project := ""
 var key := ""
 var hosts := {auth = "https://identitytoolkit.googleapis.com", token = "https://securetoken.googleapis.com", store = "https://firestore.googleapis.com"}
-# 구글 로그인을 할 수 있는 곳인지. 안드로이드는 로그인 플러그인을 넣을 때 켬
+# 구글 로그인을 할 수 있는 곳인지. 안드로이드는 로그인 부품(tools/android/login)을 넣어 만든 앱에서만 켬
 var google_ok := OS.has_feature("web")
+var native: Object           # 안드로이드 로그인 부품 GoogleLogin.java
+var client_id := ""          # 구글이 "domino-mate 의 로그인"임을 알아보는 번호 (공개돼도 되는 값)
 
 # 기기에 저장하는 내 정보
 #  refresh = 다음에도 같은 사람으로 로그인하는 열쇠, ready = 시작 화면을 지났는지, sent = 순위표에 올린 내 줄
@@ -56,6 +58,10 @@ func setup(g) -> void:
 	game = g
 	project = g.tele.project_id
 	key = g.tele.api_key
+	client_id = g.tele.google_client_id
+	if OS.has_feature("android") and client_id != "":
+		native = JavaClassWrapper.wrap("com.stubborndonkey.dominomate.GoogleLogin")
+		google_ok = native != null
 	if not g.test_session:
 		var r := SafeFile.read(PATH)
 		var cf := ConfigFile.new()
@@ -193,7 +199,40 @@ func keep_login(id_token: String, refresh_token: String, uid: String, sec: int) 
 	me.uid = uid
 	save()
 
-# ----- 구글 로그인 (웹) -----
+# ----- 구글 로그인: 안드로이드 -----
+# 폰의 계정 고르기 창이 준 구글 표를 Firebase 번호표로 바꿈
+func trade(google_token: String) -> void:
+	state = "busy"
+	changed.emit()
+	var r := await ask("%s/v1/accounts:signInWithIdp?key=%s" % [hosts.auth, key], HTTPClient.METHOD_POST, JSON.stringify({
+		postBody = "id_token=" + google_token.uri_encode() + "&providerId=google.com",
+		requestUri = "http://localhost", returnSecureToken = true}))
+	if r.code == 200 and r.data is Dictionary and r.data.has("refreshToken"):
+		await adopt(r.data.localId, r.data.refreshToken, r.data.idToken)
+		return
+	push_warning("google login failed: %s %s" % [r.code, r.data])
+	state = "error"
+	changed.emit()
+
+func activity() -> Object:
+	return Engine.get_singleton("AndroidRuntime").getActivity()
+
+# 구글 창이 남긴 결과를 처리함. 웹은 Firebase 번호표까지, 안드로이드는 구글 표만 받아 옴
+func google_done(raw: String) -> void:
+	var got = JSON.parse_string(raw)
+	if got is Dictionary and got.has("uid"):
+		await adopt(got.uid, got.refresh, got.token)
+		return
+	if got is Dictionary and got.has("id_token"):
+		await trade(got.id_token)
+		return
+	var why := str(got.get("error", "")) if got is Dictionary else ""
+	var closed: bool = got is Dictionary and (got.get("closed", false) or "popup" in why and "closed" in why)
+	if not closed: push_warning("google login failed: " + raw)
+	state = "idle" if closed else "error"
+	changed.emit()
+
+# ----- 구글 로그인: 웹 -----
 # 구글이 만든 Firebase 자바스크립트를 불러와 로그인 창을 띄움. 결과는 window.dmLogin.out 에 글자로 받아 옴
 # 창은 누른 직후에만 열 수 있어서, 버튼이 보일 때 미리 불러 둠
 func prepare_google() -> void:
@@ -223,28 +262,26 @@ func google_login() -> void:
 	if not can_google() or state in ["google", "busy"]: return
 	prepare_google()
 	state = "google"
-	JavaScriptBridge.eval("window.dmLogin.open()", true)
+	if native: native.start(activity(), client_id)
+	else: JavaScriptBridge.eval("window.dmLogin.open()", true)
 	changed.emit()
 
 # 창을 닫지 않고 게임으로 돌아온 사람이 갇히지 않게
 func cancel_google() -> void:
 	if state != "google": return
+	if native: native.cancel()
 	state = "idle"
 	changed.emit()
 
 func _process(_d: float) -> void:
-	if state == "google" and OS.has_feature("web"):
+	if state == "google" and native:
+		var raw := str(native.take())
+		if raw != "": google_done(raw)
+	elif state == "google" and OS.has_feature("web"):
 		var raw := str(JavaScriptBridge.eval("window.dmLogin.out", true))
 		if raw != "":
 			JavaScriptBridge.eval("window.dmLogin.out = ''", true)
-			var got = JSON.parse_string(raw)
-			if got is Dictionary and got.has("uid"):
-				adopt(got.uid, got.refresh, got.token)
-			else:
-				var closed: bool = got is Dictionary and "popup" in str(got.get("error", "")) and "closed" in str(got.error)
-				if not closed: push_warning("google login failed: " + raw)
-				state = "idle" if closed else "error"
-				changed.emit()
+			google_done(raw)
 	if waiting and at_home(): apply_waiting()
 	if save_at >= 0 and Time.get_ticks_msec() > save_at: sync()
 
@@ -362,6 +399,7 @@ func logout() -> void:
 	forget()
 
 func forget() -> void:
+	if native and me.google: native.forget(activity())
 	var next: Dictionary = EMPTY.duplicate(true)
 	next.ready = true
 	next.name = me.name

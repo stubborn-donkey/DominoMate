@@ -56,11 +56,10 @@ func server(a) -> void:
 
 # 모의 서버의 구글 로그인 (진짜 구글 창 대신)
 func google(a, who: String) -> void:
-	var r: Dictionary = await a.ask("%s/v1/accounts:signInWithIdp?key=test" % a.hosts.auth, HTTPClient.METHOD_POST, JSON.stringify({
-		postBody = "id_token=" + JSON.stringify({sub = who, email = who + "@example.com", email_verified = true}).uri_encode() + "&providerId=google.com",
-		requestUri = "http://localhost", returnSecureToken = true}))
-	check(r.code == 200, "모의 구글 로그인")
-	await a.adopt(r.data.localId, r.data.refreshToken, r.data.idToken)
+	# 폰의 구글 창이 준 표를 받은 것처럼 (안드로이드와 같은 길)
+	a.google_done(JSON.stringify({id_token = JSON.stringify({sub = who, email = who + "@example.com", email_verified = true})}))
+	await busy(a)
+	check(a.me.google, "모의 구글 로그인")
 
 func press(text: String) -> void:
 	for b in game.popup.buttons:
@@ -75,8 +74,8 @@ func busy(a) -> void:
 func merge_check() -> void:
 	var a := ConfigFile.new()
 	var b := ConfigFile.new()
-	a.parse('[stars2]\nx=1\ny=4\n[best]\nscore=900\nscore_stage=5\nstage=9\n[skins]\nwallet=3\nearned=3\nfinal={}\n[settings]\nlang="ko"\n[skin_eq]\nfire=0\n[stage_stats]\nx={"pushes":1}\n')
-	b.parse('[stars2]\nx=6\nz=1\n[best]\nscore=1200\nscore_stage=7\nstage=7\n[skins]\nwallet=1\nearned=30\nfinal={"fire":true}\n[settings]\nlang="en"\n[skin_eq]\nfire=2\n[stage_stats]\nx={"pushes":8}\n')
+	a.parse('[meta]\nlayout=2\n[stars2]\nx=1\ny=4\n[best]\nscore=900\nscore_stage=5\nstage=9\n[skins]\nwallet=3\nearned=3\nfinal={}\n[settings]\nlang="ko"\n[skin_eq]\nfire=0\n[stage_stats]\nx={"pushes":1}\n')
+	b.parse('[meta]\nlayout=2\n[stars2]\nx=6\nz=1\n[best]\nscore=1200\nscore_stage=7\nstage=7\n[skins]\nwallet=1\nearned=30\nfinal={"fire":true}\n[settings]\nlang="en"\n[skin_eq]\nfire=2\n[stage_stats]\nx={"pushes":8}\n')
 	for pair in [[a, b], [b, a]]:
 		var m: ConfigFile = Cloud.merge(pair[0], pair[1])
 		check(m.get_value("stars2", "x") == 7 and m.get_value("stars2", "y") == 4 and m.get_value("stars2", "z") == 1, "별 합치기")
@@ -242,6 +241,10 @@ func run() -> void:
 	await process_frame
 	await shot("7c_wait")
 	check(game.login_cancel.visible and not game.login_buttons[0].visible, "로그인 창을 기다리는 동안은 취소만")
+	acc.google_done('{"error":"GetCredentialCancellationException","closed":true}')
+	check(acc.state == "idle", "창을 닫으면 조용히 처음으로")
+	acc.google_done('{"error":"GetCredentialProviderConfigurationException"}')
+	check(acc.state == "error" and not acc.me.google, "구글 창 오류는 로그인 실패로 보임")
 	acc.state = "idle"
 	await create_timer(.1).timeout
 	await shot("7_start")

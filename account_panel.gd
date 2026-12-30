@@ -107,7 +107,7 @@ func _draw() -> void:
 	txt(mid, 26, {name = "닉네임", account = "계정", erase = "삭제 확인"}[page], "ffe6ae", 14)
 	if waiting():
 		txt(mid, 92, "구글 로그인 창에서 계정 선택" if acc.state == "google" else "잠시 대기", "fff0cd", 12)
-		if acc.state == "google": txt(mid, 114, "창이 안 보이면 팝업 차단 확인", "c9ad8a", 12)
+		if acc.state == "google" and OS.has_feature("web"): txt(mid, 114, "창이 안 보이면 팝업 차단 확인", "c9ad8a", 12)
 		return
 	var bad: bool = acc.state == "error"
 	var lost := "브라우저 기록 삭제 시 게임 기록도 사라짐" if OS.has_feature("web") else "앱 삭제 시 기록 사라짐"

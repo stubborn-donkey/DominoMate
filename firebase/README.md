@@ -144,7 +144,20 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
    - 전체를 덮어쓰지 말 것. 콘솔에만 있는 다른 규칙(대시보드 읽기 등)이 지워질 수 있어요.
 
 `saves` 표는 구글로 로그인한 사람의 진행 기록이에요 (게임 쪽 코드는 account.gd, 합치는 규칙은 cloud_save.gd). 본인만 읽고 쓸 수 있어요.
-구글 로그인은 지금 웹에서만 돼요. 안드로이드 앱은 로그인 부품을 따로 넣어야 해요.
+
+안드로이드 앱에서도 구글 로그인을 쓰려면 앱을 한 번 등록해요. 구글이 "이 서명이 찍힌 이 앱"만 믿기 때문이에요. 안 하면 계정을 골라도 "로그인 실패"가 떠요.
+
+1. Firebase 콘솔 → ⚙ **프로젝트 설정 → 일반 → 내 앱 → 앱 추가 → Android**
+2. 패키지 이름 `com.stubborndonkey.dominomate`, 디버그 서명 인증서 SHA-1에 아래 시험용 값 → **앱 등록**. 그 뒤 단계(google-services.json 등)는 필요 없으니 건너뛰기
+3. 등록한 앱의 **디지털 지문 추가**로 나머지 SHA-1도 넣기
+
+| 어디에 쓰는 서명 | SHA-1 |
+|---|---|
+| 시험용 APK (test-debug.keystore) | `9B:80:E8:8E:07:1F:DA:EE:09:E9:5C:35:E0:4D:73:ED:66:07:D5:04` |
+| 플레이 콘솔에 올리는 서명 (upload.jks) | `58:50:6C:61:78:D2:24:79:DB:59:E1:11:54:25:BD:62:E8:08:35:8B` |
+| 구글 플레이가 다시 찍는 서명 | 플레이 콘솔의 앱 서명 화면에서 복사 (첫 AAB를 올린 뒤) |
+
+앱 쪽 부품은 `tools/android/login/GoogleLogin.java`, 만드는 준비는 `tools/android/setup_gradle.sh` 예요.
 
 이상한 기록 지우기: Firestore → 데이터 → `ranks` 에서 그 줄의 문서를 삭제하면 돼요.
 

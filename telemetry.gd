@@ -22,6 +22,7 @@ const GA_PARAMS := 25         # 애널리틱스 기록 하나에 붙일 수 있�
 var enabled := false
 var testing := false
 var project_id := ""          # Firebase 프로젝트 ID
+var google_client_id := ""    # 안드로이드 구글 로그인용 웹 클라이언트 번호 (account.gd)
 var api_key := ""             # Firebase 웹 API 키 (공개돼도 되는 값, 보안은 Firestore 규칙이 맡음)
 var measurement_id := ""      # 애널리틱스 측정 ID (G-로 시작)
 var api_secret := ""          # 애널리틱스 Measurement Protocol 비밀값
@@ -59,6 +60,7 @@ func _ready() -> void:
 		if cf.load(CONFIG_PATH) == OK:
 			project_id = str(cf.get_value("firebase", "project_id", ""))
 			api_key = str(cf.get_value("firebase", "api_key", ""))
+			google_client_id = str(cf.get_value("firebase", "google_client_id", ""))
 			measurement_id = str(cf.get_value("analytics", "measurement_id", ""))
 			api_secret = str(cf.get_value("analytics", "api_secret", ""))
 	enabled = fs_on() or ga_on()
