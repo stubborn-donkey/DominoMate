@@ -62,6 +62,22 @@ func google(a, who: String) -> void:
 	check(r.code == 200, "모의 구글 로그인")
 	await a.adopt(r.data.localId, r.data.refreshToken, r.data.idToken)
 
+# 그 사람이 서버에 남길 수 있는 줄을 모두 만들어 둠 (모의 서버의 주인 권한으로 규칙을 건너뜀)
+const OWNER := ["Authorization: Bearer owner"]
+func plant(uid: String) -> void:
+	for path in ["ranks/", "weekly/0/ranks/", "weekly/0/plays/"]:
+		await game.account.ask("%s/%s%s" % [game.account.docs(), path, uid], HTTPClient.METHOD_PATCH, '{"fields":{"name":{"integerValue":"5"},"stage":{"integerValue":"3"},"score":{"integerValue":"50"}}}', OWNER)
+	await game.account.ask("%s/maps/%s" % [game.account.docs(), uid.sha256_text().left(20)], HTTPClient.METHOD_PATCH, JSON.stringify({fields = {uid = {stringValue = uid}, code = {stringValue = "DM1-x"}}}), OWNER)
+
+# 그 가운데 아직 남아 있는 것
+func left(uid: String) -> Array:
+	var out := []
+	for path in ["ranks/" + uid, "saves/" + uid, "weekly/0/ranks/" + uid, "weekly/0/plays/" + uid]:
+		if (await game.account.ask("%s/%s" % [game.account.docs(), path], HTTPClient.METHOD_GET, "", OWNER)).code != 404: out.append(path)
+	var maps = await game.arena.online.find({from = [{collectionId = "maps"}], limit = 50, where = {fieldFilter = {field = {fieldPath = "uid"}, op = "EQUAL", value = {stringValue = uid}}}})
+	if maps == null or not maps.is_empty(): out.append("maps")
+	return out
+
 func press(text: String) -> void:
 	for b in game.popup.buttons:
 		if b.text == text and not b.is_queued_for_deletion():
@@ -209,7 +225,9 @@ func run() -> void:
 	check(acc.name_text("시발") != "시발", "남의 나쁜 닉네임은 가려서 보임")
 	check(acc.write_name(" 당나귀  왕 ") == "" and acc.me.name == "당나귀 왕" and acc.call_name() == "당나귀 왕", "직접 쓴 닉네임")
 	var before: String = acc.me.name
+	await plant(uid)
 	await google(acc, "donkey")
+	check(await left(uid) == [], "익명으로 남긴 위클리 줄과 맵이 남지 않음")
 	await settle(rank)
 	var gid: String = acc.me.uid
 	check(acc.state == "idle" and acc.me.google and gid != uid and acc.me.cloud > 0 and not acc.found, "처음 구글 로그인")
@@ -271,11 +289,14 @@ func run() -> void:
 	game.close_modal()
 	await google(acc, "donkey")
 	game.open_account("account")
+	await plant(gid)
 	press("계정 삭제")
 	await shot("10_erase")
 	press("삭제")
 	await busy(acc)
 	check(acc.state == "idle" and acc.me.uid == "", "계정 삭제")
+	var rest: Array = await left(gid)
+	check(rest.is_empty(), "계정을 지우면 서버에 아무것도 안 남음 (%s)" % [rest])
 	game.close_modal()
 	twin.token = ""
 	check(not await twin.login() or (await twin.mine("saves", HTTPClient.METHOD_GET)).code == 404, "서버의 보관 기록이 사라짐")

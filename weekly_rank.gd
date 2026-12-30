@@ -179,7 +179,7 @@ static func unpack(text: String) -> Array:
 		out.append(q)
 	return out
 
-# 계정이 바뀌기 전에 이번 주 내 줄을 내림. every = 계정을 지울 때: 지난 주들의 줄까지 모두
+# 계정이 바뀌기 전에 이번 주 내 줄을 내림. every = 계정을 지우거나 구글 계정으로 바꿀 때: 지난 주들의 줄까지 모두
 func take_down(every := false) -> bool:
 	var weeks := range(weekly.this_week() + 1) if every else [weekly.this_week()]
 	if not every and not posted(): return true

@@ -80,7 +80,7 @@ WHERE schema = 2 AND name = 'board' AND dev = 0 AND COALESCE(practice, 0) = 0
 
 ## 메이트 아레나 기록
 
-판 기록과 따로 `events`에 저장한다. `uid`, `t`, `ver`, `os`, `dev`는 판 기록과 같다. 모두의 맵과 랭킹의 uid는 로그인 번호라 여기의 uid(기기 번호)와 이어지지 않는다.
+판 기록과 따로 `events`에 저장한다. `uid`, `t`, `ver`, `os`, `dev`는 판 기록과 같다. 모두의 맵과 랭킹의 uid는 로그인 번호라 여기의 uid(기기 번호)와 다르다. 다만 맵을 공개하면 `map_id`로 둘이 이어질 수 있어 개인정보처리방침에 적어 두었다.
 
 `name = arena_play`, `schema = 1`: 맵 하나를 풀고 나갈 때 한 건. 만들기 화면의 "밀기"는 기록하지 않는다. 푸는 중에 꺼지면 다음에 켤 때 보낸다.
 

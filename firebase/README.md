@@ -185,3 +185,16 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 미리 해 보기: 메이트 아레나 → 보관함 → 코드 입력에 `위클리 3` (3주차). 기록은 안 남고, 앱 출시용 파일에서는 안 돼요.
 
 검사: `tests/weekly_rank_test.gd` (모의 서버만 사용), `tests/weekly_feed_test.gd` (맵 파일 받기)
+
+## 이메일로 온 삭제 요청 처리하기
+
+게임을 이미 지운 사람은 https://stubborn-donkey.github.io/privacy/domino-mate/delete/ 를 보고 게임용 메일로 요청해요. 이 페이지에 **받은 날부터 10일 안에** 지우고 답장한다고 적어 두었어요.
+
+1. 번호 찾기
+   - 구글로 로그인한 사람: Firebase 콘솔 → **Authentication → 사용자** 에서 보낸 사람의 메일 주소로 검색 → **사용자 UID** 복사. 메일을 보낸 주소와 로그인한 주소가 같은지 꼭 확인
+   - 로그인하지 않은 사람: **Firestore → 데이터 → `ranks`** (위클리만 했으면 `weekly/{주차}/ranks`, 맵만 올렸으면 `maps`) 에서 `name` 으로 찾고, 적어 준 점수나 맵이 맞는지 확인. 문서 이름(`maps` 는 `uid` 칸)이 그 사람의 번호. 같은 닉네임이 여럿일 수 있으니 점수까지 맞을 때만 지우기
+2. 그 번호의 문서 지우기: `ranks/{번호}`, `saves/{번호}`, 주차마다 `weekly/{주차}/ranks/{번호}` 와 `weekly/{주차}/plays/{번호}`, `maps` 에서 `uid` 가 그 번호인 맵 모두
+3. **Authentication → 사용자** 에서 그 사용자 삭제. 맨 마지막에 하기 (먼저 지우면 번호를 다시 못 찾음)
+4. 지웠다고 답장하기
+
+기록 종류를 새로 서버에 저장하게 되면 `account.gd` 의 `erase()`, `tests/rank_test.gd` 의 `plant()`·`left()`, 개인정보처리방침, 이 목록을 함께 고치기.

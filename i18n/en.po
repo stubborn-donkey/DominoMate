@@ -2464,8 +2464,8 @@ msgstr "Log out"
 msgid "계정 삭제"
 msgstr "Delete account"
 
-msgid "순위 삭제"
-msgstr "Delete rank"
+msgid "서버 기록 삭제"
+msgstr "Delete online"
 
 msgid "구글로 기록 지키기"
 msgstr "Save with Google"
@@ -2503,11 +2503,11 @@ msgstr "Google account linked"
 msgid "이 기기에만 기록 보관 중"
 msgstr "Progress is only on this device"
 
-msgid "서버의 계정·순위·보관 기록 삭제"
-msgstr "Deletes account, rank and cloud save"
+msgid "계정·순위·공개한 맵·보관 기록 삭제"
+msgstr "Deletes account, ranks, maps, saves"
 
-msgid "랭킹에서 내 기록 삭제"
-msgstr "Removes you from the ranking"
+msgid "순위·공개한 맵 삭제"
+msgstr "Deletes your ranks and shared maps"
 
 msgid "되돌릴 수 없음"
 msgstr "This cannot be undone"

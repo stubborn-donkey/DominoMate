@@ -253,11 +253,12 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 	state = "busy"
 	found = false
 	changed.emit()
-	if me.uid != "" and me.uid != uid and not me.google: await game.weekly_rank.take_down()
+	# 지난 주들의 줄까지 내림: 번호표가 바뀌면 다시는 지울 수 없어서
+	if me.uid != "" and me.uid != uid and not me.google: await game.weekly_rank.take_down(true)
 	if me.uid != "" and me.uid != uid and not me.google and not me.sent.is_empty():
 		await mine("ranks", HTTPClient.METHOD_DELETE)   # 익명으로 올린 줄이 순위표에 하나 더 남지 않게
 	var posted = null       # 로그인 없이 올린 맵은 구글 계정으로 옮김
-	if me.uid != "" and me.uid != uid and game.arena.maps.any(func(e): return e.get("posted", "") != ""):
+	if me.uid != "" and me.uid != uid:   # 내 맵 목록에서 지운 맵도 공개된 채로 남아 있을 수 있어서 늘 서버에 물어봄
 		posted = await game.arena.online.take_down()
 	if me.uid != uid:
 		me.sent = {}
