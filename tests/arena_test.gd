@@ -127,13 +127,12 @@ func run() -> void:
 	await wait(5)
 	await shot("01_modes")
 	await press("메이트 아레나")
-	check(game.modal.visible and game.screen == "modes", "튜토리얼 전에는 잠김")
+	check(game.modal.visible and game.screen == "modes", "스테이지 모드를 깨기 전에는 잠김")
 	game.close_modal()
+	game.stars[Rules.LEVELS.size() - 1] = 1
 	await press("위클리 메이트")
 	check(game.modal.visible and game.screen == "modes", "주간 순위 창")
 	game.close_modal()
-	for i in Rules.theme_levels("tutorial"):
-		game.stars[i] = 1
 	await press("메이트 아레나")
 	check(game.popup != null and not game.mode_briefed.has("arena"), "첫 안내")
 	game.back_pressed()

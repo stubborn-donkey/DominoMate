@@ -290,8 +290,7 @@ func _ready() -> void:
 				cur_theme = a.substr(8)
 			if a.begins_with("--screen="):
 				show_screen(a.substr(9))
-			if a == "--dev":   # 시험용: 개발자 버튼 보이기 (제목 10번 누른 것과 같음)
-				dev_taps = 10
+			if a == "--dev" and OS.has_feature("editor"):   # 시험용: 개발자 모드 켜기. 내보낸 게임에서는 안 됨
 				unlock_dev()
 			if a == "--skins":   # 시험용: 도미노 꾸미기 화면 열기
 				open_skins()
@@ -651,7 +650,25 @@ static func resume_price(d: Dictionary) -> Dictionary:
 	var price := RelicRules.price(d.relics,d.run,"hourglass",RETRY_COST)
 	return {coins=mini(d.coins,price),free=price==0}
 
-# ----- 메이트 아레나 (맵 만들기와 코드로 주고받기). 튜토리얼을 마치면 열림 -----
+# ----- 메이트 아레나(맵 만들기와 코드로 주고받기)와 위클리 메이트 -----
+# 스테이지 모드의 마지막 판을 깨면 둘 다 열림 (중간에 건너뛴 판이 있어도 됨). 게임 주인에게는 처음부터 열려 있음
+func more_modes() -> bool:
+	return is_dev() or cleared(Rules.theme_levels(Rules.THEME_ORDER[-1])[-1])
+
+func locked_mode(name_: String, about: String) -> bool:
+	if more_modes(): return false
+	show_modal(name_, tr(about) + "\n" + tr("스테이지 모드를 끝까지 깨면 열림"), [["확인", close_modal]])
+	return true
+
+# 마지막 판을 깬 결과 창에서 모드 고르기로 감. 처음 깼으면 새로 열린 모드를 알려 줌
+var modes_opened := false
+func leave_last_stage() -> void:
+	show_screen("modes")
+	if not modes_opened: return
+	modes_opened = false
+	finish_mode_entry()
+	show_modal("새 모드 열림", "메이트 아레나\n위클리 메이트", [["확인", close_modal]])
+
 const Arena = preload("res://arena.gd")
 var arena: Arena
 
@@ -659,6 +676,7 @@ var arena: Arena
 func open_daily() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
+	if locked_mode("위클리 메이트", "매주 새 맵에서 총점을 겨루는 곳"): return
 	open_weekly()
 
 func open_weekly() -> void:
@@ -676,9 +694,7 @@ func open_weekly() -> void:
 func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
-	if not theme_open("normal"):
-		show_modal("메이트 아레나", "서로 만든 맵에 도전하는 곳\n튜토리얼을 모두 깨면 열림", [["확인", close_modal]])
-		return
+	if locked_mode("메이트 아레나", "서로 만든 맵에 도전하는 곳"): return
 	var enter := func(): go(func(): show_screen("arena"))
 	if mode_briefed.has("arena"):
 		enter.call()
@@ -1872,6 +1888,7 @@ func end_level() -> void:
 	if used <= pr:
 		got |= 4
 	var before: int = stars.get(level, 0)
+	if before0 == 0 and level + 1 == Rules.LEVELS.size(): modes_opened = true
 	if before0 == 0 and level + 1 < Rules.LEVELS.size():
 		var following := Rules.group_of(level + 1)
 		if following != Rules.group_of(level) and not theme_open(following):
@@ -2435,11 +2452,11 @@ func refresh_modes() -> void:
 			mode_rec.challenge[1].text = tr("진행 %d단계") % saved.stage
 			has_rec = true
 		mode_rec.challenge[1].add_theme_color_override("font_color", Color("#facb42") if has_rec else Color("#e5cfa1"))
-	var open := theme_open("normal")
+	var open := more_modes()
 	mode_rec.arena[0].texture = icon_tex("chest" if open else "lock")
 	mode_rec.arena[1].text = tr("내 맵 %d") % arena.maps.size() if open else "잠김"
-	mode_rec.daily[0].texture = icon_tex("flag")
-	mode_rec.daily[1].text = tr("내 기록 %d") % arena.weekly.best if arena.weekly.best > 0 else "첫 도전"
+	mode_rec.daily[0].texture = icon_tex("flag" if open else "lock")
+	mode_rec.daily[1].text = "잠김" if not open else tr("내 기록 %d") % arena.weekly.best if arena.weekly.best > 0 else "첫 도전"
 
 # 메인 화면 뒤에 보이는 판: 마지막 스테이지 맵에 정답 도미노를 세워 둔 모습
 func load_showcase() -> void:
@@ -2491,14 +2508,29 @@ func update_flash() -> void:
 		if q > 850.0:
 			flash_t = -1.0
 
-# 숨은 개발자 버튼: 처음 화면 제목을 10번 누르면 이번 실행 동안 보임
-var dev_taps := 0
+# 개발자 버튼: 게임 주인의 구글 계정으로 로그인했을 때만 처음 화면에 보임 (account.gd OWNER)
 var dev_btn: Button
 var dev_side_btn: Button
-# 스토어 출시판(내보내기 설정 "Android Store"의 기능 이름 store)에서는 개발자 모드를 열 수 없음
+
+func is_dev() -> bool:
+	return dev_on or account.is_owner
+
+# 로그인·로그아웃할 때마다 다시 맞춤
+func show_dev() -> void:
+	dev_btn.visible = is_dev()
+	refresh_modes()
+
+# 켜면 게임을 다시 켤 때까지 저장·순위·통계를 모두 멈추므로, 잘못 눌러 켜지지 않게 한 번 물어봄
+func press_dev() -> void:
+	if dev_on: return open_dev()
+	if not is_dev(): return
+	show_modal("개발자 모드", "게임을 다시 켤 때까지\n진행 저장·순위·통계 멈춤", [["켜기", func():
+		close_modal()
+		unlock_dev()
+		open_dev()], ["취소", close_modal]])
+
 func unlock_dev() -> void:
-	if dev_on or OS.has_feature("store"):
-		return
+	if dev_on: return
 	dev_on = true
 	test_session = true
 	tele.enter_test()
@@ -3680,14 +3712,8 @@ func build_home() -> void:
 	wordmark.add_theme_color_override("font_color", Color("#fff1cc"))
 	wordmark.add_theme_color_override("font_shadow_color", Color("#140f1b"))
 	wordmark.add_theme_constant_override("shadow_offset_y", 3)
-	wordmark.mouse_filter = Control.MOUSE_FILTER_STOP
 	wordmark.position = Vector2(89, 13)
 	wordmark.size = Vector2(302, 52)
-	wordmark.gui_input.connect(func(ev):
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
-			dev_taps += 1
-			if dev_taps >= 10:
-				unlock_dev())
 	title_stage.add_child(wordmark)
 	var sub := Label.new()
 	sub.text = "D O M I N O   M A T E"
@@ -4248,7 +4274,7 @@ func build_title() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_bg.add_child(dim)
 	build_home()
-	dev_btn = mk_btn("개발자", open_dev, menu_box)
+	dev_btn = mk_btn("개발자", press_dev, menu_box)
 	dev_btn.anchor_left = 1.0
 	dev_btn.anchor_right = 1.0
 	dev_btn.anchor_top = 1.0
@@ -4257,7 +4283,7 @@ func build_title() -> void:
 	dev_btn.offset_right = -6
 	dev_btn.offset_top = -76
 	dev_btn.offset_bottom = -56
-	dev_btn.visible = dev_on
+	dev_btn.visible = is_dev()
 	# 버전 표시 (왼쪽 위, 3x5 점 글씨로 아주 작게): 메인에 올릴 때마다 웹 배포가 번호를 올림
 	var bid: String = preload("res://build_info.gd").VERSION
 	var ver := Control.new()
@@ -4358,7 +4384,7 @@ func build_title() -> void:
 	name_plate.add_theme_color_override("font_color", Color("#ffe08a"))
 	name_plate.add_theme_color_override("font_outline_color", Color("#140a1a"))
 	name_plate.add_theme_constant_override("outline_size", 4)
-	account.changed.connect(show_name)
+	account.changed.connect(show_dev)
 	arena = Arena.new()
 	title.add_child(arena)
 	arena.setup(self)

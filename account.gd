@@ -47,6 +47,12 @@ var patience := 12.0   # 답을 기다리는 시간(초). 검사는 게임 시�
 var token := ""              # 한 시간쯤 쓰는 로그인 표
 var token_until := 0
 
+# 게임 주인의 계정 번호. 그대로 적지 않고 되돌릴 수 없는 지문(sha256)으로 적음. 이 계정이면 개발자 버튼이 보임
+# 계정을 더하려면 뒤에 한 줄 추가: 터미널에서 printf '계정번호' | sha256sum (번호는 Firebase 콘솔 Authentication 의 "사용자 UID")
+const OWNER := ["6e36ef45d3ee906fc8fe980197918232a549b89412a1d897975eca3a2adea441"]
+var owner_uids := OWNER      # 검사에서만 바꿈
+var is_owner := false           # 서버가 확인해 준 로그인이 게임 주인인지 (기기에 저장하지 않음)
+
 var state := "idle"          # idle · google 로그인 창 기다림 · busy 서버와 주고받는 중 · error
 var found := false           # 방금 로그인한 계정에 예전 기록이 있었는지
 var save_at := -1            # 기록을 올릴 시각
@@ -198,6 +204,9 @@ func keep_login(id_token: String, refresh_token: String, uid: String, sec: int) 
 	me.refresh = refresh_token
 	me.uid = uid
 	save()
+	var was := is_owner
+	is_owner = me.google and uid.sha256_text() in owner_uids
+	if is_owner != was: changed.emit()
 
 # ----- 구글 로그인: 안드로이드 -----
 # 폰의 계정 고르기 창이 준 구글 표를 Firebase 번호표로 바꿈
@@ -406,6 +415,7 @@ func forget() -> void:
 	next.quiet = game.best.score
 	if game.arena: game.arena.weekly.sign_out()
 	me = next
+	is_owner = false
 	token = ""
 	save_at = -1
 	waiting = null
