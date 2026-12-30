@@ -743,8 +743,7 @@ func start(from_editor: bool) -> void:
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:
-	# 주간 시험 맵은 개수가 아니라 값의 합. 처음 깰 때까지는 목표를 안 보여 주고(0), 깬 뒤에는 컴퓨터 기록
-	if playing.has("weekly"): return playing.par if playing.best > 0 else 0
+	if playing.has("weekly"): return 0   # 주간 시험 맵은 총점으로 겨뤄서 목표 개수가 없음
 	var d: Dictionary = chosen().map
 	return d.sol.size() if not d.sol.is_empty() else Code.bag_total(d)
 
@@ -766,6 +765,7 @@ func finish() -> void:
 		var fell: int = game.map.doms.filter(func(q): return q.get("fell", false)).size()
 		return game.show_modal(tr("남은 적 %d") % alive if alive else "밀어 보기", tr("넘어진 도미노 %d개") % fell,
 				[["계속 편집", leave], ["다시보기", watch]])
+	if not sandbox and playing.has("weekly"): return finish_weekly(alive, used)
 	if alive > 0:
 		return game.show_modal(tr("남은 적 %d") % alive, "", [["다시 하기", again], ["나가기", leave]])
 	var e: Dictionary = chosen()
@@ -773,14 +773,21 @@ func finish() -> void:
 		prove(used)
 		return result(used.size(), [["계속 편집", leave], ["코드 복사", share]])
 	var first: bool = e.best == 0
-	var score: int = weekly.total(used) if e.has("weekly") else used.size()   # 낮을수록 좋음
-	if first or score < e.best:
-		e.best = score
-		if e.has("weekly"): weekly.cleared(e.best)
-		elif e.has("id"): done[e.id] = e.best
+	if first or used.size() < e.best:
+		e.best = used.size()
+		if e.has("id"): done[e.id] = e.best
 		save_soon()
-	if first and e.has("id") and not e.has("weekly"): online.cleared(e)
-	result(score, [["나가기", leave], ["다시 하기", again]])
+	if first and e.has("id"): online.cleared(e)
+	result(used.size(), [["나가기", leave], ["다시 하기", again]])
+
+# 주간 대결: 못 깨도 총점이 남음
+func finish_weekly(alive: int, used: Array) -> void:
+	var foes: int = game.map.enemies.size()
+	var points: int = weekly.score(foes - alive, foes, used)
+	weekly.scored(points)
+	playing.best = weekly.best
+	playing.tally = {killed = foes - alive, foes = foes, minus = weekly.total(used), points = points}
+	result(used.size(), [["나가기", leave], ["다시 하기", again]] if alive == 0 else [["다시 하기", again], ["나가기", leave]])
 
 # 다시 하기: 방금 민 배치를 그대로 놓아 두고 고쳐서 다시 밀 수 있게 함
 func again() -> void:

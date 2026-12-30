@@ -7,6 +7,7 @@ extends RefCounted
 
 var m: Dictionary
 var nodes := 0
+var alive := 0       # 마지막 probe 뒤에 살아 있는 말 수
 var hp_left := 0     # 마지막 probe 뒤에 남은 말 체력 합 (tests/weekly_mine.gd 가 씀)
 var loose := false   # 참이면 아직 안 넘어진 도미노가 있어도 계속 봄 (tests/weekly_big.gd)
 var fell := []       # 마지막 probe 에서 놓은 도미노가 하나씩 넘어졌는지
@@ -56,10 +57,12 @@ func probe(placed: Array) -> Array:
 			return [false, [], true]
 	var win := true
 	hp_left = 0
+	alive = 0
 	for v in s.hp:
 		if v > 0:
 			win = false
 			hp_left += v
+			alive += 1
 	var occ := {}
 	for d in doms:
 		occ[d.y * m.W + d.x] = true

@@ -7,8 +7,8 @@ var keys: Array
 var creator: bool
 var used: int
 var record: int
-var par: int          # 견줄 기록: 제작자의 수, 주간 시험 맵은 컴퓨터의 값
-var rival := "제작자"
+var rival_score := 0
+var tally := {}       # 주간 대결의 점수 계산 {killed, foes, minus, points}. 비어 있으면 보통 맵
 var clock := 0.0
 var sfx
 const IMPACT := 0.31
@@ -19,11 +19,13 @@ func present(game, entry: Dictionary, amount: int, actions: Array) -> void:
 	creator = not entry.got
 	used = amount
 	record = entry.best
-	par = entry.get("par", board.sol.size())
-	if entry.has("par"): rival = "컴퓨터"
 	sfx = game.sfx
 	font = game.font_bold
 	heading = "맵 완성" if creator else "체크메이트"
+	tally = entry.get("tally", {})
+	if not tally.is_empty():
+		rival_score = entry.par
+		if tally.killed < tally.foes: heading = tr("남은 적 %d") % (tally.foes - tally.killed)
 	custom_minimum_size = Vector2(372,215)
 	for i in actions.size():
 		var button: Button = game.menu_btn(actions[i][0], i == 1, actions[i][1], self)
@@ -34,7 +36,7 @@ func present(game, entry: Dictionary, amount: int, actions: Array) -> void:
 func _process(delta: float) -> void:
 	var before := clock
 	clock += delta
-	if before < IMPACT and clock >= IMPACT:
+	if before < IMPACT and clock >= IMPACT and (tally.is_empty() or tally.killed == tally.foes):
 		sfx.play("box_thud",-5.0,1.12)
 		sfx.play("ting",-7.0,1.1,0.09)
 	queue_redraw()
@@ -46,28 +48,51 @@ func _draw() -> void:
 	bevel(14,44,344,108,"211925",3)
 	bevel(18,48,154,100,"12292e",3)
 	Art.map(self,Rect2(26,55,138,84),board,keys)
-	var best := par
+	if not tally.is_empty(): return draw_tally()
+	var best: int = board.sol.size()
 	var note: String
 	if creator:
 		note = tr("코드로 공유 가능")
 	elif used == best:
-		note = tr("컴퓨터와 같은 값" if rival == "컴퓨터" else "제작자와 같은 개수")
+		note = tr("제작자와 같은 개수")
 	elif used < best:
-		note = tr("컴퓨터보다 %d 낮음" if rival == "컴퓨터" else "제작자보다 %d개 절약") % (best-used)
+		note = tr("제작자보다 %d개 절약") % (best-used)
 	else:
-		note = tr("내 최고 기록 %d" if rival == "컴퓨터" else "내 최고 기록 %d개") % record
+		note = tr("내 최고 기록 %d개") % record
 	var title: String = board.name if board.name != "" else tr("이름 없는 맵")
-	if rival == "컴퓨터": title = tr("도미노 값의 합")
 	draw_string(font,Vector2(179,64),title,HORIZONTAL_ALIGNMENT_CENTER,172,12,Color("fff1cc"))
 	box(184,72,162,1,"543743")
 	txt(224,90,"이번 배치","e5cfa1")
-	txt(306,90,"내 기록" if creator else rival,"e5cfa1")
+	txt(306,90,"내 기록" if creator else "제작자","e5cfa1")
 	box(265,80,1,36,"543743")
 	txt(224,113,str(used),"ffdc7c",20)
 	txt(306,113,str(best),"fff1cc",20)
 	bevel(182,122,166,21,"19443e")
 	txt(265,137,note,"97f2cd",11)
 	seal()
+
+static func comma(n: int) -> String:
+	return str(n) if n < 1000 else "%d,%03d" % [n / 1000, n % 1000]
+
+# 주간 대결: 총점이 어떻게 나왔는지 한 줄씩
+func draw_tally() -> void:
+	var all: bool = tally.killed == tally.foes
+	var rows := [[tr("부순 말 %d/%d") % [tally.killed, tally.foes], "+" + comma(tally.killed * 100), "fff1cc"],
+		["전멸", "+500" if all else "0", "97f2cd" if all else "8f7f86"],
+		[tr("도미노 %d개") % used, "-%d" % tally.minus, "ff9b81"]]
+	for i in 3:
+		var y := 60 + i * 15
+		draw_string(font,Vector2(184,y),tr(rows[i][0]),HORIZONTAL_ALIGNMENT_LEFT,100,11,Color("e5cfa1"))
+		draw_string(font,Vector2(284,y),rows[i][1],HORIZONTAL_ALIGNMENT_RIGHT,62,12,Color(rows[i][2]))
+	box(184,96,162,1,"543743")
+	draw_string(font,Vector2(184,114),tr("총점"),HORIZONTAL_ALIGNMENT_LEFT,60,12,Color("fff1cc"))
+	draw_string(font,Vector2(244,116),comma(tally.points),HORIZONTAL_ALIGNMENT_RIGHT,102,20,Color("ffdc7c"))
+	bevel(180,122,168,21,"19443e")
+	var note: String = tr("내 최고 기록 %s") % comma(record)
+	if tally.points > rival_score: note = tr("컴퓨터보다 %d점 높음") % (tally.points - rival_score)
+	elif tally.points == record: note = tr("컴퓨터 기록 %s") % comma(rival_score)
+	txt(264,137,note,"97f2cd",11)
+	if all: seal()
 
 func seal() -> void:
 	if clock < 0.14: return

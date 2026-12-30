@@ -132,7 +132,7 @@ func refresh(groups: Array, key: String, is_stage: bool, target: int, used := 0,
 	goal.visible = stage
 	if not stage: details.hide()
 	if stage and not arena.is_empty():
-		goal.tooltip_text = tr("도미노 값의 합") if arena.has("cost") else tr("배치 %d개 / 제작자 %d개") % [placed, goal_count]
+		goal.tooltip_text = tr("도미노 감점") if arena.has("cost") else tr("배치 %d개 / 제작자 %d개") % [placed, goal_count]
 	elif stage:
 		goal.tooltip_text = tr("%d. %s · 배치 %d개 / 목표 %d개 이하") % [stage_index+1, tr(Rules.LEVELS[stage_index].n), placed, goal_count]
 	chips.visible = not stage
@@ -237,9 +237,9 @@ func _draw():
 			box(x+4,3,sw-8,1,"fff6c4")
 			box(x+6,31,sw-12,1,"fff6c4")
 		draw_piece(s.p,x+15,30-round(4*lift) if on else 30)
-		if arena.has("cost"):   # 주간 대결: 도미노 하나의 값
-			box(x+sw-17,5,14,11,INK)
-			txt(x+sw-10,14,str(arena.cost.call(s.p)),"ffcf62",9)
+		if arena.has("cost"):   # 주간 대결: 도미노 하나의 감점
+			box(x+sw-19,5,17,11,INK)
+			txt(x+sw-10,14,"-%d" % arena.cost.call(s.p),"ffb199",9)
 		var bx=x+sw-8
 		var extra=6 if s.n>=10 else 0
 		bevel(bx-8-extra,18,17+extra,17,INK)
@@ -350,19 +350,13 @@ func draw_stage():
 	box(x+67,y+11,3,1,"d19c68")
 	box(x+68,y+10,1,1,"d19c68")
 
-# 주간 대결: 놓은 도미노 값의 합 / 컴퓨터 기록 (처음 깰 때까지는 합만)
+# 주간 대결: 지금까지 놓은 도미노의 감점
 func draw_total():
 	plaque()
 	bevel(303,5,78,26,"9d603f")
 	bevel(303,5,78,25,D)
 	bevel(304,6,76,23,"35202a")
-	if goal_count == 0:
-		txt(342,22,str(placed),G,12)
-		return
-	var ink := "ff9b81" if placed > goal_count else G
-	txt(321,22,str(placed),ink)
-	txt(342,22,"/",ink)
-	txt(363,22,str(goal_count),ink)
+	txt(342,22,"-%d" % placed if placed else "0","ff9b81" if placed else G,12)
 
 const MedalArt = preload("res://menu_art.gd")
 

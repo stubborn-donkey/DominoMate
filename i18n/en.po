@@ -2891,9 +2891,6 @@ msgstr "Restart"
 msgid "시험 맵"
 msgstr "Test Map"
 
-msgid "놓은 도미노 값의 합이 낮을수록 좋은 기록\n1칸 10 · 2칸과 갈래 15 · 속성 20"
-msgstr "Lower total domino cost is better\nSingle 10 · Double, split 15 · Element 20"
-
 msgid "크고 어려운\n시험 맵"
 msgstr "A big, hard\ntest map"
 
@@ -2902,18 +2899,6 @@ msgstr "Best: %d"
 
 msgid "컴퓨터"
 msgstr "Computer"
-
-msgid "컴퓨터와 같은 값"
-msgstr "Matched the computer"
-
-msgid "컴퓨터보다 %d 낮음"
-msgstr "%d below the computer"
-
-msgid "내 최고 기록 %d"
-msgstr "Your best: %d"
-
-msgid "도미노 값의 합"
-msgstr "Total domino cost"
 
 msgid "위클리 메이트 %d주차"
 msgstr "Weekly Mate · Week %d"
@@ -2942,14 +2927,29 @@ msgstr "Top %d%%"
 msgid "아직 내 기록 없음"
 msgstr "No record yet"
 
-msgid "값"
-msgstr "Cost"
-
 msgid "부순 말"
 msgstr "Broken"
 
 msgid "전멸"
 msgstr "Clear"
 
-msgid "내 값"
-msgstr "My cost"
+msgid "부순 말 하나 +100 · 전멸 +500\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 기록에 남음"
+msgstr "Each piece +100 · Clear +500\nSingle -10 · Double, split -15 · Element -20\nYour score counts without a clear"
+
+msgid "부순 말 %d/%d"
+msgstr "Broken %d/%d"
+
+msgid "총점"
+msgstr "Total"
+
+msgid "도미노 감점"
+msgstr "Domino penalty"
+
+msgid "컴퓨터 기록 %s"
+msgstr "Computer: %s"
+
+msgid "내 최고 기록 %s"
+msgstr "Your best: %s"
+
+msgid "컴퓨터보다 %d점 높음"
+msgstr "%d above the computer"

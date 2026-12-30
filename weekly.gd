@@ -6,7 +6,7 @@ extends Node
 const Code = preload("res://arena_code.gd")
 const PATH := "user://weekly.bin"
 const ID := "weekly_test_126432"
-const PAR := 180        # 컴퓨터가 찾은 가장 낮은 값의 합 (증명된 최소는 아님)
+const PAR := 3720       # 컴퓨터가 찾은 가장 높은 총점: 말 34개 3400 + 전멸 500 - 도미노 180 (증명된 최고는 아님)
 const PAR_COUNT := 13   # 그 풀이의 도미노 수
 const BAG := {"n": 20, "big": 4, "split": 4, "n:fire": 4, "n:water": 4, "n:elec": 4}
 # P 시작 칸, O 구슬, s 버튼, D 문, p 폰, b 비숍, n 나이트, r 룩, k 체력 2 나이트, i 체력 2 룩
@@ -29,11 +29,19 @@ const TILE := {"o": "hole", "#": "rock", "=": "wire", "~": "water", "^": "lava",
 const PIECE := {"p": "pawn", "b": "bishop", "n": "knight", "r": "rook", "k": "knight", "i": "rook"}
 
 var arena
-var best := 0        # 내 가장 낮은 값의 합 (0 = 아직)
+var best := 0        # 내 가장 높은 총점 (0 = 아직)
 var layout := []     # 마지막으로 놓아 둔 배치. 나갔다 와도 이어서 고침
 var wait := 0.0
 
-# 도미노 하나의 값: 1칸 10, 2칸·갈래 15, 속성 20. 순위는 놓은 도미노 값의 합이 낮은 순
+# 총점 = 부순 말 × 100 + 전멸 보너스 500 - 쓴 도미노 감점 (0점 아래로는 안 내려감)
+# 가방을 다 써도 감점이 560이라, 전멸하면 언제나 못 깬 사람보다 높음 (3900-560 > 3300-10)
+const KILL := 100
+const CLEAR := 500
+
+static func score(killed: int, foes: int, placed: Array) -> int:
+	return maxi(0, killed * KILL + (CLEAR if killed == foes else 0) - total(placed))
+
+# 도미노 하나의 감점: 1칸 10, 2칸·갈래 15, 속성 20
 static func cost(p: Dictionary) -> int:
 	return 20 if p.el != "" else (10 if p.k == "n" else 15)
 
@@ -46,12 +54,13 @@ func setup(a) -> void:
 	var r: Dictionary = arena.game.SafeFile.read(PATH)
 	var saved = bytes_to_var(r.body) if r.ok else null
 	if saved is Dictionary and saved.get("id") == ID:
-		best = saved.best
+		# v0.1.75 까지는 전멸했을 때의 도미노 값(낮을수록 좋음)을 저장했음 → 총점으로 바꿈
+		best = saved.get("score", 3900 - saved.best if saved.get("best", 0) > 0 else 0)
 		layout = saved.layout
 
 func save() -> void:
 	if not arena.game.test_session:
-		arena.game.SafeFile.write(PATH, var_to_bytes({id = ID, best = best, layout = layout}), true)
+		arena.game.SafeFile.write(PATH, var_to_bytes({id = ID, score = best, layout = layout}), true)
 
 static func board() -> Dictionary:
 	var d := Code.blank("boss", ROWS[0].length(), ROWS.size())
@@ -90,8 +99,8 @@ func play() -> void:
 		arena.put_back(layout)
 		arena.game.ui())
 
-func cleared(score: int) -> void:
-	best = score if best == 0 else mini(best, score)
+func scored(points: int) -> void:
+	best = maxi(best, points)
 	save()
 
 # 놓은 배치를 1초마다 보고, 달라졌으면 저장. 웹은 창이 갑자기 닫혀도 알려 주지 않아서 미리 해 둠
