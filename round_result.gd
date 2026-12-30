@@ -153,7 +153,7 @@ func _draw():
 		else:
 			label(tr("남은 기물 %d개") %standing.size(),106,14,"ffedcb")
 		draw_health(114)
-	# 코인 그림과 숫자를 한 덩어리로 칸 가운데에 두고, 받은 코인은 숫자 오른쪽 끝에 맞춰 바로 위에 붙임
+	# 코인 그림과 숫자를 한 덩어리로 칸 가운데에 두고, 받은 코인은 점수처럼 칸 오른쪽 위 구석에 붙임
 	var coin = g.icon_tex("coin2")
 	var final_width: int = ceili(g.font.get_string_size(str(g.coins+(outcome.gain if paid else 0)),HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)
 	var left := 65-roundi((16+final_width)/2.)
@@ -162,7 +162,7 @@ func _draw():
 	draw_string(g.font,Vector2(24,166),str(g.coins+last_gain),HORIZONTAL_ALIGNMENT_RIGHT,right-24,18,Color("ffda70"))
 	if outcome.gain:
 		var gain_text := tr("다음 +%d") if not paid and final_hp > 0 else "+%d"
-		small_gain(20,right,gain_text%outcome.gain,"b39c74" if paid else "8f8199")
+		small_gain(24,103,gain_text%outcome.gain,"b39c74" if paid else "8f8199")
 	box(106,144,1,22,"694e53")
 	draw_score(109,77)
 	for i in mini(4,outcome.gain) if paid else 0:
