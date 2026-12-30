@@ -457,17 +457,17 @@ msgstr "Hint: %d coins, marked in teal"
 msgid "판을 넘기면 무료 보상 한 장 선택"
 msgstr "Pick one free reward after each stage"
 
-msgid "통과 200점 · 전멸 추가 80점"
-msgstr "Stage passed 200, full clear +80"
+msgid "통과 2000점 · 전멸 추가 800점"
+msgstr "Stage passed 2000, full clear +800"
 
-msgid "처치 10점 · 보스 격파 추가 150점"
-msgstr "Kill 10, boss defeated +150"
+msgid "처치 100점 · 보스 격파 추가 1500점"
+msgstr "Kill 100, boss defeated +1500"
 
-msgid "최고 연쇄 ×15 · 남은 패 ×5 (최대 10개)"
-msgstr "Best chain ×15, leftovers ×5 (max 10)"
+msgid "최고 연쇄 ×150 · 남은 패 ×50 (최대 10개)"
+msgstr "Best chain ×150, leftovers ×50 (max 10)"
 
-msgid "힌트 -40점 · 다시 하기 -20점"
-msgstr "Hint -40, retry -20"
+msgid "힌트 -400점 · 다시 하기 -200점"
+msgstr "Hint -400, retry -200"
 
 msgid "퀸 · 중간보스"
 msgstr "Queen · Mid-Boss"
@@ -2933,8 +2933,8 @@ msgstr "Broken"
 msgid "전멸"
 msgstr "Clear"
 
-msgid "부순 말 하나 +100 · 전멸 +500\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 기록에 남음"
-msgstr "Each piece +100 · Clear +500\nSingle -10 · Double, split -15 · Element -20\nYour score counts without a clear"
+msgid "부순 말 하나 +100 · 전멸 +800\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 기록에 남음"
+msgstr "Each piece +100 · Clear +800\nSingle -10 · Double, split -15 · Element -20\nYour score counts without a clear"
 
 msgid "부순 말 %d/%d"
 msgstr "Broken %d/%d"

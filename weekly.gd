@@ -6,7 +6,7 @@ extends Node
 const Code = preload("res://arena_code.gd")
 const PATH := "user://weekly.bin"
 const ID := "weekly_test_126432"
-const PAR := 3720       # 컴퓨터가 찾은 가장 높은 총점: 말 34개 3400 + 전멸 500 - 도미노 180 (증명된 최고는 아님)
+const PAR := 4020       # 컴퓨터가 찾은 가장 높은 총점: 말 34개 3400 + 전멸 800 - 도미노 180 (증명된 최고는 아님)
 const PAR_COUNT := 13   # 그 풀이의 도미노 수
 const BAG := {"n": 20, "big": 4, "split": 4, "n:fire": 4, "n:water": 4, "n:elec": 4}
 # P 시작 칸, O 구슬, s 버튼, D 문, p 폰, b 비숍, n 나이트, r 룩, k 체력 2 나이트, i 체력 2 룩
@@ -33,10 +33,10 @@ var best := 0        # 내 가장 높은 총점 (0 = 아직)
 var layout := []     # 마지막으로 놓아 둔 배치. 나갔다 와도 이어서 고침
 var wait := 0.0
 
-# 총점 = 부순 말 × 100 + 전멸 보너스 500 - 쓴 도미노 감점 (0점 아래로는 안 내려감)
-# 가방을 다 써도 감점이 560이라, 전멸하면 언제나 못 깬 사람보다 높음 (3900-560 > 3300-10)
+# 총점 = 부순 말 × 100 + 전멸 보너스 800 - 쓴 도미노 감점 (0점 아래로는 안 내려감)
+# 가방을 다 써도 감점이 560이라, 전멸하면 언제나 못 깬 사람보다 높음 (이 조건에는 455점이면 충분하고, 800은 도전 모드와 맞춘 값)
 const KILL := 100
-const CLEAR := 500
+const CLEAR := 800
 
 static func score(killed: int, foes: int, placed: Array) -> int:
 	return maxi(0, killed * KILL + (CLEAR if killed == foes else 0) - total(placed))
@@ -55,7 +55,7 @@ func setup(a) -> void:
 	var saved = bytes_to_var(r.body) if r.ok else null
 	if saved is Dictionary and saved.get("id") == ID:
 		# v0.1.75 까지는 전멸했을 때의 도미노 값(낮을수록 좋음)을 저장했음 → 총점으로 바꿈
-		best = saved.get("score", 3900 - saved.best if saved.get("best", 0) > 0 else 0)
+		best = saved.get("score", 4200 - saved.best if saved.get("best", 0) > 0 else 0)
 		layout = saved.layout
 
 func save() -> void:

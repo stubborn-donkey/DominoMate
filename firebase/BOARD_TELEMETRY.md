@@ -50,7 +50,7 @@ Firestore의 `events` 컬렉션에 `name = board`, `schema = 2`로 저장한다.
 ## 모드별 필드
 
 - 스테이지의 `stars`는 이번 방문 중 한 시도에서 받은 최대 별 개수다. `first_clear`는 이번 방문에서 처음으로 해당 판을 깼는지 표시한다.
-- 도전의 `run_id`는 한 도전 전체를 묶는다. `stage`는 단계 번호이고 `practice`는 연습 여부다. `hp`는 시작과 종료 체력, `relics`는 보유 유물, `challenge_star`는 도전 별 지급 여부, `score`는 종료 판의 최종 점수다.
+- 도전의 `run_id`는 한 도전 전체를 묶는다. `stage`는 단계 번호이고 `practice`는 연습 여부다. `hp`는 시작과 종료 체력, `relics`는 보유 유물, `challenge_star`는 도전 별 지급 여부, `score`는 종료 판의 최종 점수다(게임 화면에는 10배로 보임).
 - 도전의 `map`에는 생성기 버전 generator_ver, 난수 seed, 목표 필요량 need, 가로·세로 size, 압축 방식 codec, 원본 data가 있다. BoardRecord.unpack_map으로 지형, 말, 고정 도미노, 정답, 최초 손패와 유물을 복원한다.
 
 ## SQLite에서 실패 배치 찾기

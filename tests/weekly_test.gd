@@ -126,7 +126,7 @@ func run() -> void:
 	game.reset_stage()
 	game.arena.put_back(long)
 	await push_until_result()
-	check(game.arena.weekly.best == 3900 - hi, "총점 %d 로 성공" % (3900 - hi))
+	check(game.arena.weekly.best == 4200 - hi, "총점 %d 로 성공" % (4200 - hi))
 	await shot("5_clear")
 	await press("다시 하기")
 	await wait(30)

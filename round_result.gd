@@ -28,7 +28,7 @@ func setup_round(game, settlement: Dictionary) -> void:
 	var heal: int = g.boss_heal(outcome.hp)
 	final_hp = maxi(0, outcome.hp + heal)
 	var fallen: int = g.map.doms.filter(func(d): return d.get("fell",false)).size()
-	points = Score.board_gain(g.run,g.stage,g.kills,count,fallen,boss_alive,outcome.hp,g.is_boss())
+	points = Score.SHOW * Score.board_gain(g.run,g.stage,g.kills,count,fallen,boss_alive,outcome.hp,g.is_boss())
 	var action := "다음 스테이지"
 	if final_hp == 0:
 		action = "도전 종료"

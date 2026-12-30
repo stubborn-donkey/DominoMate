@@ -78,7 +78,7 @@ static func comma(n: int) -> String:
 func draw_tally() -> void:
 	var all: bool = tally.killed == tally.foes
 	var rows := [[tr("부순 말 %d/%d") % [tally.killed, tally.foes], "+" + comma(tally.killed * 100), "fff1cc"],
-		["전멸", "+500" if all else "0", "97f2cd" if all else "8f7f86"],
+		["전멸", "+800" if all else "0", "97f2cd" if all else "8f7f86"],
 		[tr("도미노 %d개") % used, "-%d" % tally.minus, "ff9b81"]]
 	for i in 3:
 		var y := 60 + i * 15

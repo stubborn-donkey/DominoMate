@@ -654,7 +654,7 @@ var arena: Arena
 func open_daily() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
-	show_modal("시험 맵", "부순 말 하나 +100 · 전멸 +500\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 기록에 남음", [["플레이", arena.weekly.play], ["취소", close_modal]])
+	show_modal("시험 맵", "부순 말 하나 +100 · 전멸 +800\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 기록에 남음", [["플레이", arena.weekly.play], ["취소", close_modal]])
 
 func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return

@@ -26,7 +26,7 @@ func begin(owner_game) -> void:
 	scene.mouse_filter = Control.MOUSE_FILTER_STOP
 	scene.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	name_line = game.account.call_name()
-	goal = tr("첫 도전") if game.best.score <= 0 else tr("최고 점수  %d") % game.best.score
+	goal = tr("첫 도전") if game.best.score <= 0 else tr("최고 점수  %d") % (game.best.score * game.ChallengeScore.SHOW)
 	for size in [32, 26, 20, 16]:
 		px = size
 		if width(name_line) <= 250: break

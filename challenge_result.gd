@@ -16,7 +16,10 @@ var keep: Button   # 최고 기록을 냈는데 로그인하지 않았을 때: �
 func setup_view(game, old_best: Dictionary, summary: Dictionary) -> void:
 	g = game
 	previous = old_best
-	score = summary
+	# 화면에 보이는 점수는 10배 (challenge_score.gd 의 SHOW)
+	score = {groups = {}, rows = [], total = summary.total * Score.SHOW, raw = summary.raw * Score.SHOW}
+	for key in summary.groups: score.groups[key] = summary.groups[key] * Score.SHOW
+	for row in summary.rows: score.rows.append([row[0], row[1], row[2] * Score.SHOW, row[3]])
 	record = g.best.score > previous.score
 	result = {game=g,earned=0,failed=false,caption=Score.title(g.run,g.stage),heading="STAGE %d"%g.stage}
 	custom_minimum_size = Vector2(430,258)
@@ -107,9 +110,9 @@ func _draw():
 	if g.run.practice or g.run.get("legacy",false):
 		label("최고 점수 집계 제외",158,12,"ffb2a3")
 	elif record and t>=FINISH and previous.score>0:
-		label(tr("이전 최고 %d  (+%d)") %[previous.score,total-previous.score],158,12,"ffe8ae")
+		label(tr("이전 최고 %d  (+%d)") %[previous.score*Score.SHOW,total-previous.score*Score.SHOW],158,12,"ffe8ae")
 	else:
-		label(tr("최고 점수  %d") %(g.best.score if t>=FINISH else previous.score),158,14,"ffe8ae")
+		label(tr("최고 점수  %d") %((g.best.score if t>=FINISH else previous.score)*Score.SHOW),158,14,"ffe8ae")
 	var keys = g.relics.keys()
 	if keys.is_empty(): label("보유 유물 없음",194,12,"baa3a0")
 	for i in keys.size():
