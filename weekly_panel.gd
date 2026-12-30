@@ -82,7 +82,7 @@ func start() -> void:
 	if asking: return
 	if over: watch()
 	elif weekly.best > 0 or not weekly.layout.is_empty(): weekly.play()
-	else: game.show_modal("점수 계산", "부순 말 하나 +100 · 전멸 +800\n도미노 -10 · 2칸과 갈래 -15 · 속성 -20\n못 깨도 총점이 순위에 남음", [["플레이", weekly.play], ["취소", game.open_weekly]])
+	else: game.show_modal("점수 계산", "부순 말 하나 +10 · 전멸 +80\n도미노 -2 · 2칸과 갈래 -3 · 속성 -4\n못 깨도 총점이 순위에 남음", [["플레이", weekly.play], ["취소", game.open_weekly]])
 
 # 끝난 주의 맵에 1위의 배치를 놓고 시작. 밀어 보거나 고쳐 볼 수 있고 기록에는 안 남음
 func watch() -> void:

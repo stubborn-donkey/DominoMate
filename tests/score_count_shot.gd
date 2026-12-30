@@ -66,9 +66,9 @@ func run() -> void:
 	g.res_panel.hide()
 	for tally in [[30, "weekly_fail"], [34, "weekly_clear"]]:
 		var e: Dictionary = g.arena.weekly.entry(0)
-		var pts: int = tally[0] * 100 + (800 if tally[0] == 34 else 0) - 210
+		var pts: int = tally[0] * 10 + (80 if tally[0] == 34 else 0) - 42
 		e.best = pts
-		e.tally = {killed = tally[0], foes = 34, minus = 210, points = pts}
+		e.tally = {killed = tally[0], foes = 34, minus = 42, points = pts}
 		g.arena.playing = e
 		g.arena.result(18, [["나가기", g.close_modal], ["다시 하기", g.close_modal]])
 		for i in 8:

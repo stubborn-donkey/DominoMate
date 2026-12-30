@@ -104,7 +104,15 @@ func run() -> void:
 	check(WeeklyRank.unpack(WeeklyRank.pack(best)) == best and WeeklyRank.unpack("1,2,9,0").is_empty() and WeeklyRank.unpack("x").is_empty(), "배치를 글자로 바꾸고 되돌리기")
 	# 시험 맵 때의 저장
 	week.restore({id = "weekly_test_126432", score = 9999, layout = best})
-	check(week.best == 4020 and week.record.kills == 34 and week.layout == best, "시험 때 저장은 마지막 배치로 다시 계산")
+	check(week.best == 384 and week.record.kills == 34 and week.layout == best, "시험 때 저장은 마지막 배치로 다시 계산")
+	var first := {week = 0, best = 3050, record = {kills = 33, count = best.size(), sol = best}, layout = best, sent = {week = 0, uid = "x", score = 3050}, quiet = 0}
+	week.restore(first)
+	check(week.best == 330 - Weekly.total(best) and week.sent.is_empty() and week.quiet == 0, "첫날 저장(100점 단위)은 새 단위로 다시 셈")
+	week.restore(first.merged({quiet = 3050}, true))
+	check(week.quiet == week.best and week.best > 0, "로그아웃한 점수도 새 단위로")
+	week.restore({week = 0, best = 100, record = {kills = 14, count = 1, sol = best}, unit = 1})
+	check(week.best == 100, "새 단위 저장은 그대로")
+	week.quiet = 0
 	week.restore({week = -5, best = 10, record = {}, layout = best, sent = {}, quiet = 3})
 	check(week.best == 0 and week.layout.is_empty() and week.week == w, "주가 바뀌면 새로 시작")
 	game.show_screen("modes")
@@ -127,16 +135,16 @@ func run() -> void:
 	# 규칙
 	var a = await person()
 	var b = await person()
-	var row := {name = 5, score = 3050, kills = 33, count = 18}
-	var play := {score = 3050, sol = WeeklyRank.pack(best)}
+	var row := {name = 5, score = 280, kills = 33, count = 18}
+	var play := {score = 280, sol = WeeklyRank.pack(best)}
 	var uid: String = a.me.uid
 	check(await put(a, w, uid, row, play) == 200, "정상 기록")
-	check(await put(a, w, uid, row.merged({score = 3060}, true), play.merged({score = 3060}, true)) == 200, "더 높은 총점")
-	for bad_try in [["낮은 총점", w, uid, row, play], ["배치 없이 점수만", w, uid, row.merged({score = 3100}, true), null],
-			["배치와 다른 점수", w, uid, row.merged({score = 3100}, true), play], ["남의 줄", w, b.me.uid, row, play],
-			["다음 주에 미리", w + 1, uid, row, play], ["식에 안 맞는 총점", w, uid, row.merged({score = 4000}, true), play.merged({score = 4000}, true)],
-			["너무 많은 말", w, uid, row.merged({score = 6900, kills = 61}, true), play.merged({score = 6900}, true)], ["없는 칸", w, uid, row.merged({score = 3080, x = 1}, true), play.merged({score = 3080}, true)],
-			["이상한 닉네임", w, uid, row.merged({score = 3080, name = "<b>"}, true), play.merged({score = 3080}, true)]]:
+	check(await put(a, w, uid, row.merged({score = 281}, true), play.merged({score = 281}, true)) == 200, "더 높은 총점")
+	for bad_try in [["낮은 총점", w, uid, row, play], ["배치 없이 점수만", w, uid, row.merged({score = 290}, true), null],
+			["배치와 다른 점수", w, uid, row.merged({score = 290}, true), play], ["남의 줄", w, b.me.uid, row, play],
+			["다음 주에 미리", w + 1, uid, row, play], ["식에 안 맞는 총점", w, uid, row.merged({score = 400}, true), play.merged({score = 400}, true)],
+			["너무 많은 말", w, uid, row.merged({score = 640, kills = 61}, true), play.merged({score = 640}, true)], ["없는 칸", w, uid, row.merged({score = 285, x = 1}, true), play.merged({score = 285}, true)],
+			["이상한 닉네임", w, uid, row.merged({score = 285, name = "<b>"}, true), play.merged({score = 285}, true)]]:
 		check(await put(a, bad_try[1], bad_try[2], bad_try[3], bad_try[4]) == 403, "막음: " + bad_try[0])
 	if w > 0: check(await put(a, w - 1, uid, row, play) == 403, "막음: 끝난 주")
 	var stranger := await put(b, w, b.me.uid, row, play, "")
@@ -148,10 +156,10 @@ func run() -> void:
 	# 다른 사람 스물다섯. 총점이 같은 사람도 있음
 	var names := ["도미노장인", "밤샘나이트", "룩앤롤", "퀸갬빗", "한수위", "비숍의꿈", "구슬굴러", "느긋한폰", "체크맨", "불꽃갈래"]
 	for i in 25:
-		var minus: int = [185, 190, 205, 205, 240, 195, 210, 170, 195, 230][i] if i < 10 else 150
+		var minus: int = [37, 38, 41, 41, 48, 39, 42, 34, 39, 46][i] if i < 10 else 30
 		var kills: int = 34 if i < 5 else (33 if i < 7 else (32 if i < 10 else 31 - (i - 10) / 2))
-		var sc := kills * 100 + (800 if kills == 34 else 0) - minus
-		await put(b, w, "p%02d" % i, {name = names[i] if i < 10 else i * 997, score = sc, kills = kills, count = clampi(minus / 13, 1, 40)}, {score = sc, sol = WeeklyRank.pack(best)}, "owner")
+		var sc := kills * 10 + (80 if kills == 34 else 0) - minus
+		await put(b, w, "p%02d" % i, {name = names[i] if i < 10 else i * 997, score = sc, kills = kills, count = clampi(minus * 5 / 13, 1, 40)}, {score = sc, sol = WeeklyRank.pack(best)}, "owner")
 	# 내 기록: 못 깬 판도 올라감 (검사 실행은 전송이 막혀 있어 잠깐 풂. 저장은 임시 폴더)
 	game.test_session = false
 	acc.me.ready = true
@@ -162,12 +170,23 @@ func run() -> void:
 		q.remove_at(i)
 		var left := Code.left_after(Weekly.board(w), q)
 		if left > 4 and (part.is_empty() or left < 34 - part[0]): part = [34 - left, q]
+	# 첫날 100점 단위로 올라가 있던 내 줄과 남의 줄
+	week.best = 0
+	week.sent = {}
+	week.quiet = 0
 	week.scored(part[0], 34, part[1])
+	await acc.login()
+	var first_score: int = part[0] * 100 - Weekly.total(part[1]) * 5
+	await put(b, w, acc.me.uid, {name = 5, score = first_score, kills = part[0], count = part[1].size()}, {score = first_score, sol = WeeklyRank.pack(part[1])}, "owner")
+	await put(b, w, "p24", {name = 24 * 997, score = 24 * 100 - 150, kills = 24, count = 11}, {score = 2250, sol = WeeklyRank.pack(best)}, "owner")
 	rank.renew()
 	rank.show_week(w)
 	await settle()
 	var t: Dictionary = rank.table()
 	var above: int = range(25).filter(func(_i): return true).size()
+	var now_row: Dictionary = acc.values((await acc.mine("weekly/%d/ranks" % w, HTTPClient.METHOD_GET)).data.fields)
+	check(now_row.score == week.best and week.best < 400 and first_score > 2000, "첫날 단위의 내 줄이 새 단위로 바뀜 (%d → %d)" % [first_score, now_row.score])
+	check(t.rows.all(func(r): return r.score <= 420) and range(1, t.rows.size()).all(func(i): return t.rows[i].score <= t.rows[i - 1].score), "첫날 단위의 남의 줄도 새 단위로 보이고 차례가 맞음")
 	check(rank.state == "ok" and week.sent.score == week.best and t.me.score == week.best and t.players == 27, "못 깬 기록도 올라감 (%d점, %d위, %d명)" % [week.best, t.me.place, t.players])
 	check(t.rows.size() == 10 and t.rows[2].place == 3 and t.rows[3].place == 3 and t.rows[4].place == 5, "같은 총점은 공동 순위")
 	await shot("4_mine_below")
@@ -183,7 +202,7 @@ func run() -> void:
 		if game.phase == "result": break
 	await frames(60)
 	await settle()
-	check(week.best == 4020 and week.sent.score == 4020, "깨자마자 순위에 올라감")
+	check(week.best == 384 and week.sent.score == 384, "깨자마자 순위에 올라감")
 	game.arena.leave()
 	await moved()
 	await settle()
@@ -195,9 +214,9 @@ func run() -> void:
 	rank.renew()
 	rank.show_week(w)
 	await settle()
-	check(rank.state == "ok" and rank.table().me.score == 4020 and week.sent.score == 4020, "다른 기기의 더 좋은 기록을 지킴")
+	check(rank.state == "ok" and rank.table().me.score == 384 and week.sent.score == 384, "다른 기기의 더 좋은 기록을 지킴")
 	# 닉네임만 바꿈
-	week.best = 4020
+	week.best = 384
 	acc.rename("새이름")
 	rank.renew()
 	rank.show_week(w)
@@ -212,7 +231,7 @@ func run() -> void:
 	check(game.popup.flip.visible and not game.popup.over, "지난주 단추가 생김")
 	game.popup.turn()
 	await settle()
-	check(game.popup.over and game.popup.info.me.score == 4020 and game.popup.go_btn.text == "1위 배치 보기", "지난주 순위와 내 순위")
+	check(game.popup.over and game.popup.info.me.score == 384 and game.popup.go_btn.text == "1위 배치 보기", "지난주 순위와 내 순위")
 	await shot("6_last_week")
 	Weekly.shift = 0
 	# 이미 끝난 주의 배치는 누구나 받음 (규칙으로는 -1주차를 못 쓰니, 규칙을 건너뛰어 놓고 시계 대신 owner 로 읽음)

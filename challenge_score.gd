@@ -1,9 +1,6 @@
 extends RefCounted
 
 const HAND_CAP := 10
-# 화면에는 10배로 보여 줌: 주간 대결과 같은 단위(말 하나 100점)로 맞추려고.
-# 저장·서버 순위·플레이 기록은 예전 단위 그대로라서, 이미 올라간 기록을 고칠 필요가 없음
-const SHOW := 10
 
 static func new_run() -> Dictionary:
 	return {kills=0, coins=0, chain=0, retries=0, bosses=0, hints=0, clean=0, practice=false}

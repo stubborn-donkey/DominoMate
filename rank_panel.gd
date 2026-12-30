@@ -57,7 +57,7 @@ func line(y: int, place: String, row: Dictionary, own: bool) -> void:
 	cell(LEFT + 4, y, 50, place, MEDAL[row.place - 1] if row.place in [1, 2, 3] else col, HORIZONTAL_ALIGNMENT_CENTER)
 	cell(LEFT + 64, y, 150, acc.name_text(row.name), col)
 	cell(LEFT + 210, y, 56, str(row.stage), col, HORIZONTAL_ALIGNMENT_CENTER)
-	cell(LEFT + 266, y, 70, comma(row.score * rank.game.ChallengeScore.SHOW), "ffd86d" if own else "f3c65c", HORIZONTAL_ALIGNMENT_RIGHT)
+	cell(LEFT + 266, y, 70, comma(row.score), "ffd86d" if own else "f3c65c", HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _draw() -> void:
 	Frame.frame(self)

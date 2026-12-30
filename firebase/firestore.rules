@@ -30,7 +30,8 @@ service cloud.firestore {
       allow get: if true;
       allow list: if request.query.limit <= 1000;
       allow create: if mine() && good(request.resource.data);
-      allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
+      allow update: if mine() && good(request.resource.data)
+          && (request.resource.data.score >= resource.data.score || resource.data.score > resource.data.kills * 10 + 80);   // 뒤쪽: 첫날의 100점 단위 줄은 새 단위로 바꿀 수 있음
       allow delete: if mine();
     }
     // 주간 대결 (weekly_rank.gd): 1주차 = 2026-12-28 월요일 09:00(한국)부터. 주마다 한 사람이 한 줄
@@ -49,20 +50,21 @@ service cloud.firestore {
         function mine() {
           return request.auth != null && request.auth.uid == uid;
         }
-        // 총점 = 부순 말 × 100 + 전멸 800 - 도미노 하나에 10~20
+        // 총점 = 부순 말 × 10 + 전멸 80 - 도미노 하나에 2~4
         function good(d) {
           return d.keys().hasOnly(['name', 'score', 'kills', 'count']) && d.keys().hasAll(['name', 'score', 'kills', 'count'])
             && nick(d.name)
             && d.kills is int && d.kills > 0 && d.kills <= 60
             && d.count is int && d.count > 0 && d.count <= 40
             && d.score is int && d.score > 0
-            && d.score <= d.kills * 100 + 800 - d.count * 10 && d.score >= d.kills * 100 - d.count * 20
+            && d.score <= d.kills * 10 + 80 - d.count * 2 && d.score >= d.kills * 10 - d.count * 4
             && getAfter(/databases/$(database)/documents/weekly/$(w)/plays/$(uid)).data.score == d.score;
         }
         allow get: if true;
         allow list: if request.query.limit <= 1000;
         allow create: if live() && mine() && good(request.resource.data);
-        allow update: if live() && mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
+        allow update: if live() && mine() && good(request.resource.data)
+          && (request.resource.data.score >= resource.data.score || resource.data.score > resource.data.kills * 10 + 80);   // 뒤쪽: 첫날의 100점 단위 줄은 새 단위로 바꿀 수 있음
         allow delete: if mine();
       }
       match /plays/{uid} {
