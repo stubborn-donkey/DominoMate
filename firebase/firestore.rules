@@ -1,7 +1,4 @@
 rules_version = '2';
-// 플레이 기록 받는 규칙 (telemetry.gd)
-//  - 게임은 "events" 모음에 새 기록을 만들기만 할 수 있어요.
-//  - 읽기·고치기·지우기는 막혀 있어요. 기록은 Firebase 콘솔에서 주인만 봐요.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /events/{id} {
@@ -9,7 +6,8 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() < 40
         && request.resource.data.size() < 60;
-      allow read, update, delete: if false;
+      allow read: if request.auth != null && request.auth.uid == 'DKdKuwLWHcWioXlbFcy0kWV0BWI3';
+      allow update, delete: if false;
     }
     // 닉네임 (account.gd): 뽑은 번호이거나, 직접 쓴 한글·영어·숫자 2~8자
     function nick(n) {
@@ -30,11 +28,25 @@ service cloud.firestore {
       allow get: if true;
       allow list: if request.query.limit <= 1000;
       allow create: if mine() && good(request.resource.data);
-      allow update: if mine() && good(request.resource.data)
-          && (request.resource.data.score >= resource.data.score || resource.data.score > resource.data.kills * 10 + 80);   // 뒤쪽: 첫날의 100점 단위 줄은 새 단위로 바꿀 수 있음
+      allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
       allow delete: if mine();
     }
-    // 주간 대결 (weekly_rank.gd): 1주차 = 2026-12-28 월요일 09:00(한국)부터. 주마다 한 사람이 한 줄
+    // 보관한 기록 (account.gd): 구글로 로그인한 사람이 자기 것만 읽고 씀
+    match /saves/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function good(d) {
+        return d.keys().hasOnly(['save', 'arena', 'name', 't']) && d.keys().hasAll(['save', 'arena', 'name', 't'])
+          && d.save is string && d.save.size() < 200000
+          && d.arena is string && d.arena.size() < 600000
+          && nick(d.name) && d.t is int;
+      }
+      allow get, delete: if mine();
+      allow create, update: if mine() && good(request.resource.data)
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+      // 주간 대결 (weekly_rank.gd): 1주차 = 2026-12-28 월요일 09:00(한국)부터. 주마다 한 사람이 한 줄
     //  ranks = 순위 줄(누구나 봄), plays = 그 배치(그 주가 끝나야 남에게 보임). 두 줄은 한꺼번에 올려야 함
     match /weekly/{w} {
       function starts(n) {
@@ -79,6 +91,7 @@ service cloud.firestore {
         allow delete: if mine();
       }
     }
+
     // 모두의 맵 (arena_online.gd): 누구나 보고, 자기 맵만 올리고 내림. 남은 성공 수나 신고 수를 1씩만 올릴 수 있음
     match /maps/{id} {
       function good(d) {
@@ -106,21 +119,6 @@ service cloud.firestore {
     match /reports/{id} {
       allow create: if request.auth != null && request.resource.data.keys().hasOnly(['map'])
         && request.resource.data.map is string && id == request.resource.data.map + '_' + request.auth.uid;
-    }
-    // 보관한 기록 (account.gd): 구글로 로그인한 사람이 자기 것만 읽고 씀
-    match /saves/{uid} {
-      function mine() {
-        return request.auth != null && request.auth.uid == uid;
-      }
-      function good(d) {
-        return d.keys().hasOnly(['save', 'arena', 'name', 't']) && d.keys().hasAll(['save', 'arena', 'name', 't'])
-          && d.save is string && d.save.size() < 200000
-          && d.arena is string && d.arena.size() < 600000
-          && nick(d.name) && d.t is int;
-      }
-      allow get, delete: if mine();
-      allow create, update: if mine() && good(request.resource.data)
-        && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
   }
 }
