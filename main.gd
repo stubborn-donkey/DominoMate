@@ -271,6 +271,14 @@ func _ready() -> void:
 		if ua.is_empty() or "--logo" in ua:
 			show_logo()
 		for a in OS.get_cmdline_user_args():   # 시험용: -- --screen=modes 로 그 화면부터
+			if a == "--prologue":   # 시험용: 시작 장면(마지막 한 수) 틀기
+				open_first_level.call_deferred()
+			if a.begins_with("--gate="):   # 시험용: 땅 입구 장면 틀기
+				cur_theme = a.substr(7)
+				var gm = preload("res://gate_memory.gd").new()
+				gate_memory = gm
+				ui_root.add_child(gm)
+				gm.begin.call_deferred(self)
 			if a.begins_with("--card="):   # 시험용: 새 도미노·보석 카드 띄우기
 				show_new_card.call_deferred(a.substr(7))
 			if a.begins_with("--theme="):   # 시험용: --screen=levels 앞에 두면 그 테마의 스테이지 고르기
@@ -1088,7 +1096,7 @@ func start_level(i: int) -> void:
 		show_new_card(card)
 
 const NewCard = preload("res://new_domino_card.gd")
-var cards_seen := {}   # 이미 본 새 도미노·보석 카드 (저장됨)
+var cards_seen := {}   # 이미 본 새 도미노 카드 (저장됨)
 func show_new_card(key: String) -> void:
 	cards_seen[key] = true
 	write_save()
@@ -1097,9 +1105,7 @@ func show_new_card(key: String) -> void:
 	var c := NewCard.new()
 	popup = c
 	modal.get_child(1).add_child(c)
-	c.setup_card(self, key, func():
-		close_modal()
-		if key.begins_with("gem_") and screen == "themes": refresh_themes())
+	c.setup_card(self, key, close_modal)
 	modal.show()
 
 # ----- 플레이 기록 (Firebase로 보내서 어디서 막히고 얼마나 걸렸는지 분석) -----
@@ -3157,11 +3163,6 @@ func refresh_themes() -> void:
 	var total := collection_stars()
 	theme_total.text = "%d / %d" % [total.x, total.y]
 	if pending_theme != "" and theme_open(pending_theme):
-		# 보스를 처음 이긴 뒤: 되찾은 보석 카드를 먼저 보여 주고, 닫으면 다음 땅이 열리는 연출
-		var gem: String = "gem_" + Rules.THEME_ORDER[Rules.THEME_ORDER.find(pending_theme) - 1]
-		if NewCard.CARDS.has(gem) and not cards_seen.has(gem):
-			show_new_card(gem)
-			return
 		theme_reveal = ThemeReveal.new()
 		themes_box.add_child(theme_reveal)
 		theme_reveal.begin(self, pending_theme)

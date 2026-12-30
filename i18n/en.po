@@ -1595,8 +1595,6 @@ msgstr "Placed %d  /  Goal %d"
 msgid "처치 %d / %d"
 msgstr "Kills %d / %d"
 
-msgid "체크메이트!"
-msgstr "Checkmate!"
 
 msgid "목록"
 msgstr "List"
@@ -1733,15 +1731,6 @@ msgstr "Stage stars stay unchanged"
 msgid "%s 개방"
 msgstr "%s unlocked"
 
-msgid "왕관의 세 보석이 흩어지고, 왕이 저주에 잠겼다."
-msgstr "The crown's gems scattered. The king was cursed."
-
-msgid "보석을 지키는 말들이 모두 적이 되었다."
-msgstr "The pieces guarding the gems turned against us."
-
-msgid "「아버지…」"
-msgstr "Father…"
-
 msgid "잘못 놓은 도미노를 눌러 회수해 줘"
 msgstr "Tap the misplaced domino to take it back."
 
@@ -1843,21 +1832,6 @@ msgstr "Fire spreads through the logs. Push!"
 
 msgid "비숍의 다른 갈래를 문까지 이어 봐"
 msgstr "Lead the other branch to the door."
-
-msgid "아버지는 늘 저 문 앞에 계셨지."
-msgstr "Father was always there by the gate."
-
-msgid "여기 앉아 해가 지는 걸 보곤 했어."
-msgstr "I used to sit here and watch the sunset."
-
-msgid "두 번 반짝이면 아버지가 돌아올 시간이었지."
-msgstr "Two flashes meant Father was on his way home."
-
-msgid "그날은 두 번째 불빛이 오지 않았어."
-msgstr "That day, the second flash never came."
-
-msgid "아버지, 나 왔어."
-msgstr "Father, I'm here."
 
 msgid "홈 화면에서 크게 보기"
 msgstr "Play from Home Screen"
@@ -2550,9 +2524,6 @@ msgstr "Delete failed · try again"
 msgid "도전자"
 msgstr "Challenger"
 
-msgid "「%s, 시작은 하나면 돼.」"
-msgstr "“%s, one is all it takes.”"
-
 msgid "%s, 왕궁에 아침이 돌아왔다"
 msgstr "%s, morning has returned"
 
@@ -2769,35 +2740,8 @@ msgstr "New domino: Electric"
 msgid "새 도미노: 불 도미노"
 msgstr "New domino: Fire"
 
-msgid "세 보석을 함께"
-msgstr "All three gems"
-
 msgid "새 도미노: 2칸 도미노"
 msgstr "New domino: 2-tile"
-
-msgid "성채의 왕이 남긴 푸른 보석"
-msgstr "The Citadel King left a blue gem."
-
-msgid "연못을 건널 물 도미노가 됨"
-msgstr "It became a water domino to cross the pond."
-
-msgid "연못의 왕이 남긴 노란 보석"
-msgstr "The Pond King left a yellow gem."
-
-msgid "끊긴 전선을 깨울 전기 도미노가 됨"
-msgstr "It became an electric domino to wake the wires."
-
-msgid "전기 군주가 남긴 붉은 보석"
-msgstr "The Volt Lord left a red gem."
-
-msgid "용암을 건널 불 도미노가 됨"
-msgstr "It became a fire domino to cross the lava."
-
-msgid "용암의 왕이 남긴 왕궁 열쇠"
-msgstr "The Lava King left the palace key."
-
-msgid "세 보석을 모두 써야 하는 곳"
-msgstr "Here you need all three gems."
 
 msgid "닫힌 문 앞에서 끊긴 길"
 msgstr "The path stops at a door."
@@ -2841,49 +2785,69 @@ msgstr "Warm Ground"
 msgid "작은 불씨"
 msgstr "Small Ember"
 
-msgid "「돌아왔구나, 내 아이야.」"
-msgstr "\"You came back, my child.\""
-
-msgid "저주가 풀리고, 아버지가 돌아왔다"
-msgstr "The curse lifted. Father came home."
-
 msgid "계속"
 msgstr "Continue"
 
-msgid "푸른 보석을 되찾음"
-msgstr "Blue gem recovered"
+msgid "킹이 저주에 잠겼다."
+msgstr "A curse fell upon the king."
 
-msgid "성채의 왕이 지키던 아버지 왕관의 보석"
-msgstr "Father's crown gem, kept by the Citadel King."
+msgid "깨어난 말들이 판을 모두 차지했다."
+msgstr "The pieces awoke and took the whole board."
 
-msgid "다음 땅: 물에 잠긴 연못"
-msgstr "Next: the flooded pond"
+msgid "저주를 피한 건 작은 메이트 하나뿐."
+msgstr "Only little Mate escaped the curse."
 
-msgid "노란 보석을 되찾음"
-msgstr "Yellow gem recovered"
+msgid "「%s, 도미노로 체크메이트하자.」"
+msgstr "\"%s, let's checkmate with dominoes.\""
 
-msgid "연못의 왕이 지키던 두 번째 보석"
-msgstr "The second gem, kept by the Pond King."
+msgid "첫 번째 방벽: 물에 잠긴 연못"
+msgstr "First barrier: the flooded pond"
 
-msgid "다음 땅: 불빛이 꺼진 공장"
-msgstr "Next: the dark factory"
+msgid "두 번째 방벽: 불 꺼진 공장"
+msgstr "Second barrier: the dark factory"
 
-msgid "붉은 보석을 되찾음"
-msgstr "Red gem recovered"
+msgid "세 번째 방벽: 끓어오르는 용암"
+msgstr "Third barrier: the boiling lava"
 
-msgid "전기 군주가 지키던 마지막 보석"
-msgstr "The last gem, kept by the Volt Lord."
+msgid "방벽 너머, 킹의 왕궁"
+msgstr "Past the barriers: the king's palace"
 
-msgid "다음 땅: 끓어오르는 용암"
-msgstr "Next: the boiling lava"
+msgid "킹은 왕궁을 세 겹의 방벽으로 둘러쌌다."
+msgstr "The king walled his palace with three barriers."
 
-msgid "왕궁 열쇠를 얻음"
-msgstr "Palace key obtained"
+msgid "보통 도미노는 물을 못 건넘"
+msgstr "Plain dominoes can't cross water."
 
-msgid "세 보석이 모두 모임"
-msgstr "All three gems are back."
+msgid "연못 물을 머금은 도미노로 첫 방벽 넘기"
+msgstr "Soak one in pond water to pass the first barrier."
 
-msgid "다음: 아버지가 기다리는 왕궁"
-msgstr "Next: the palace, where Father waits"
+msgid "죽은 전선이 길을 막음"
+msgstr "Dead wires block the way."
+
+msgid "전류가 흐르는 쇠 도미노로 전선 깨우기"
+msgstr "Wake them with a charged iron domino."
+
+msgid "보통 도미노는 용암에 녹음"
+msgstr "Plain dominoes melt in lava."
+
+msgid "불이 붙는 도미노로 마지막 방벽 넘기"
+msgstr "Pass the last barrier with a burning domino."
+
+msgid "킹의 왕궁"
+msgstr "The King's Palace"
+
+msgid "세 방벽을 모두 넘음"
+msgstr "All three barriers are behind you."
+
+msgid "세 도미노를 모두 써서 킹에게"
+msgstr "Use all three dominoes to reach the king."
+
+
+msgid "저주가 풀리고, 말들은 판 위의 자리로 돌아갔다"
+msgstr "The curse lifted. The pieces returned to their squares."
+
+msgid "체크메이트!"
+msgstr "Checkmate!"
+
 msgid "처음부터"
 msgstr "Start Over"

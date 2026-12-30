@@ -95,7 +95,7 @@ func render():
 				box(237,jewel.y-4,6,8,"ff5858")
 			if f>=44 and f<54:box(0,0,480,220,Color(1,.18,.25,(54-f)*.052))
 			red()
-			line("왕관의 세 보석이 흩어지고, 왕이 저주에 잠겼다.",250,16,smoothstep(9.,23.,f))
+			line("킹이 저주에 잠겼다.",250,16,smoothstep(9.,23.,f))
 		elif f<210:
 			box(0,0,480,220,"22092498")
 			floor_tiles(116)
@@ -110,7 +110,7 @@ func render():
 					var y=132+row*25+6*smoothstep(-5.,0.,age)
 					unit([[1,3,2,1],[4,1,2,1],[2,1,1,3]][row][abs(j if j>=0 else -1-j)%4],x,y,1.4+row*.38,age,.66+row*.17)
 			red()
-			line("보석을 지키는 말들이 모두 적이 되었다.",250,16,smoothstep(102.,115.,f))
+			line("깨어난 말들이 판을 모두 차지했다.",250,16,smoothstep(102.,115.,f))
 		else:
 			box(0,0,480,220,"1f1021c0")
 			floor_tiles(126)
@@ -120,7 +120,7 @@ func render():
 			if f<258:
 				box(202,198,76,6,"1d1224")
 				mate(Vector2(240,202+3*smoothstep(218.,241.,f)),2.25,40 if f>227 and f<249 else 0)
-				line("「아버지…」",250,16,1.-smoothstep(246.,258.,f))
+				line("저주를 피한 건 작은 메이트 하나뿐.",250,16,1.-smoothstep(246.,258.,f))
 			else:
 				box(0,0,480,150,"120e208c")
 				floor_tiles(149)
@@ -160,7 +160,7 @@ func render():
 						for n in 5:
 							var at=pt+Vector2.from_angle(-2.8+n*.6)*age*(1.2+n%3)+Vector2(0,age*age*.13)
 							box(at.x,at.y,3,3,Color("ffcf6c",1.-age/12.))
-				if f<374:line(tr("「%s, 시작은 하나면 돼.」") % g.account.call_name(),250,16,smoothstep(258.,269.,f)*(1.-smoothstep(359.,374.,f)))
+				if f<374:line(tr("「%s, 도미노로 체크메이트하자.」") % g.account.call_name(),250,16,smoothstep(258.,269.,f)*(1.-smoothstep(359.,374.,f)))
 	if f>=379 and f<410:box(0,0,480,270,Color(.06,.035,.1,1.-abs(395.-f)/16.))
 
 func fracture(p,t,j):
