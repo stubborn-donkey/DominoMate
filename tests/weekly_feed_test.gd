@@ -109,6 +109,8 @@ func run() -> void:
 	# 아레나에서 코드로 미리 해 보기
 	at(0)
 	week.take(file(maps + [fresh]))
+	check(week.ahead("위클리 3") < 0, "주인이 아니면 미리 해 보기 안 됨")
+	game.dev_on = true
 	check(week.ahead("위클리 3") == 2 and week.ahead(" weekly-9 ") == 8 and week.ahead("위클리 0") < 0 and week.ahead("위클리 10") < 0 and week.ahead("DM1-abc") < 0, "코드 알아보기")
 	game.close_modal()
 	game.stars["tutorial_0"] = 1
