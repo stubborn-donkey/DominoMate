@@ -82,7 +82,8 @@ func _process(delta):
 	if keys != new_keys:
 		dismiss()
 		keys = new_keys
-	top = 39 if not game.tool_btns.quick_sol.visible else 67
+	# 메뉴 버튼과 도전 별 칸(시험용 정답 버튼까지) 바로 아래에서 시작해 서로 겹치지 않게 함
+	top = 5 + ceili(game.hud.get_combined_minimum_size().y)
 	bottom = int(vp.y) - game.DOCK_H
 	spacing = mini(30, floori(float(bottom-top)/Passive.LIMIT))
 	var placing = game.phase == "place" and game.dock_t > 0.9 and game.cam_man == null
@@ -154,7 +155,7 @@ func path(t):
 
 func _draw():
 	if age >= 0:
-		var y := 12 if game.anim else 40
+		var y := 12 if game.anim else (top if game.phase == "place" else 40)
 		draw_set_transform(Vector2(0,y))
 		plate(8,0,116,29,"ff9a41")
 		icon(active,Vector2(24,14),19)

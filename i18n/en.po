@@ -2962,3 +2962,6 @@ msgstr "Not ranked yet"
 
 msgid "불러오는 중"
 msgstr "Loading"
+
+msgid "쓴 도미노 %d개"
+msgstr "Dominoes: %d"

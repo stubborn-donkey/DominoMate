@@ -12,6 +12,12 @@ var tally := {}       # 주간 대결의 점수 계산 {killed, foes, minus, poi
 var clock := 0.0
 var sfx
 const IMPACT := 0.31
+# 주간 대결: 부순 말 → 전멸 → 도미노 감점 순서로 [시작, 끝] 동안 숫자가 바뀌고, 총점이 같이 움직임
+const COUNT := [[0.35, 1.15], [1.25, 1.65], [1.75, 2.1]]
+const COUNT_END := 2.1
+var impact := IMPACT   # 도장이 찍히는 때. 주간 대결은 총점이 다 나온 뒤
+var shown := [0, 0, 0]
+var tick_at := 0.0
 
 func present(game, entry: Dictionary, amount: int, actions: Array) -> void:
 	board = entry.map
@@ -25,6 +31,7 @@ func present(game, entry: Dictionary, amount: int, actions: Array) -> void:
 	tally = entry.get("tally", {})
 	if not tally.is_empty():
 		rival_score = entry.par
+		impact = COUNT_END + 0.2
 		if tally.killed < tally.foes: heading = tr("남은 적 %d") % (tally.foes - tally.killed)
 	custom_minimum_size = Vector2(372,215)
 	for i in actions.size():
@@ -36,11 +43,29 @@ func present(game, entry: Dictionary, amount: int, actions: Array) -> void:
 func _process(delta: float) -> void:
 	var before := clock
 	clock += delta
-	if before < IMPACT and clock >= IMPACT and (tally.is_empty() or tally.killed == tally.foes):
+	if not tally.is_empty(): count(before)
+	if before < impact and clock >= impact and (tally.is_empty() or tally.killed == tally.foes):
 		sfx.play("box_thud",-5.0,1.12)
 		sfx.play("ting",-7.0,1.1,0.09)
 	queue_redraw()
-	if clock > IMPACT + 0.65: set_process(false)
+	if clock > impact + 0.65: set_process(false)
+
+func count(before: float) -> void:
+	var goal := [tally.killed * 100, 800 if tally.killed == tally.foes else 0, -tally.minus]
+	for i in 3:
+		var u := clampf((clock-COUNT[i][0])/(COUNT[i][1]-COUNT[i][0]),0,1)
+		var value := roundi(goal[i]*(1-pow(1-u,2)))
+		if value != shown[i] and clock >= tick_at:
+			sfx.play("coin",-15.0,0.8 if i == 2 else 1.0+0.3*i+0.4*u)
+			tick_at = clock+0.07
+		shown[i] = value
+	if before < COUNT_END and clock >= COUNT_END: sfx.play("ting",-9.0,1.2)
+
+# 창을 누르면 숫자가 오르는 것을 건너뜀
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and not tally.is_empty() and clock < COUNT_END:
+		clock = COUNT_END-0.001
+		accept_event()
 
 func _draw() -> void:
 	Frame.frame(self)
@@ -77,26 +102,29 @@ static func comma(n: int) -> String:
 # 주간 대결: 총점이 어떻게 나왔는지 한 줄씩
 func draw_tally() -> void:
 	var all: bool = tally.killed == tally.foes
-	var rows := [[tr("부순 말 %d/%d") % [tally.killed, tally.foes], "+" + comma(tally.killed * 100), "fff1cc"],
-		["전멸", "+800" if all else "0", "97f2cd" if all else "8f7f86"],
-		[tr("도미노 %d개") % used, "-%d" % tally.minus, "ff9b81"]]
+	var rows := [[tr("부순 말 %d/%d") % [tally.killed, tally.foes], "+" + comma(shown[0]) if shown[0] else "0", "fff1cc"],
+		["전멸", "+%d" % shown[1] if shown[1] else "0", "97f2cd" if all else "8f7f86"],
+		[tr("쓴 도미노 %d개") % used, "%d" % shown[2], "ff9b81"]]
 	for i in 3:
 		var y := 60 + i * 15
 		draw_string(font,Vector2(184,y),tr(rows[i][0]),HORIZONTAL_ALIGNMENT_LEFT,100,11,Color("e5cfa1"))
 		draw_string(font,Vector2(284,y),rows[i][1],HORIZONTAL_ALIGNMENT_RIGHT,62,12,Color(rows[i][2]))
 	box(184,96,162,1,"543743")
 	draw_string(font,Vector2(184,114),tr("총점"),HORIZONTAL_ALIGNMENT_LEFT,60,12,Color("fff1cc"))
-	draw_string(font,Vector2(244,116),comma(tally.points),HORIZONTAL_ALIGNMENT_RIGHT,102,20,Color("ffdc7c"))
+	var age := clock-COUNT_END
+	var landed := age >= 0 and age < 0.3
+	var up := roundi(3*sin(PI*age/0.3)) if landed else 0
+	draw_string(font,Vector2(244,116-up),comma(maxi(0,shown[0]+shown[1]+shown[2])),HORIZONTAL_ALIGNMENT_RIGHT,102,20,Color("fffbe0" if landed else "ffdc7c"))
 	bevel(180,122,168,21,"19443e")
 	var note: String = tr("내 최고 기록 %s") % comma(record)
 	if tally.points > rival_score: note = tr("컴퓨터보다 %d점 높음") % (tally.points - rival_score)
 	elif tally.points == record: note = tr("컴퓨터 기록 %s") % comma(rival_score)
-	txt(264,137,note,"97f2cd",11)
+	if age >= 0: txt(264,137,note,"97f2cd",11)
 	if all: seal()
 
 func seal() -> void:
-	if clock < 0.14: return
-	var t := clock - IMPACT
+	if clock < impact - 0.17: return
+	var t := clock - impact
 	var scale_factor := 1.0 + 0.65 * pow(clampf(-t/0.17,0,1),2)
 	var center := Vector2(153,125)
 	draw_set_transform(center,0,Vector2.ONE * scale_factor)

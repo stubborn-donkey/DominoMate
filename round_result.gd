@@ -5,12 +5,20 @@ const HEART_HEAL_START := 0.26
 const HEART_BREAK_START := 0.85
 const HEART_STEP := 0.075
 const HEART_BREAK_DURATION := 0.33
+const Rank = preload("res://rank_panel.gd")
+const SCORE_START := 0.9      # 코인이 다 들어온 뒤 점수가 오르기 시작
+const SCORE_TIME := 0.9
+const SCORE_END := SCORE_START + SCORE_TIME
 var g
 var outcome: Dictionary
 const CLEAR_TRIM := 16
 var clear: bool
 var final_hp: int
 var points: int
+var total_before: int   # 이번 판 전까지의 점수
+var total_after: int
+var shown := 0          # 지금 화면에 보이는 점수
+var tick_at := 0.0
 var note: String
 var star_won := false
 var t := 0.0
@@ -29,6 +37,10 @@ func setup_round(game, settlement: Dictionary) -> void:
 	final_hp = maxi(0, outcome.hp + heal)
 	var fallen: int = g.map.doms.filter(func(d): return d.get("fell",false)).size()
 	points = Score.SHOW * Score.board_gain(g.run,g.stage,g.kills,count,fallen,boss_alive,outcome.hp,g.is_boss())
+	var raw: int = Score.SHOW * Score.calculate(g.run,g.stage,0).raw
+	total_before = maxi(0,raw)
+	total_after = maxi(0,raw+points)
+	shown = total_before
 	var action := "다음 스테이지"
 	if final_hp == 0:
 		action = "도전 종료"
@@ -101,10 +113,23 @@ func _process(dt):
 	if paid and gain != last_gain:
 		g.sfx.play("coin",-10.0,1.0+.2*t)
 		last_gain = gain
+	count_score(previous)
 	queue_redraw()
 	var last_break := HEART_BREAK_START + maxi(0, g.hp - final_hp - 1) * HEART_STEP
-	if t >= maxf(1.5, last_break + HEART_BREAK_DURATION):
+	if t >= maxf(SCORE_END + .5, last_break + HEART_BREAK_DURATION):
 		set_process(false)
+
+# 점수가 빠르게 오르다 끝에서 느려지며 멈춘다. 오르는 동안 점점 높아지는 소리
+func count_score(previous: float) -> void:
+	if points <= 0: return
+	var u := clampf((t-SCORE_START)/SCORE_TIME,0,1)
+	shown = roundi(lerpf(total_before,total_after,1-pow(1-u,3)))
+	if u > 0 and u < .85 and t >= tick_at:
+		g.sfx.play("coin",-17.0,1.1+.6*u)
+		tick_at = t+.07
+	if previous < SCORE_END and t >= SCORE_END:
+		g.sfx.play("ting",-9.0,1.2)
+		g.buzz(20,.4)
 
 func _draw():
 	frame(t+LAND-.5 if clear else t,clear,CLEAR_TRIM if clear else 0)
@@ -141,14 +166,21 @@ func _draw():
 		divider = maxi(divider,49+offset+roundi(g.font.get_string_size(gain_text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x))
 		draw_string(g.font,Vector2(45+offset,159),gain_text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("e0bd91") if paid else Color("a99bb3"))
 	box(divider,144,1,20,"694e53")
-	var score := tr("+%d점") %points
-	var room := 186-divider-3
-	var px := 14 if g.font.get_string_size(score,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x <= room else 12
-	draw_string(g.font,Vector2(divider+3,159),score,HORIZONTAL_ALIGNMENT_CENTER,room,px,Color("86eed6"))
+	draw_score(divider+3,186-divider-3)
 	for i in mini(4,outcome.gain) if paid else 0:
 		var u := (t-.18-i*.075)/.39
 		if u>0 and u<1:
 			draw_texture(coin,Vector2(42-16*u,99+49*u-19*sin(PI*u)).round())
+
+# 윗줄: 이번 판에서 얻은 점수, 아랫줄: 그만큼 올라가는 총점
+func draw_score(x: int, room: int) -> void:
+	draw_string(g.font,Vector2(x,150),tr("+%d점") %points,HORIZONTAL_ALIGNMENT_CENTER,room,11,Color("86eed6"))
+	var text := Rank.comma(shown)
+	var age := t-SCORE_END
+	var landed := points > 0 and age >= 0 and age < .3
+	var up := roundi(3*sin(PI*age/.3)) if landed else 0
+	draw_string(g.font,Vector2(x,166-up),text,HORIZONTAL_ALIGNMENT_CENTER,room,18 if text.length() < 7 else 14,Color("fffbe0" if landed else "ffda70"))
+	if points > 0: sparks(Vector2(x+room/2.,161),age,10)
 
 func draw_health(y:int):
 	var heart = g.icon_x("heart",2)

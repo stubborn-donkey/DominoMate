@@ -46,7 +46,7 @@ func update() -> void:
 func cell(x: int, y: int, w: int, s: String, col: String, side := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	draw_string(font, Vector2(x, y), tr(s), side, w, 12, Color(col))
 
-func comma(n: int) -> String:
+static func comma(n: int) -> String:
 	var s := str(n)
 	for i in range(s.length() - 3, 0, -3): s = s.insert(i, ",")
 	return s
