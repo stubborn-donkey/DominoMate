@@ -1,8 +1,8 @@
 extends "res://domino_icon.gd"
 
 const GLYPHS = preload("res://domino_skin.gd").GLYPHS
-const PAINT = ["ede3ca","ff7842","55d6ff","ffdc45"]
-const DARK = ["585260","792c26","124783","77501c"]
+const PAINT = ["ede3ca","ff7842","55d6ff","ffdc45","c391ff"]   # 마지막은 히든
+const DARK = ["585260","792c26","124783","77501c","48236f"]
 var index: int
 var selected: bool
 var unread: bool
@@ -37,7 +37,11 @@ func _draw():
 	box(5,2,w-10,1,"fff0c6" if selected else "80717b")
 	box(3,17,w-6,8,Color(0,0,0,.15))
 	# 보석(20점)과 글을 한 덩어리로 가운데에 둔다. 글 길이는 언어마다 달라서 재서 맞춘다.
-	var wide := font.get_string_size(tr(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+	var px_size := 12
+	var wide := font.get_string_size(tr(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,px_size).x
+	if wide > w-28:   # 탭이 다섯 개면 긴 영어는 글씨를 줄임
+		px_size = 10
+		wide = font.get_string_size(tr(caption),HORIZONTAL_ALIGNMENT_LEFT,-1,px_size).x
 	var x := roundi(m-(22+wide)*.5)+10
 	# 팔각 보석에 도미노 각인을 새긴다.
 	bevel(x-10,4,20,20,"18131d",5)
@@ -49,6 +53,12 @@ func _draw():
 		bevel(x-4,8,8,12,"f5edcf",1)
 		box(x-1,10,2,2,"302235")
 		box(x-4,14,8,1,"776450")
+	elif index == 4:
+		# 작은 왕관
+		for i in [-4,-1,2]: box(x+i,9,2,6,"ffd45f")
+		box(x-4,13,8,4,"ffd45f")
+		box(x-4,16,8,1,"b8782c")
+		box(x-1,14,2,2,"a95bff")
 	else:
 		for i in 11:
 			for j in 11:
@@ -57,7 +67,7 @@ func _draw():
 					var ink := color if mark == "o" else Color("fffbd6")
 					if mark == "#": ink = Color("160f21")
 					box(x-5+j,9+i,1,1,ink if selected else ink.lerp(Color("635863"),.2))
-	txt(x+12+wide*.5,19,caption,"fff9dc" if selected else "dacec5",12)
+	txt(x+12+wide*.5,19,caption,"fff9dc" if selected else "dacec5",px_size)
 	if unread:
 		bevel(w-16,4,11,13,"ad3727",2)
 		box(w-12,6,2,5,"fff7be")
@@ -78,7 +88,7 @@ func _draw():
 			var px := roundi(m+side*(33+j*5))
 			var y := roundi(21-p*(12+j*2))
 			match index:
-				0:
+				0, 4:
 					box(px-2,y,5,1,hot)
 					box(px,y-2,1,5,hot)
 				1:

@@ -4045,12 +4045,12 @@ const SKIN_THEME := {none = "normal", fire = "lava", water = "pond", elec = "ele
 const SKIN_KILLS := 30
 const FINAL_KILLS := 50
 # 단계 이름 (속성마다 다름)
-const SKIN_NAMES := {none = ["석판", "금장", "왕관"], fire = ["불씨", "화염", "업화"], water = ["물방울", "물결", "심해"], elec = ["섬광", "번개", "뇌전"]}
+const SKIN_NAMES := {none = ["석판", "금장", "왕관", "왕의 유산"], fire = ["불씨", "화염", "업화"], water = ["물방울", "물결", "심해"], elec = ["섬광", "번개", "뇌전"]}
 var skin_kills := {none = 0, fire = 0, water = 0, elec = 0}
 var skin_eq := {none = 0, fire = 0, water = 0, elec = 0}     # 끼운 단계
 var skin_seen := {none = 0, fire = 0, water = 0, elec = 0}   # 단계별 알림 비트
 var skins_box: Control
-var skins_tab := "none"
+var skins_tab := "none"   # SKIN_KEYS 중 하나, 또는 "hidden"(히든 스킨: 개발자 모드에서만)
 var skin_reveals := {}
 var final_skins := {}
 const START_STARS := 3   # 처음부터 가진 도전 별
@@ -4102,6 +4102,7 @@ func skin_price(k: String) -> int:
 
 func skin_open(k: String, tier: int) -> bool:
 	if tier == 0: return true
+	if tier == 3: return dev_on and k == "none"   # 히든 스킨: 여는 조건을 정하기 전까지 개발자 모드에서만
 	if tier == 1: return skin_dev_all or skin_kills[k] >= SKIN_KILLS
 	return tier == 2 and (skin_dev_all or final_skins.has(k) or (final_ready(k) and skin_price(k) == 0))
 
@@ -4206,9 +4207,10 @@ func refresh_skins(animate_tab := false) -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 4)
 	v.add_child(tabs)
-	for k in SKIN_KEYS:
+	var keys: Array = SKIN_KEYS + (["hidden"] if dev_on else [])
+	for k: String in keys:
 		var on: bool = k == skins_tab
-		var tab_name: String = Rules.EL["" if k == "none" else k].n
+		var tab_name: String = "히든" if k == "hidden" else Rules.EL["" if k == "none" else k].n
 		var unread := not on and (skin_reveals.has(k+"1") or skin_reveals.has(k+"2"))
 		var b := mk_btn("", func():
 			if skins_tab == k:
@@ -4223,15 +4225,15 @@ func refresh_skins(animate_tab := false) -> void:
 		var gem := preload("res://skin_tab.gd").new()
 		b.add_child(gem)
 		gem.font = font
-		gem.setup(SKIN_KEYS.find(k), tab_name, on, unread, animate_tab)
+		gem.setup(keys.find(k), tab_name, on, unread, animate_tab)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(row)
-	var k: String = skins_tab
+	var k: String = "none" if skins_tab == "hidden" else skins_tab
 	var theme_key: String = SKIN_THEME[k]
 	var revealed := false
-	for tier in 3:
+	for tier: int in ([3] if skins_tab == "hidden" else [0, 1, 2]):
 		var unlocked := skin_open(k, tier)
 		var card := Button.new()
 		card.flat = true

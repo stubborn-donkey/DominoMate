@@ -872,6 +872,12 @@ msgstr "Gilded"
 msgid "왕관"
 msgstr "Crown"
 
+msgid "왕의 유산"
+msgstr "King's Legacy"
+
+msgid "히든"
+msgstr "Hidden"
+
 msgid "불씨"
 msgstr "Ember"
 
