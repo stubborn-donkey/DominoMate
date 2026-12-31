@@ -3308,6 +3308,7 @@ func draw_theme(art: Control, k: int, open: bool, current: bool, score: Vector2i
 const TR_CELL := 30.0            # 체스판 한 칸 크기 (480x270 화면이 16x9칸)
 const TR_FLIP := 110.0           # 칸 하나가 뒤집히는 시간(ms)
 const TR_WAVE := 16.0            # 물결이 한 칸 퍼지는 데 걸리는 시간(ms)
+const TR_FALL := 400.0           # 상자 뚜껑이 화면 위 바깥에서 떨어져 닫히는 시간(ms)
 const TR_DARK := Color(0.10, 0.075, 0.06)
 const TR_LIGHT := Color(0.24, 0.18, 0.13)
 const TR_GOLD := Color(0.66, 0.52, 0.30)
@@ -3339,7 +3340,7 @@ func go(cb: Callable, kind := "flip") -> void:
 			tr_cover = far * TR_WAVE + TR_FLIP
 			tr_open = tr_cover
 		"box":
-			tr_cover = 330.0 + 180.0     # 떨어져 닫힘 + 쿵 하고 잠깐 멈춤
+			tr_cover = TR_FALL + 180.0     # 떨어져 닫힘 + 쿵 하고 잠깐 멈춤
 			tr_open = 420.0
 		"piece":
 			tr_cover = 520.0 + 140.0
@@ -3443,7 +3444,7 @@ func update_curtain() -> void:
 					if q > tr_cover + 40 + i * tr_open / 4.0:
 						tr_sound("o%d" % i, func(): sfx.play("domino", -10.0, 1.25 - i * 0.06))
 		"box":
-			if q > 120:   # 소리 파일의 '쿵'이 0.2초쯤 뒤에 나서 미리 틀어 뚜껑 닫히는 때(330)에 맞춤
+			if q > TR_FALL - 210:   # 소리 파일의 '쿵'이 0.2초쯤 뒤에 나서 미리 틀어 뚜껑 닫히는 때에 맞춤
 				tr_sound("thud", tr_thud)
 			if q > tr_cover + 60:
 				tr_sound("creak", func(): sfx.play("creak", -8.0, 1.1))
@@ -3552,7 +3553,7 @@ func _draw_lid(r: Rect2) -> void:
 	var inner := r.grow(-3)
 	curtain.draw_rect(inner, Color(0.20, 0.13, 0.09))
 	# 닳은 결: 가로 줄무늬 몇 개
-	for k in 9:
+	for k in ceili((inner.size.y - 14) / 28):
 		var y := inner.position.y + 14 + k * 28
 		curtain.draw_rect(Rect2(inner.position.x, y, inner.size.x, 1), Color(0.16, 0.10, 0.07))
 	# 금색 테두리 띠와 모서리 쇠장식
@@ -3580,22 +3581,17 @@ func _draw_lid(r: Rect2) -> void:
 func _draw_box(q: float) -> void:
 	var vp := curtain.size
 	var full := Rect2(Vector2(-6, -6), vp + Vector2(12, 12))
-	if q < 330:
-		# 위에서 크게 내려오며 닫힘 (점점 작아져 화면에 딱 맞음) + 아래 그림자가 짙어짐
-		var r := q / 330.0
+	if q < TR_FALL:
+		# 화면 위 바깥에서 시작해 점점 빠르게 떨어져 닫힘 + 아래 그림자가 짙어짐
+		var r := q / TR_FALL
 		var e := r * r
 		curtain.draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.55 * e))
-		var sc := 1.35 - 0.35 * e
-		var sz := full.size * sc
-		var lr := Rect2((vp - sz) / 2 + Vector2(0, -vp.y * 0.25 * (1.0 - e)), sz)
-		lr.position = lr.position.round()
-		lr.size = lr.size.round()
-		_draw_lid(lr)
+		_draw_lid(Rect2(full.position - Vector2(0, roundf(full.size.y * (1.0 - e))), full.size))
 	elif q < tr_cover:
-		var sh := tr_shake(q, 330, 4)
+		var sh := tr_shake(q, TR_FALL, 4)
 		_draw_lid(Rect2(full.position + sh, full.size))
 		# 쿵 할 때 가장자리에서 먼지가 퍼짐
-		_draw_dust(q - 330, vp, 0.6)
+		_draw_dust(q - TR_FALL, vp, 0.6)
 	else:
 		# 뚜껑이 위로 열리며 살짝 기울어짐
 		var r2 := clampf((q - tr_cover) / tr_open, 0.0, 1.0)
