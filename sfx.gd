@@ -97,7 +97,7 @@ var _equip := AudioStreamPlayer.new()
 
 func equip_skin(key: String, tier: int) -> void:
 	if mute: return
-	_equip.stream = SKIN_SOUNDS[key][tier]
+	_equip.stream = SKIN_SOUNDS[key][mini(tier, 2)]   # 히든 스킨은 최고 단계 소리
 	_equip.play()
 
 func _ready() -> void:

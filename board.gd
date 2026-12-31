@@ -990,6 +990,7 @@ func make_domino(parent: Node3D, p: Dictionary, fixed: bool, ghost_alpha := 1.0)
 	tilt.position = Vector3(T / 2, 0, 0)
 	var skn: int = int(p.get("skin", skin_eq.get("none" if p.el == "" else p.el, 0))) if not fixed else 0
 	if ghost_alpha >= 1.0 and p.k in ["big", "split"]:
+		skn = mini(skn, 2)   # 히든 스킨은 1칸짜리만 있어서 2칸·갈래는 왕관으로
 		var body := preload("res://special_skin.gd").build(tilt, p.el, p.k == "big", skn, col)
 		body.position.x = -T / 2
 		body.scale = Vector3(Wd / 0.9, 1.0, T / DOM_T)
