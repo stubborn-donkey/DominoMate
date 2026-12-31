@@ -47,6 +47,9 @@ func run() -> void:
 	for card in cards:
 		var marks: Array = card.find_children("*","Button",true,false).filter(func(b): return b.text == "?")
 		assert(marks.size() == 1 and marks[0].size.x <= 14 and marks[0].size.y <= 14)
+		# 글자 왼쪽 아래 20칸을 눌러도 물음표가 받고, 누르는 자리가 카드 밖으로 나가지 않음
+		var hit: Vector2 = marks[0].size + Vector2(-26,14)
+		assert(marks[0]._has_point(hit) and not marks[0]._has_point(marks[0].size + Vector2(4,0)))
 		assert(card.find_children("*","Button",true,false).size() == 2)   # 물음표와 입장 단추뿐
 		marks[0].pressed.emit()
 		assert(game.modal.visible and game.popup.lines.size() == 4 and game.popup.buttons[0].text == "확인")

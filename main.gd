@@ -4597,8 +4597,8 @@ func screen_head(parent: Node, title_t: String, back_t: String, back_cb: Callabl
 var mode_rec := {}   # 모드 칸 아래 내 기록 줄: "stage"/"challenge" → [아이콘, 글]
 class ModeHelpButton extends Button:
 	func _has_point(point: Vector2) -> bool:
-		# 그림은 작아도 손가락으로 누르기 쉽게, 누르는 자리는 가운데에서 36칸
-		return Rect2(size/2-Vector2(18,18),Vector2(36,36)).has_point(point)
+		# 글자는 작아도 손가락으로 누르기 쉽게 36칸. 옆 카드를 침범하지 않게 카드 안쪽(왼쪽 아래)으로 넓힘
+		return Rect2(size.x-33,-3,36,36).has_point(point)
 
 func show_mode_guide(key: String, lines: Array, enter := Callable()) -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -4715,7 +4715,7 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.accessibility_name = tr("%s 모드 설명") % tr(name_)
 	q.text = "?"
 	q.focus_mode = Control.FOCUS_NONE
-	q.add_theme_font_size_override("font_size", 12)
+	q.add_theme_font_size_override("font_size", 9)
 	q.pressed.connect(func(): show_mode_guide(rec,lines))
 	var qa := Control.new()   # 칸 안쪽 오른쪽 위에 겹쳐 놓기
 	qa.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4723,10 +4723,10 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	pc.add_child(qa)
 	q.anchor_left = 1.0
 	q.anchor_right = 1.0
-	q.offset_left = -20
-	q.offset_right = -6
-	q.offset_top = 6
-	q.offset_bottom = 20
+	q.offset_left = -10
+	q.offset_right = 0
+	q.offset_top = 0
+	q.offset_bottom = 11
 	qa.add_child(q)
 	# 상자 없이 글자만. 어떤 그림 위에서도 보이게 어두운 외곽선을 두름
 	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
@@ -4735,8 +4735,8 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.add_theme_color_override("font_hover_color",Color("#ffe08a"))
 	q.add_theme_color_override("font_pressed_color",Color("#facb42"))
 	q.add_theme_color_override("font_outline_color",Color("#140a1a"))
-	q.add_theme_constant_override("outline_size",4)
-	q.size = Vector2(14,14)
+	q.add_theme_constant_override("outline_size",3)
+	q.size = Vector2(10,11)
 
 # 나무 테두리 안에 어두운 돌판 (시작화면 그림의 돌바닥·나무 상자 느낌)
 func slab(inner: Control, pad: Vector2) -> PanelContainer:
