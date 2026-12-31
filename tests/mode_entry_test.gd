@@ -47,6 +47,7 @@ func run() -> void:
 	for card in cards:
 		var marks: Array = card.find_children("*","Button",true,false).filter(func(b): return b.text == "?")
 		assert(marks.size() == 1 and marks[0].size.x <= 20 and marks[0].size.y <= 20)
+		assert(card.find_children("*","Button",true,false).size() == 2)   # 물음표와 입장 단추뿐
 		marks[0].pressed.emit()
 		assert(game.modal.visible and game.popup.lines.size() == 4 and game.popup.buttons[0].text == "확인")
 		game.popup.buttons[0].pressed.emit()
@@ -70,7 +71,7 @@ func run() -> void:
 		var action: Button
 		for b in cards[idx].find_children("*","Button",true,false):
 			if b.text == "?": help_button = b
-			elif b.text != "": action = b   # 글 없는 단추 = 도전 랭킹 트로피
+			else: action = b
 		help_button.pressed.emit()
 		assert(game.modal.visible and game.popup.buttons[0].text == "확인")
 		var guide = game.popup

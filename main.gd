@@ -551,7 +551,7 @@ func show_hint() -> void:
 	show_sol = true
 	board.show_solution(true)
 
-# 도전 랭킹 창: 모드 고르기와 도전 결과에서 엶
+# 도전 랭킹 창: 도전 결과에서 엶
 func open_rank() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	if title.visible: finish_mode_entry()
@@ -4734,19 +4734,6 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 		box.set_content_margin_all(0)
 		q.add_theme_stylebox_override(state,box)
 	q.size = Vector2(19,19)
-	if rec != "challenge": return
-	# 왼쪽 위 트로피: 누르면 도전 랭킹
-	var cup := ModeHelpButton.new()
-	cup.accessibility_name = "도전 랭킹"
-	cup.icon = icon_tex("trophy")
-	cup.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cup.focus_mode = Control.FOCUS_NONE
-	cup.pressed.connect(open_rank)
-	cup.offset_left = 5
-	cup.offset_right = 32
-	cup.offset_top = 5
-	cup.offset_bottom = 32
-	qa.add_child(cup)
 
 # 나무 테두리 안에 어두운 돌판 (시작화면 그림의 돌바닥·나무 상자 느낌)
 func slab(inner: Control, pad: Vector2) -> PanelContainer:
