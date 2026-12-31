@@ -37,7 +37,7 @@ func run():
 		fx.advance(1.,false)
 		assert(not fx.visible and fx.frame==frame and state==game.map)
 		await process_frame
-	game.start_level(21)
+	game.start_level(Rules.theme_levels("normal").back())
 	for line in game.map.sol:
 		for s in line:
 			game.map.doms.append({x=s.x,y=s.y,dir=s.dir,p=s.p})

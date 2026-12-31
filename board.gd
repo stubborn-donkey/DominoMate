@@ -71,25 +71,35 @@ func _ready() -> void:
 	cam.near = 0.1
 	cam.far = 200
 	add_child(cam)
-	# 화면 전체 외곽선 판 (카메라에 붙여서 늘 화면을 덮음)
-	outline_pp = MeshInstance3D.new()
+	outline_pp = setup_lighting(self,cam)
+	terrain = Node3D.new()
+	add_child(terrain)
+	dyn = Node3D.new()
+	add_child(dyn)
+	fxn = Node3D.new()
+	add_child(fxn)
+
+# 메인 궁전과 게임판이 같은 빛, 그림자, 한 도트 외곽선을 사용한다.
+static func setup_lighting(parent: Node, camera: Camera3D, cell_size := 1.0) -> MeshInstance3D:
+	var outline_pp := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	outline_pp.mesh = qm
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://outline.gdshader")
 	sm.render_priority = 100
+	sm.set_shader_parameter("gap", .3 * cell_size)
 	outline_pp.material_override = sm
 	outline_pp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	outline_pp.extra_cull_margin = 16384
 	outline_pp.position = Vector3(0, 0, -1)
-	cam.add_child(outline_pp)
+	camera.add_child(outline_pp)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
 	sun.light_energy = 0.75
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.55
 	sun.directional_shadow_max_distance = 40
-	add_child(sun)
+	parent.add_child(sun)
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
@@ -98,13 +108,8 @@ func _ready() -> void:
 	e.ambient_light_color = Color("#86aecd")
 	e.ambient_light_energy = 0.45
 	env.environment = e
-	add_child(env)
-	terrain = Node3D.new()
-	add_child(terrain)
-	dyn = Node3D.new()
-	add_child(dyn)
-	fxn = Node3D.new()
-	add_child(fxn)
+	parent.add_child(env)
+	return outline_pp
 
 # 판 바깥 바닥 무늬: 2칸 크기 돌판 + 작은 자갈 점 (16x16 그림을 반복)
 var _ground := {}

@@ -1944,6 +1944,7 @@ func end_level() -> void:
 		if following != Rules.group_of(level) and not theme_open(following):
 			pending_theme = following
 	stars[level] = before | got
+	if not (before & 1) and all_stages_cleared(): pending_collapse = true
 	if visit_on and not attempt_done:
 		record.stars = maxi(record.stars,star_n(got))
 		record.first_clear = record.first_clear or before0 == 0
@@ -2310,6 +2311,9 @@ func load_save() -> void:
 	skin_reveals = cf.get_value("skins", "pending", {})
 	skin_dev_all = bool(cf.get_value("dev", "skins_all", false)) and not OS.has_feature("store")
 	apply_volume()
+	if title_ruins and screen == "menu":
+		var finished := all_stages_cleared()
+		if title_ruins.complete != finished: title_ruins.show_progress(finished)
 
 func write_save() -> Error:
 	var cf := ConfigFile.new()
@@ -2436,9 +2440,8 @@ func show_screen(n: String) -> void:
 	if levels_head:
 		levels_head.visible = n == "levels"
 	if n == "menu":
-		title_time = 0.0
-		title_chain.reset()
-		title_hall.sync_chain(0)
+		title_ruins.show_progress(all_stages_cleared(),pending_collapse)
+		pending_collapse = false
 		load_showcase()
 	if n == "intro":
 		curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 전환이 열리는 중에도 건너뛰기
@@ -3727,16 +3730,20 @@ var book: GuideBook
 # 첫 화면은 가로 480, 세로 270 기준으로 가운데를 고정하고 양옆 궁전을 더 보여 준다.
 const CourtArt = preload("res://court_art.gd")
 var title_stage: Control
-const TitleReaction = preload("res://title_reaction.gd")
-var title_hall: CourtArt
-var title_chain: TitleReaction
+const TitleRuins = preload("res://title_ruins.gd")
+var title_ruins: TitleRuins
+var pending_collapse := false
 var title_settings: Button
 var home_buttons: Array[Button] = []
 var login_box: Control
 var login_buttons: Array[Button] = []
 var login_cancel: Button
 var login_note: Label
-var title_time := 0.0
+
+func all_stages_cleared() -> bool:
+	for i in Rules.LEVELS.size():
+		if not cleared(i): return false
+	return not Rules.LEVELS.is_empty()
 
 func layout_title() -> void:
 	var area := menu_box.size
@@ -3744,16 +3751,14 @@ func layout_title() -> void:
 		return
 	var k := minf(area.x / 480.0, area.y / 270.0)
 	title_stage.scale = Vector2.ONE * k
+	title_ruins.resize_view(area/k)
 	title_stage.position = ((area - title_stage.size * k) / 2).round()
 	title_settings.position.x = floorf(480 + title_stage.position.x / k - title_settings.size.x - 16)
 
 func update_title_fx(delta: float) -> void:
 	if not menu_box.is_visible_in_tree() or logo_layer != null:
 		return
-	# 20fps로 그린 5초 동작 뒤에는 가만히 두어 메뉴를 고를 시간을 준다.
-	title_time = fmod(title_time + delta, 9.0)
-	title_chain.advance(title_time, delta)
-	title_hall.sync_chain(title_chain.frame)
+	title_ruins.advance(delta, sfx, tr_t0 < 0 and not modal.visible and not (settings and settings.visible))
 
 func build_home() -> void:
 	menu_box = Control.new()
@@ -3768,38 +3773,13 @@ func build_home() -> void:
 	title_stage.size = Vector2(480, 270)
 	title_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	menu_box.add_child(title_stage)
-	var room := Sprite2D.new()
-	room.texture = preload("res://art/title/court.png")
-	room.position = Vector2(240, 135)
-	room.scale = Vector2(2, 2)
-	title_stage.add_child(room)
-	title_hall = CourtArt.new(CourtArt.Scene.HALL)
-	title_hall.size = title_stage.size
-	title_stage.add_child(title_hall)
-	title_chain = TitleReaction.new()
-	# 크기를 바꿔도 발밑 그림자는 체스판의 같은 줄에 두기
-	var chain_scale := 1.6
-	title_chain.position = Vector2(240, roundf(195 - 35 * chain_scale))
-	title_chain.scale = Vector2.ONE * chain_scale
-	title_stage.add_child(title_chain)
-	var king := Button.new()
-	king.flat = true
-	king.focus_mode = Control.FOCUS_NONE
-	king.accessibility_name = "왕관 톡 치기"
-	king.set_meta("pop",true)
-	king.position = Vector2(306,103)
-	king.size = Vector2(78,94)
-	for state in ["normal","hover","pressed","hover_pressed","focus"]:
-		king.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	king.pressed.connect(func():
-		if tr_t0<0 and title_chain.tap():
-			sfx.play("ting",-14.0,1.25))
-	title_stage.add_child(king)
+	title_ruins = TitleRuins.new()
+	title_stage.add_child(title_ruins)
+	title_ruins.crown_target.pressed.connect(func():
+		if tr_t0 < 0 and title_ruins.tap(): sfx.play("ting",-14.0,1.25))
 	if "--livebg" in OS.get_cmdline_user_args():
 		backing.hide()
-		room.hide()
-		title_hall.hide()
-		title_chain.hide()
+		title_ruins.hide()
 	else:
 		# 궁전으로 덮인 동안에는 뒤의 3D 뷰포트를 렌더링하지 않는다.
 		menu_box.visibility_changed.connect(func(): view3d.visible = not menu_box.is_visible_in_tree())
@@ -3813,7 +3793,7 @@ func build_home() -> void:
 	wordmark.add_theme_color_override("font_color", Color("#fff1cc"))
 	wordmark.add_theme_color_override("font_shadow_color", Color("#140f1b"))
 	wordmark.add_theme_constant_override("shadow_offset_y", 3)
-	wordmark.position = Vector2(89, 13)
+	wordmark.position = Vector2(-3, 15)
 	wordmark.size = Vector2(302, 52)
 	title_stage.add_child(wordmark)
 	var sub := Label.new()
@@ -3824,7 +3804,7 @@ func build_home() -> void:
 	sub.add_theme_color_override("font_color", Color("#facb42"))
 	sub.add_theme_color_override("font_outline_color", Color("#18101d"))
 	sub.add_theme_constant_override("outline_size", 3)
-	sub.position = Vector2(0, 65)
+	sub.position = Vector2(-92, 67)
 	sub.size = Vector2(480, 18)
 	title_sub = sub
 	sub.visible = lang == "ko"   # 영어는 큰 제목이 이미 Domino Mate
@@ -4399,6 +4379,14 @@ func build_title() -> void:
 	ver.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ver.draw.connect(func(): tiny_text(ver, "v" + bid, Color(0.98, 0.94, 0.81, 0.5)))
 	menu_box.add_child(ver)
+	if not "--livebg" in OS.get_cmdline_user_args():
+		var ink := ColorRect.new()
+		ink.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://title_palette.gdshader")
+		ink.material = paint
+		menu_box.add_child(ink)
 	# --- 시작 영상 (누르면 건너뛰기) ---
 	intro_box = Control.new()
 	intro_box.set_anchors_preset(Control.PRESET_FULL_RECT)
