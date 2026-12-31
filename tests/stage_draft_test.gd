@@ -97,6 +97,15 @@ func _initialize() -> void:
 		if layout() != want or not g.plan_wins(g.map.doms.filter(func(d): return not d.get("fixed", false))):
 			broken.append(Rules.level_id(i))
 		g.reset_stage()
-	check("62판 모두 배치가 그대로 돌아옴 %s" % [broken], broken.is_empty())
+		# 이전 판의 렌더링 노드가 다음 프레임에 해제되도록 한다.
+		await frames(2)
+	check("%d판 모두 배치가 그대로 돌아옴 %s" % [Rules.LEVELS.size(), broken], broken.is_empty())
 	print("PASS" if bad == 0 else "FAILED %d" % bad)
+	g.queue_free()
+	await frames(5)
+	# 종료할 때 오디오 스레드의 자원 해제를 기다린다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(mini(bad, 1))

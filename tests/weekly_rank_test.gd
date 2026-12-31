@@ -124,7 +124,7 @@ func run() -> void:
 	check(rank.state == "error" and game.popup.again.visible and game.popup.go_btn.visible, "서버가 없어도 플레이는 됨")
 	await shot("2_error")
 	server(acc)
-	var ping = await acc.ask("http://127.0.0.1:8085/", HTTPClient.METHOD_GET, "")
+	var ping = await acc.ask("http://127.0.0.1:8085/emulator/v1/projects/demo-rank:ruleCoverage", HTTPClient.METHOD_GET, "")
 	if ping.code != 200:
 		print("모의 서버 없음: 나머지 검사는 건너뜀")
 		return done()
@@ -261,4 +261,11 @@ func run() -> void:
 
 func done() -> void:
 	print("주간 순위 검사: 문제 %d개" % bad)
+	game.queue_free()
+	await process_frame
+	# 종료할 때 오디오 스레드의 자원 해제를 기다린다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(1 if bad else 0)

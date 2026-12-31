@@ -1,4 +1,4 @@
-# 스테이지 모드 맵 12개를 만들어 보고, 정답으로 전멸하는지와 반사벽·문이 들어갔는지 확인
+# 스테이지 모드 맵 전체를 만들어 보고, 정답으로 전멸하는지와 반사벽·문이 들어갔는지 확인
 extends SceneTree
 
 func _init() -> void:
@@ -36,4 +36,4 @@ func _init() -> void:
 			print("   같은 맵이 아님!")
 			bad += 1
 	print("레벨 결과: 문제 %d" % bad)
-	quit()
+	quit(1 if bad else 0)

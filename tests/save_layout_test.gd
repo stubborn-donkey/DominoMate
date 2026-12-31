@@ -18,7 +18,9 @@ func _init() -> void:
 	var cf := ConfigFile.new()
 	cf.parse('[stars2]\ntutorial_3=7\ntutorial_9=5\ntutorial_12=1\nnormal_1=7\nnormal_10=3\npond_1=4\nmix_10=7\n[stage_stats]\ntutorial_10={"visits": 2}\n[fails]\nlava_1=true\n')
 	Cloud.upgrade(cf)
-	var get := func(sec, name): return cf.get_value(sec, Rules.level_id(idx(name)), null)
+	var get := func(sec, name):
+		var key := Rules.level_id(idx(name))
+		return cf.get_value(sec, key) if cf.has_section_key(sec, key) else null
 	check(get.call("stars2", "비숍 갈래") == 7, "튜토리얼 3번은 그대로")
 	check(get.call("stars2", "첫 물") == 5 and Rules.level_id(idx("첫 물")) == "pond_1", "첫 물 → 연못 1번")
 	check(get.call("stars2", "첫 종합") == 1 and Rules.level_id(idx("첫 종합")) == "mix_1", "첫 종합 → 왕궁 1번")

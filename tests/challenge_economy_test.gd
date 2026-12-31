@@ -60,4 +60,9 @@ func go():
 	print("PASS challenge economy")
 	g.queue_free()
 	for i in 6: await process_frame
+	# 종료할 때 오디오 스레드의 자원 해제를 기다린다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit()

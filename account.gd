@@ -375,25 +375,47 @@ func exchange() -> bool:
 	var local: ConfigFile = game.read_save()
 	if local == null: local = ConfigFile.new()
 	var maps: Array = game.arena.maps
+	var condition := {exists = false}
+	var stamp := int(me.cloud)
 	if r.code == 200:
+		if not r.data is Dictionary or not r.data.get("fields") is Dictionary or not r.data.get("updateTime") is String:
+			return false
 		var f: Dictionary = r.data.fields
-		if int(f.t.integerValue) != me.cloud:   # 다른 기기에서 올린 것이 있음
-			var remote := ConfigFile.new()
-			if remote.parse(f.save.stringValue) == OK:
-				found = true
-				if me.sent.is_empty(): me.name = values({name = f.name}).name
-				local = Cloud.merge(local, remote)
-				maps = Cloud.merge_maps(maps, Cloud.unpack_maps(f.arena.stringValue))
-				waiting = local
-				waiting_maps = maps
-				if at_home(): apply_waiting()
-	var t := maxi(int(Time.get_unix_time_from_system() * 1000), me.cloud + 1)
-	r = await mine("saves", HTTPClient.METHOD_PATCH, {save = {stringValue = local.encode_to_text()},
-		arena = {stringValue = Cloud.pack_maps(maps)}, name = typed(me.name), t = {integerValue = str(t)}})
+		for key_name in ["t", "save", "arena", "name"]:
+			if not f.get(key_name) is Dictionary: return false
+		if not f.t.get("integerValue") is String or not f.t.integerValue.is_valid_int(): return false
+		if not f.save.get("stringValue") is String or not f.arena.get("stringValue") is String: return false
+		if not values({name = f.name}).has("name"): return false
+		condition = {updateTime = r.data.updateTime}
+		stamp = int(f.t.integerValue)
+		var remote := ConfigFile.new()
+		var decoded = Cloud.decode_maps(f.arena.stringValue)
+		if decoded == null or remote.parse(f.save.stringValue) != OK: return false
+		# 보관한 자료를 읽지 못했을 때는 빈 값으로 서버를 덮어쓰지 않는다.
+		if stamp != me.cloud:
+			found = true
+			if me.sent.is_empty(): me.name = values({name = f.name}).name
+			local = Cloud.merge(local, remote)
+			maps = Cloud.merge_maps(maps, decoded)
+			waiting = local
+			waiting_maps = maps
+			if at_home(): apply_waiting()
+	var t := maxi(int(Time.get_unix_time_from_system() * 1000), maxi(int(me.cloud), stamp) + 1)
+	var fields := {save = {stringValue = local.encode_to_text()},
+		arena = {stringValue = Cloud.pack_maps(maps)}, name = typed(me.name), t = {integerValue = str(t)}}
+	# 다른 기기가 먼저 저장했다면 다음 동기화 때 최신 자료를 받아 다시 합친다.
+	r = await write_snapshot(uid, condition, fields)
 	if r.code != 200 or me.uid != uid: return false
-	me.cloud = t
+	# 플레이 중이면 홈에서 실제로 반영하기 전까지 다음 동기화에서도 다시 합친다.
+	if waiting == null: me.cloud = t
 	save()
 	return true
+
+func write_snapshot(uid: String, condition: Dictionary, fields: Dictionary) -> Dictionary:
+	if me.uid != uid or not me.google: return {code = 0}
+	var path := "projects/%s/databases/(default)/documents/saves/%s" % [project, uid]
+	var write := {update = {name = path, fields = fields}, currentDocument = condition}
+	return await authed(docs() + ":commit", HTTPClient.METHOD_POST, JSON.stringify({writes = [write]}))
 
 func apply_waiting() -> void:
 	var cf := waiting

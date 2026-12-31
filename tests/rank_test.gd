@@ -98,15 +98,15 @@ func busy(a) -> void:
 func merge_check() -> void:
 	var a := ConfigFile.new()
 	var b := ConfigFile.new()
-	a.parse('[stars2]\nx=1\ny=4\n[best]\nscore=900\nscore_stage=5\nstage=9\n[skins]\nwallet=3\nearned=3\nfinal={}\n[settings]\nlang="ko"\n[skin_eq]\nfire=0\n[stage_stats]\nx={"pushes":1}\n')
-	b.parse('[stars2]\nx=6\nz=1\n[best]\nscore=1200\nscore_stage=7\nstage=7\n[skins]\nwallet=1\nearned=30\nfinal={"fire":true}\n[settings]\nlang="en"\n[skin_eq]\nfire=2\n[stage_stats]\nx={"pushes":8}\n')
+	a.parse('[stars2]\ntutorial_1=1\ntutorial_2=4\n[best]\nscore=900\nscore_stage=5\nstage=9\n[skins]\nwallet=3\nearned=3\nfinal={}\n[settings]\nlang="ko"\n[skin_eq]\nfire=0\n[stage_stats]\ntutorial_1={"pushes":1}\n')
+	b.parse('[stars2]\ntutorial_1=6\ntutorial_3=1\n[best]\nscore=1200\nscore_stage=7\nstage=7\n[skins]\nwallet=1\nearned=30\nfinal={"fire":true}\n[settings]\nlang="en"\n[skin_eq]\nfire=2\n[stage_stats]\ntutorial_1={"pushes":8}\n')
 	for pair in [[a, b], [b, a]]:
 		var m: ConfigFile = Cloud.merge(pair[0], pair[1])
-		check(m.get_value("stars2", "x") == 7 and m.get_value("stars2", "y") == 4 and m.get_value("stars2", "z") == 1, "별 합치기")
+		check(m.get_value("stars2", "tutorial_1") == 7 and m.get_value("stars2", "tutorial_2") == 4 and m.get_value("stars2", "tutorial_3") == 1, "별 합치기")
 		check(m.get_value("best", "score") == 1200 and m.get_value("best", "score_stage") == 7 and m.get_value("best", "stage") == 9, "최고 기록 합치기")
 		check(m.get_value("skins", "wallet") == 1 and m.get_value("skins", "earned") == 30 and m.get_value("skins", "final").has("fire"), "꾸밈과 도전 별 합치기")
 		check(m.get_value("settings", "lang") == pair[0].get_value("settings", "lang"), "설정은 이 기기 것")
-		check(m.get_value("skin_eq", "fire") == 2 and m.get_value("stage_stats", "x").pushes == 8, "꾸밈 장착과 판 기록")
+		check(m.get_value("skin_eq", "fire") == 2 and m.get_value("stage_stats", "tutorial_1").pushes == 8, "꾸밈 장착과 판 기록")
 	var maps := [{map = {name = "가", W = 3}, got = false, best = 0}]
 	var more := [{map = {name = "가", W = 3}, got = false, best = 2}, {map = {name = "나", W = 4}, got = true, best = 1}]
 	check(Cloud.unpack_maps(Cloud.pack_maps(more)) == more and Cloud.unpack_maps("abcd").is_empty(), "맵 담고 풀기")
@@ -146,7 +146,7 @@ func run() -> void:
 	game.back_pressed()
 	check(not game.modal.visible, "뒤로 가기로 닫힘")
 	server(acc)
-	var ping = await acc.ask("http://127.0.0.1:8085/", HTTPClient.METHOD_GET, "")
+	var ping = await acc.ask("http://127.0.0.1:8085/emulator/v1/projects/demo-rank:ruleCoverage", HTTPClient.METHOD_GET, "")
 	if ping.code != 200:
 		print("모의 서버 없음: 닉네임·실패 화면만 검사")
 		return done()
@@ -307,9 +307,25 @@ func run() -> void:
 	twin.me = acc.me.duplicate(true)
 	twin.token = ""
 	check(await twin.login(), "두 번째 기기 로그인")
+	var snapshot: Dictionary = await acc.mine("saves", HTTPClient.METHOD_GET)
+	var stale := {updateTime = snapshot.data.updateTime}
+	var damaged: Dictionary = snapshot.data.fields.duplicate(true)
+	damaged.arena.stringValue = "abcd"
+	damaged.t.integerValue = "4"
+	await twin.mine("saves", HTTPClient.METHOD_PATCH, damaged)
+	check(not await acc.sync(), "손상된 맵 자료가 있으면 덮어쓰지 않음")
+	var unchanged: Dictionary = await twin.mine("saves", HTTPClient.METHOD_GET)
+	check(unchanged.data.fields.arena.stringValue == "abcd", "서버 원본 유지")
 	var other := ConfigFile.new()
 	other.parse('[stars2]\n%s=1\n' % load("res://rules.gd").level_id(1))
 	await twin.mine("saves", HTTPClient.METHOD_PATCH, {save = {stringValue = other.encode_to_text()}, arena = {stringValue = Cloud.pack_maps([])}, name = Account.typed(before), t = {integerValue = "5"}})
+	var conflict: Dictionary = await acc.write_snapshot(gid, stale, snapshot.data.fields)
+	check(conflict.code in [400, 409, 412] and conflict.data.error.status == "FAILED_PRECONDITION", "동시 저장 시 오래된 요청 거부 (%d)" % conflict.code)
+	game.title.visible = false
+	var previous_stamp: int = acc.me.cloud
+	check(await acc.sync() and acc.waiting != null and acc.me.cloud == previous_stamp, "플레이 중에는 병합 대기")
+	check(await acc.sync() and acc.waiting != null, "홈 복귀 전 재저장")
+	game.title.visible = true
 	check(await acc.sync(), "다시 맞추기")
 	check(game.stars[1] == 1 and game.stars[0] == 7, "두 기기의 별이 모두 남음")
 	# 계정 창, 로그아웃, 삭제
@@ -404,4 +420,9 @@ func done() -> void:
 	print("랭킹 검사: 실패 %d" % bad if bad else "랭킹 검사 통과")
 	game.queue_free()
 	await process_frame
+	# 종료할 때 오디오 스레드의 자원 해제를 기다린다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(1 if bad else 0)
