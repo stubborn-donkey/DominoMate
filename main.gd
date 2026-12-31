@@ -2745,10 +2745,11 @@ var note_pic: Control      # 안내 칸 위쪽의 땅 그림 (회전판과 같�
 var map_frame: Control
 var map_slot: Control
 var note_frame: Control
-# 테마에 들어갈 때 스테이지 칸이 1번부터 도미노처럼 차례로 눕는 연출
-const TILE_GAP := 32.0     # 다음 칸이 넘어지기까지 (밀리초)
-const TILE_FALL := 170.0   # 칸 하나가 넘어지는 시간
-var tiles_t := INF         # 흐른 시간. INF = 다 누움(평소), 0 = 아직 시작 전
+# 테마에 들어갈 때 스테이지 칸이 모두 한꺼번에 떨어져 쿵 놓이는 연출
+const TILE_FALL := 210.0   # 떨어지는 시간 (밀리초)
+const TILE_REST := 170.0   # 놓인 뒤 눌렸다가 돌아오는 시간
+const TILE_HIGH := 58.0    # 떨어지기 시작하는 높이
+var tiles_t := INF         # 흐른 시간. INF = 다 놓임(평소), 0 = 아직 시작 전
 var tiles_go := false
 var tile_parts: Array = [] # [칸 번호, 그림, 판 위 자리, 부모 자리]
 func draw_note_pic() -> void:
@@ -2768,37 +2769,39 @@ func enter_levels(from: Rect2, gate: Control = null) -> void:
 	pose_tiles()
 	start_theme_entry(from, false, gate)
 
-# k번 칸의 지금 모양. 앞 칸 쪽 모서리를 축으로 섰다가 가는 방향으로 눕는다
-func tile_shape(k: int) -> Transform2D:
-	var u := clampf((tiles_t - k * TILE_GAP) / TILE_FALL, 0., 1.)
-	if u >= 1.: return Transform2D.IDENTITY
-	var way: Vector2 = lv_pos[k] - lv_pos[k - 1] if k > 0 else Vector2.RIGHT
-	var side := absf(way.x) >= absf(way.y)
-	var dir := Vector2(signf(way.x), 0) if side else Vector2(0, signf(way.y))
-	var flat := lerpf(.1, 1., pow(u / .7, 2.)) if u < .7 else 1. + .07 * sin((u - .7) / .3 * PI)
-	var tall := lerpf(1.14, 1., minf(u / .7, 1.))
-	var grow := Vector2(flat, tall) if side else Vector2(tall, flat)
-	var hinge: Vector2 = lv_pos[k] - dir * 26.
-	return Transform2D(0., grow, 0., hinge - hinge * grow)
+# 칸이 떨어진 정도: 0 = 높이 떠 있음, 1 = 바닥에 닿음
+func tile_down() -> float:
+	return pow(clampf(tiles_t / TILE_FALL, 0., 1.), 2.)
 
-func tile_shown(k: int) -> bool:
-	return tiles_t > k * TILE_GAP
+# k번 칸의 지금 모양. 떠 있을 땐 조금 크고 위에 있다가, 바닥에 닿는 순간 살짝 눌림
+func tile_shape(k: int) -> Transform2D:
+	if tiles_t == INF: return Transform2D.IDENTITY
+	var down := tile_down()
+	var grow := Vector2.ONE * lerpf(1.22, 1., down)
+	if tiles_t > TILE_FALL:
+		var u := minf((tiles_t - TILE_FALL) / TILE_REST, 1.)
+		var press := sin(u * PI * 2.) * (1. - u) * .13
+		grow = Vector2(1. + press, 1. - press)
+	var foot: Vector2 = lv_pos[k] + Vector2(0, 26)
+	return Transform2D(0., grow, 0., foot - foot * grow - Vector2(0, TILE_HIGH * (1. - down)))
+
+func tiles_shown() -> bool:
+	return tiles_t > 0.
 
 func pose_tiles() -> void:
 	for part in tile_parts:
 		if not is_instance_valid(part[1]): continue
 		var shape := tile_shape(part[0])
-		part[1].visible = tile_shown(part[0])
+		part[1].visible = tiles_shown()
 		part[1].scale = shape.get_scale()
 		part[1].position = shape * part[2] - part[3]
 	lv_board.queue_redraw()
 
 func drop_tiles(delta: float) -> void:
-	var before := ceili(tiles_t / TILE_GAP)
+	var before := tiles_t
 	tiles_t += minf(delta, .05) * 1000.
-	for k in range(before, mini(ceili(tiles_t / TILE_GAP), lv_pos.size())):
-		if k % 2 == 0: sfx.play("domino", -17., 1.15 + k * .02)
-	if tiles_t >= (lv_pos.size() - 1) * TILE_GAP + TILE_FALL: settle_tiles()
+	if before < TILE_FALL and tiles_t >= TILE_FALL: sfx.play("knock", -11., .9)
+	if tiles_t >= TILE_FALL + TILE_REST: settle_tiles()
 	else: pose_tiles()
 
 # 연출을 끝내고 모든 칸을 제자리에
@@ -3185,7 +3188,6 @@ func pond_scene():
 func roads():
 	var colors=REGIONS[cur_theme]
 	for k in range(1,lv_pos.size()):
-		if not tile_shown(k): break
 		var a:Vector2=lv_pos[k-1]
 		var b:Vector2=lv_pos[k]
 		var cleared_path = k<=lv_cur or lv_cur<0
@@ -3219,8 +3221,13 @@ func roads():
 			if cur_theme=="elec":
 				px(p.x-2,p.y-2,4,4,"ffda61" if cleared_path else "192931")
 			elif cur_theme=="pond": px(p.x-1,p.y-h/2+3,2,2,"543848")
+	if tiles_t < TILE_FALL and tiles_shown():   # 떨어지는 칸 밑 그림자: 가까워질수록 커지고 진해짐
+		var near := tile_down()
+		for p in lv_pos:
+			var dark := Vector2(50, 40) * lerpf(.55, 1., near)
+			lv_board.draw_rect(Rect2((p + Vector2(0, 6) - dark * .5).round(), dark.round()), Color(0, 0, 0, lerpf(.12, .45, near)))
 	for k in lv_pos.size():
-		if not tile_shown(k): break
+		if not tiles_shown(): break
 		lv_board.draw_set_transform_matrix(tile_shape(k))
 		var p:Vector2=lv_pos[k]
 		var done=k<lv_cur or lv_cur<0
@@ -3263,7 +3270,7 @@ func lv_draw() -> void:
 	else: landscape()
 	roads()
 	lv_board.draw_set_transform_matrix(Transform2D.IDENTITY)
-	if tiles_t < INF: return   # 칸이 다 누운 뒤에 다음 판 화살표
+	if tiles_t < INF: return   # 칸이 다 놓인 뒤에 다음 판 화살표
 	if lv_cur >= lv_pos.size()-2 and cur_theme != "tutorial":
 		var p:Vector2 = lv_pos[lv_cur]
 		var py:float = p.y- (44 if lv_cur==lv_pos.size()-1 else 39) + roundf(sin(clock/270.0))
