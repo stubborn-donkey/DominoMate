@@ -250,6 +250,15 @@ func by_depth() -> Array:
 	order.sort_custom(func(a, b): return near_of(a) < near_of(b))
 	return order
 
+# 잠긴 땅: 색이 빠지고 움직임도 멈춘 석상 (첫 장면만 회색으로)
+static var stone_tex: ImageTexture
+static func stone() -> ImageTexture:
+	if stone_tex: return stone_tex
+	var img := SHEET.get_image().get_region(Rect2i(0, 0, int(PIC.x), SHEET.get_height()))
+	img.adjust_bcs(1., .9, .06)
+	stone_tex = ImageTexture.create_from_image(img)
+	return stone_tex
+
 func _draw() -> void:
 	disc.material.set_shader_parameter("view", size)
 	disc.material.set_shader_parameter("horizon", lift() + HORIZON)
@@ -267,18 +276,16 @@ func _draw() -> void:
 		var open := is_open(k)
 		var light := lerpf(.42, 1., smoothstep(.2, .95, s))
 		var tone := Color(light, light, minf(1., light * 1.08))
-		if not open: tone = tone * Color(.5, .48, .58)
+		if not open: tone = tone * Color(.62, .6, .7)
 		tone.a = 1.
 		if top and (boost != 1. or tilt != 0.):
 			var mid := r.get_center()
 			draw_set_transform(mid, tilt, Vector2.ONE * boost)
 			r.position -= mid
-		draw_texture_rect_region(SHEET, r, Rect2(PIC.x * game.theme_frame, PIC.y * k, PIC.x, PIC.y), tone)
-		if not open:
-			var lock: Texture2D = game.icon_tex("lock")
-			var z := 3. if s > .8 else (2. if s > .45 else 1.)
-			var at := (r.position + r.size * Vector2(.5, .56) - lock.get_size() * z * .5).round()
-			draw_texture_rect(lock, Rect2(at, lock.get_size() * z), false, Color(light, light, light))
+		if open:
+			draw_texture_rect_region(SHEET, r, Rect2(PIC.x * game.theme_frame, PIC.y * k, PIC.x, PIC.y), tone)
+		else:
+			draw_texture_rect_region(stone(), r, Rect2(0, PIC.y * k, PIC.x, PIC.y), tone)
 		draw_set_transform(Vector2.ZERO)
 
 func update_plate() -> void:
