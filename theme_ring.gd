@@ -33,6 +33,12 @@ func setup(owner_game) -> void:
 	game = owner_game
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	texture_filter = TEXTURE_FILTER_NEAREST
+	var dim := ColorRect.new()   # 뒤 배경은 평면이라 거의 안 보이게 눌러 둠
+	dim.color = Color("0b0710e6")
+	dim.set_anchors_preset(PRESET_FULL_RECT)
+	dim.mouse_filter = MOUSE_FILTER_IGNORE
+	dim.show_behind_parent = true
+	add_child(dim)
 	disc.set_anchors_preset(PRESET_FULL_RECT)
 	disc.mouse_filter = MOUSE_FILTER_IGNORE
 	disc.show_behind_parent = true
@@ -40,7 +46,8 @@ func setup(owner_game) -> void:
 	disc.material.shader = preload("res://theme_ring.gdshader")
 	add_child(disc)
 	plate = game.mk_btn("", enter, self)
-	plate.size = Vector2(176, 34)
+	plate.size = Vector2(190, 40)
+	bare(plate)
 	face.mouse_filter = MOUSE_FILTER_IGNORE
 	face.set_anchors_preset(PRESET_FULL_RECT)
 	face.draw.connect(draw_plate)
@@ -50,26 +57,57 @@ func setup(owner_game) -> void:
 	resized.connect(place)
 	place()
 
+func bare(b: Button) -> void:   # 상자 없는 버튼
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+
+# 넘기는 버튼: 그쪽으로 차례로 쓰러지는 도미노 세 개
 func arrow(way: int, label: String) -> Button:
-	var b: Button = game.menu_btn("", true, step.bind(way), self)
-	b.size = Vector2(44, 34)
+	var b: Button = game.mk_btn("", step.bind(way), self)
+	bare(b)
+	b.size = Vector2(56, 40)
 	b.accessibility_name = tr(label)
 	var ic := TextureRect.new()
-	ic.texture = game.icon_tex("arrow_l")
-	ic.flip_h = way > 0
+	ic.texture = falling()
+	ic.flip_h = way < 0
+	ic.texture_filter = TEXTURE_FILTER_NEAREST
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	ic.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	ic.offset_bottom = -4
 	ic.mouse_filter = MOUSE_FILTER_IGNORE
 	b.add_child(ic)
+	b.button_down.connect(func(): ic.modulate = Color(1.25, 1.1, .6))
+	b.button_up.connect(func(): ic.modulate = Color.WHITE)
 	return b
 
+static var fall_tex: ImageTexture
+static func falling() -> ImageTexture:
+	if fall_tex: return fall_tex
+	var img := Image.create(54, 32, false, Image.FORMAT_RGBA8)
+	# [밑동 오른쪽 아래, 기운 각도, 색]. 뒤엣것이 앞엣것에 기대는 모양
+	for d in [[Vector2(31, 28), 58., "fff1cc"], [Vector2(21, 28), 36., "e6d6b0"], [Vector2(12, 28), 14., "c2b18e"]]:
+		var up := Vector2.UP.rotated(deg_to_rad(d[1]))
+		var left := up.rotated(-PI / 2)
+		var fill := Color(d[2])
+		for y in 32:
+			for x in 54:
+				var q: Vector2 = Vector2(x + .5, y + .5) - d[0]
+				var h := q.dot(up)
+				var w := q.dot(left)
+				if h < -1.2 or h > 23.2 or w < -1.2 or w > 8.2: continue
+				var c := fill
+				if h < 0. or h > 22. or w < 0. or w > 7.: c = Color("1a1020")
+				elif w < 2.: c = fill.darkened(.3)   # 두께(아래로 향한 면)
+				elif absf(h - 11.) < .7: c = fill.darkened(.55)
+				img.set_pixel(x, y, c)
+	fall_tex = ImageTexture.create_from_image(img)
+	return fall_tex
+
 func place() -> void:
-	var y := lift() + 230
+	var y := lift() + 228
 	var x := roundf(size.x * .5)
-	plate.position = Vector2(x - 88, y)
-	prev.position = Vector2(x - 140, y)
-	next.position = Vector2(x + 96, y)
+	plate.position = Vector2(x - 95, y)
+	prev.position = Vector2(x - 158, y)
+	next.position = Vector2(x + 102, y)
 
 func lift() -> float:   # 세로로 긴 화면에서는 가운데로 내림
 	return roundf(maxf(0., size.y - 270.) * .5)
@@ -247,31 +285,29 @@ func update_plate() -> void:
 	var k := front()
 	var th := key()
 	var open := is_open(k)
-	var gold := k == current()
-	if open:
-		for s in [["normal", 4, false], ["hover", 4, true], ["pressed", 1, true]]:
-			plate.add_theme_stylebox_override(s[0], game.push_box(s[1], s[2], not gold))
-	else:
-		plate.add_theme_stylebox_override("normal", game.pix_box(game.STONE_D))
-		plate.add_theme_stylebox_override("hover", game.pix_box(game.STONE_H))
-		plate.add_theme_stylebox_override("pressed", game.pix_box(game.STONE_P))
 	var score: Vector2i = game.theme_progress(th)
 	var words := tr("%s 완료 %d/%d" if th == "tutorial" else "%s 별 %d/%d")
 	plate.accessibility_name = words % [tr(Rules.TNAME[th]), score.x, score.y] if open else tr("%s 잠김") % tr(Rules.TNAME[th])
 	face.queue_redraw()
 	queue_redraw()
 
+const NAME_PX := 28
 func draw_plate() -> void:
 	var th := key()
 	var open := is_open(front())
-	var ink := Color("301a0b") if open and front() == current() else Color("fff1cc")
+	var ink := Color("9c92a6")
+	if open: ink = Color("ffd35a") if front() == current() else Color("fff1cc")
 	var words: String = tr(Rules.TNAME[th])
-	face.draw_string(game.font_bold, Vector2(14, 21), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	var font: Font = game.font_bold
+	var score: Vector2i = game.theme_progress(th)
+	var note := "%d/%d" % [score.x, score.y] if open else ""
+	var icon: Texture2D = game.icon_tex("check" if th == "tutorial" else "star") if open else game.icon_x("lock", 2)
+	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PX).x
+	var tail := icon.get_width() + (4. + font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x if open else 0.)
+	var x := roundf((face.size.x - w - 10. - tail) * .5)
+	face.draw_string_outline(font, Vector2(x, 30), words, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PX, 5, Color("0b0710"))
+	face.draw_string(font, Vector2(x, 30), words, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PX, ink)
+	x += roundf(w) + 10.
+	face.draw_texture(icon, Vector2(x, roundf(21. - icon.get_height() * .5)))
 	if open:
-		var score: Vector2i = game.theme_progress(th)
-		var t := "%d/%d" % [score.x, score.y]
-		var w: float = game.font_bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		face.draw_string(game.font_bold, Vector2(162 - w, 20), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ink)
-		face.draw_texture(game.icon_tex("check" if th == "tutorial" else "star"), Vector2(roundf(162 - w - 17), 9))
-	else:
-		face.draw_texture(game.icon_x("lock", 2), Vector2(140, 6))
+		face.draw_string(font, Vector2(x + icon.get_width() + 4., 26), note, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("fff1cc"))
