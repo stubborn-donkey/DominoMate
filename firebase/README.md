@@ -157,7 +157,7 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 | 플레이 콘솔에 올리는 서명 (upload.jks) | `58:50:6C:61:78:D2:24:79:DB:59:E1:11:54:25:BD:62:E8:08:35:8B` |
 | 구글 플레이가 다시 찍는 서명 | 플레이 콘솔의 앱 서명 화면에서 복사 (첫 AAB를 올린 뒤) |
 
-앱 쪽 부품은 `tools/android/login/GoogleLogin.java`, 만드는 준비는 `tools/android/setup_gradle.sh` 예요.
+앱 만드는 준비와 출시 전 점검은 `tools/android/login/README.md` 를 봐요.
 
 이상한 기록 지우기: Firestore → 데이터 → `ranks` 에서 그 줄의 문서를 삭제하면 돼요.
 
@@ -169,6 +169,8 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 
 1. **빌드 → Firestore Database → 규칙** 에서, 위에서 붙여넣은 `match /saves/{uid} { … }` 의 바로 위나 아래에
    `firebase/firestore.rules` 의 `match /maps/{id} { … }` 와 `match /reports/{id} { … }` 두 덩어리만 붙여넣기 → **게시**
+
+닉네임 신고: `reports` 에 `user-{번호}_{신고한 사람}` 문서가 생기면 `ranks/{번호}` 나 `weekly/{주차}/ranks/{번호}` 에서 닉네임을 확인해요. 나쁜 닉네임이면 그 줄을 지우고, 계속 올리면 **Authentication → 사용자** 에서 그 사용자를 사용 중지하면 더는 못 올려요. 신고는 저절로 알려 주지 않으니 가끔 `reports` 를 열어 봐야 해요.
 
 이상한 맵 지우기: Firestore → 데이터 → `maps` 에서 그 맵의 문서를 삭제하면 돼요. `flags` 는 신고한 사람 수이고, 3이 되면 게임 목록에서 저절로 숨겨져요. 잘못 숨겨진 맵은 `flags` 를 0으로 고치면 다시 보여요.
 
@@ -185,6 +187,8 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 
 서버 시계로 그 주에만 기록을 받고, 남의 배치는 그 주가 끝나야 볼 수 있어요. 총점은 부순 말 수와 도미노 수로 나올 수 있는 범위인지만 확인해요.
 
+명예의 전당은 따로 켤 것이 없어요. 끝난 주의 `weekly/{주차}/ranks` 에서 1위와 내 순위만 읽어 와요 (weekly_rank.gd 의 `load_hall`). 받은 주는 기기에 남겨 두고 일주일 동안 다시 받지 않아서, 주마다 읽기가 5번쯤 들어요 (공동 1위가 많으면 조금 더). 1위의 줄을 서버에서 지우면 2위가 우승자로 바뀌고, 다른 사람의 화면에는 일주일 안에 반영돼요.
+
 맵은 Firebase가 아니라 깃허브 페이지의 파일(저장소 stubborn-donkey.github.io 의 `domino-mate/weekly.json`)에 순서대로 들어 있고, 게임이 날짜를 세어 저절로 다음 맵을 열어요 (받는 쪽 코드는 weekly_feed.gd). 앱을 업데이트하지 않아도 이 파일만 올리면 새 맵이 나와요. 파일을 못 받으면 앱에 든 `weekly_maps.gd` 를 써요.
 
 새 맵 더하기:
@@ -198,3 +202,16 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 미리 해 보기: 메이트 아레나 → 보관함 → 코드 입력에 `위클리 3` (3주차). 기록은 안 남고, 앱 출시용 파일에서는 안 돼요.
 
 검사: `tests/weekly_rank_test.gd` (모의 서버만 사용), `tests/weekly_feed_test.gd` (맵 파일 받기)
+
+## 이메일로 온 삭제 요청 처리하기
+
+게임을 이미 지운 사람은 https://stubborn-donkey.github.io/privacy/domino-mate/delete/ 를 보고 게임용 메일로 요청해요. 이 페이지에 **받은 날부터 10일 안에** 지우고 답장한다고 적어 두었어요.
+
+1. 번호 찾기
+   - 구글로 로그인한 사람: Firebase 콘솔 → **Authentication → 사용자** 에서 보낸 사람의 메일 주소로 검색 → **사용자 UID** 복사. 메일을 보낸 주소와 로그인한 주소가 같은지 꼭 확인
+   - 로그인하지 않은 사람: **Firestore → 데이터 → `ranks`** (위클리만 했으면 `weekly/{주차}/ranks`, 맵만 올렸으면 `maps`) 에서 `name` 으로 찾고, 적어 준 점수나 맵이 맞는지 확인. 문서 이름(`maps` 는 `uid` 칸)이 그 사람의 번호. 같은 닉네임이 여럿일 수 있으니 점수까지 맞을 때만 지우기
+2. 그 번호의 문서 지우기: `ranks/{번호}`, `saves/{번호}`, 주차마다 `weekly/{주차}/ranks/{번호}` 와 `weekly/{주차}/plays/{번호}`, `maps` 에서 `uid` 가 그 번호인 맵 모두
+3. **Authentication → 사용자** 에서 그 사용자 삭제. 맨 마지막에 하기 (먼저 지우면 번호를 다시 못 찾음)
+4. 지웠다고 답장하기
+
+기록 종류를 새로 서버에 저장하게 되면 `account.gd` 의 `erase()`, `tests/rank_test.gd` 의 `plant()`·`left()`, 개인정보처리방침, 이 목록을 함께 고치기.

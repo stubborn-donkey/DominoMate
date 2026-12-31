@@ -59,12 +59,13 @@ func update() -> void:
 				button("이 닉네임으로 시작" if from_start else "확인", false, finish, Rect2(24, 162, 256, 40))
 			"account":
 				button("바꾸기", true, show_page.bind("name"), Rect2(218, 50, 64, 30))
+				if not acc.me.blocked.is_empty(): button("차단 해제", true, game.ask_unblock, Rect2(10, 5, 74, 30))
 				if acc.me.google:
 					button("로그아웃", true, acc.logout, Rect2(18, 158, 130, 38))
 					button("계정 삭제", true, show_page.bind("erase"), Rect2(156, 158, 130, 38))
 				else:
 					if acc.can_google(): button("구글로 기록 지키기", false, acc.google_login, Rect2(18, 158, 268 if acc.me.uid == "" else 158, 38))
-					if acc.me.uid != "": button("순위 삭제", true, show_page.bind("erase"), Rect2(184, 158, 102, 38) if acc.can_google() else Rect2(92, 158, 120, 38))
+					if acc.me.uid != "": button("서버 기록 삭제", true, show_page.bind("erase"), Rect2(184, 158, 102, 38) if acc.can_google() else Rect2(92, 158, 120, 38))
 			"erase":
 				button("취소", false, show_page.bind("account"), Rect2(18, 158, 130, 38))
 				button("삭제", true, acc.erase, Rect2(156, 158, 130, 38))
@@ -129,7 +130,7 @@ func _draw() -> void:
 				txt(mid, 108, "이 기기에만 기록 보관 중", "eadccd", 12)
 				txt(mid, 130, lost, "f0b27a", 12)
 		"erase":
-			txt(mid, 74, "서버의 계정·순위·보관 기록 삭제" if acc.me.google else "랭킹에서 내 기록 삭제", "fff0cd", 12)
+			txt(mid, 74, "계정·순위·공개한 맵·보관 기록 삭제" if acc.me.google else "순위·공개한 맵 삭제", "fff0cd", 12)
 			txt(mid, 96, "되돌릴 수 없음", "ff9d84", 12)
 			txt(mid, 118, "이 기기의 진행 기록은 유지", "eadccd", 12)
 			if bad: txt(mid, 142, "삭제 실패 · 다시 시도", "ff9d84", 12)

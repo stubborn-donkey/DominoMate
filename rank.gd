@@ -30,7 +30,7 @@ func mine() -> Dictionary:
 # 개발자 모드의 점수는 올리지 않음
 func unsent() -> bool:
 	var row := mine()
-	if game.test_session or row.is_empty() or row.score <= account.me.quiet: return false
+	if game.test_session or not account.me.terms or row.is_empty() or row.score <= account.me.quiet: return false
 	return row != account.me.sent and row.score >= account.me.sent.get("score", 0)
 
 # 계정이나 닉네임이 바뀌면 다시 받음

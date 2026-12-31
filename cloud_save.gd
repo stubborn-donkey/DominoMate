@@ -78,10 +78,18 @@ static func merge_maps(a: Array, b: Array) -> Array:
 static func pack_maps(maps: Array) -> String:
 	return Marshalls.raw_to_base64(var_to_bytes(maps).compress(FileAccess.COMPRESSION_GZIP))
 
-static func unpack_maps(text: String) -> Array:
+# 올바른 빈 보관함과 복원할 수 없는 자료를 구분한다.
+static func decode_maps(text: String) -> Variant:
 	var raw := Marshalls.base64_to_raw(text)
-	if raw.is_empty(): return []
+	if raw.size() < 18 or raw[0] != 0x1f or raw[1] != 0x8b or raw[2] != 8: return null
 	raw = raw.decompress_dynamic(MAPS_MAX, FileAccess.COMPRESSION_GZIP)
 	var maps = bytes_to_var(raw) if not raw.is_empty() else null
-	if not maps is Array: return []
-	return maps.filter(func(e): return e is Dictionary and e.get("map") is Dictionary and e.get("best") is int and e.has("got"))
+	if not maps is Array: return null
+	for e in maps:
+		if not (e is Dictionary and e.get("map") is Dictionary and e.get("best") is int and e.has("got")):
+			return null
+	return maps
+
+static func unpack_maps(text: String) -> Array:
+	var maps = decode_maps(text)
+	return maps if maps is Array else []

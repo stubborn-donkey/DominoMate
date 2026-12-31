@@ -2464,8 +2464,8 @@ msgstr "Log out"
 msgid "계정 삭제"
 msgstr "Delete account"
 
-msgid "순위 삭제"
-msgstr "Delete rank"
+msgid "서버 기록 삭제"
+msgstr "Delete online"
 
 msgid "구글로 기록 지키기"
 msgstr "Save with Google"
@@ -2503,11 +2503,11 @@ msgstr "Google account linked"
 msgid "이 기기에만 기록 보관 중"
 msgstr "Progress is only on this device"
 
-msgid "서버의 계정·순위·보관 기록 삭제"
-msgstr "Deletes account, rank and cloud save"
+msgid "계정·순위·공개한 맵·보관 기록 삭제"
+msgstr "Deletes account, ranks, maps, saves"
 
-msgid "랭킹에서 내 기록 삭제"
-msgstr "Removes you from the ranking"
+msgid "순위·공개한 맵 삭제"
+msgstr "Deletes your ranks and shared maps"
 
 msgid "되돌릴 수 없음"
 msgstr "This cannot be undone"
@@ -2713,12 +2713,6 @@ msgstr "Removing"
 msgid "내리기 실패"
 msgstr "Could not remove"
 
-msgid "맵 신고"
-msgstr "Report Map"
-
-msgid "이상한 맵이나 나쁜 이름 신고\n내 목록에서도 사라짐"
-msgstr "Report a bad map or name\nIt also leaves your list"
-
 msgid "감수"
 msgstr "Reviewed by"
 
@@ -2912,9 +2906,6 @@ msgstr "Weekly Mate · Week %d"
 msgid "이번 주"
 msgstr "Now"
 
-msgid "지난주"
-msgstr "Last"
-
 msgid "1위 배치 보기"
 msgstr "Watch No. 1"
 
@@ -2983,3 +2974,120 @@ msgstr "Uses new rules"
 
 msgid "게임 업데이트 필요"
 msgstr "Update the game"
+
+msgid "차단한 사용자"
+msgstr "Blocked player"
+
+msgid "닉네임 (눌러서 신고)"
+msgstr "Name (tap to report)"
+
+msgid "닉네임 (신고)"
+msgstr "Name (report)"
+
+msgid "차단 해제"
+msgstr "Unblock"
+
+msgid "차단"
+msgstr "Block"
+
+msgid "신고·차단"
+msgstr "Report"
+
+msgid "이용 규칙"
+msgstr "Rules"
+
+msgid "이용 규칙 열기"
+msgstr "Open rules"
+
+msgid "순위와 공개한 맵은 모두에게 보임\n욕설·음란물·비방·개인정보 금지\n어기면 닉네임과 맵 삭제"
+msgstr "Ranks and shared maps are public\nNo abuse, sexual content or private info\nRule breakers lose their name and maps"
+
+msgid "동의"
+msgstr "Agree"
+
+msgid "규칙 보기"
+msgstr "Read rules"
+
+msgid "나중에"
+msgstr "Later"
+
+msgid "닉네임과 맵을 숨기는 중"
+msgstr "Their name and maps are hidden"
+
+msgid "나쁜 닉네임은 신고\n차단하면 닉네임과 맵 숨김"
+msgstr "Report an offensive name\nBlock to hide their name and maps"
+
+msgid "닉네임 신고"
+msgstr "Report name"
+
+msgid "보내는 중"
+msgstr "Sending"
+
+msgid "신고 완료"
+msgstr "Reported"
+
+msgid "차단한 사용자 %d명 모두 다시 보기"
+msgstr "Show all %d blocked players again"
+
+msgid "이상한 맵이나 나쁜 이름은 신고\n차단하면 만든 사람의 맵 모두 숨김"
+msgstr "Report a bad map or name\nBlock to hide all maps by this player"
+
+msgid "명예의 전당"
+msgstr "Hall of Fame"
+
+msgid "최근"
+msgstr "Newer"
+
+msgid "이전"
+msgstr "Older"
+
+msgid "첫 우승자 자리"
+msgstr "Awaiting a Winner"
+
+msgid "기록 불러오기 실패"
+msgstr "Couldn’t load winners"
+
+msgid "이번 주가 끝나면 첫 우승자 등록"
+msgstr "The first winner is crowned next week"
+
+msgid "내 이력"
+msgstr "My Record"
+
+msgid "우승"
+msgstr "Wins"
+
+msgid "최고 순위"
+msgstr "Best Rank"
+
+msgid "참가"
+msgstr "Entered"
+
+msgid "%d번"
+msgstr "%d"
+
+msgid "%d위"
+msgstr "#%d"
+
+msgid "%d주"
+msgstr "%d wk"
+
+msgid "%d주차"
+msgstr "Week %d"
+
+msgid "%d주차 우승"
+msgstr "Week %d Winner"
+
+msgid "%d주차 우승 · %d점"
+msgstr "Week %d · %d pts"
+
+msgid "%d명 중 1위"
+msgstr "1st of %d"
+
+msgid "공동 1위 %d명"
+msgstr "%d tied for 1st"
+
+msgid "%d명 중 1위 · %d점"
+msgstr "1st of %d · %d pts"
+
+msgid "공동 1위 %d명 · %d점"
+msgstr "%d tied for 1st · %d pts"

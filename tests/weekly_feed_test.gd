@@ -59,6 +59,7 @@ func run() -> void:
 	check(Weekly.info(8).id == maps[0].id and not week.sure(), "파일이 없으면 앱에 든 맵을 돌려 쓰고, 순위에는 안 올림")
 	week.scored(5, 30, [{x = 0, y = 0, dir = 0, i = 0}])
 	game.test_session = false
+	game.account.me.terms = game.TERMS
 	check(week.best == 48 and not game.weekly_rank.unsent(), "그때의 기록은 기기에만 남음")
 	FileAccess.open(dir + "/weekly.json", FileAccess.WRITE).store_string(file(maps + [fresh]))
 	var text: String = await week.fetch("http://127.0.0.1:8099/weekly.json")
@@ -66,6 +67,9 @@ func run() -> void:
 	check(week.best == 0 and week.record.is_empty(), "다른 맵으로 낸 기록은 새 맵 순위에 안 섞임")
 	check(Weekly.board(8).things == Weekly.board(3).things, "받은 맵이 그대로 놓임")
 	week.scored(5, 30, [{x = 0, y = 0, dir = 0, i = 0}])
+	game.account.me.terms = 0
+	check(not game.weekly_rank.unsent(), "규칙에 동의하기 전에는 새 맵 기록도 전송하지 않음")
+	game.account.me.terms = game.TERMS
 	check(game.weekly_rank.unsent(), "새 맵의 기록은 순위에 올림")
 	week.take(text)
 	check(week.best == 48, "같은 파일을 다시 받아도 기록이 남음")
@@ -103,7 +107,7 @@ func run() -> void:
 	await wait(60)
 	check(game.screen == "modes", "모르는 맵은 시작되지 않음")
 	await shot("2_newer")
-	game.popup.turn()
+	game.popup.show_week(week.this_week() - 1)
 	await wait(30)
 	check(game.popup.over and game.popup.go_btn.visible and not Weekly.newer(7), "지난주 맵은 그대로 볼 수 있음")
 	# 아레나에서 코드로 미리 해 보기
@@ -142,4 +146,11 @@ func run() -> void:
 	Weekly.feed = []
 	Weekly.shift = 0
 	print("주간 맵 파일 검사: 문제 %d개" % bad)
+	game.queue_free()
+	await wait(3)
+	# 고정 FPS 검사에서도 오디오 스레드가 재생 자원을 정리할 시간을 준다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(1 if bad else 0)

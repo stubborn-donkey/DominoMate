@@ -1,4 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>도미노 메이트</title><link rel="icon" href="docs/index.icon.png">
-<meta http-equiv="refresh" content="0; url=docs/"></head>
+<script>
+const test = navigator.webdriver || new URLSearchParams(location.search).getAll('test').includes('1');
+location.replace(test ? 'docs/?test=1' : 'docs/');
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=docs/"></noscript></head>
 <body><a href="docs/">게임 열기</a></body></html>

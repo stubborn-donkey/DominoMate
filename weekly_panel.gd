@@ -3,6 +3,7 @@
 extends "res://popup_panel.gd"
 
 const Art = preload("res://arena_art.gd")
+const Hall = preload("res://hall_panel.gd")
 const W := 456
 const H := 260
 const X := 170        # 순위표 왼쪽 끝
@@ -21,9 +22,10 @@ var again: Button
 var flip: Button
 var go_btn: Button
 var asking := false   # 1위 배치를 받는 중
+var won := {}         # 번호 → 우승 횟수
 var second := 0.0
 
-func present(g) -> void:
+func present(g, first := -1) -> void:
 	game = g
 	rank = g.weekly_rank
 	weekly = g.arena.weekly
@@ -31,8 +33,8 @@ func present(g) -> void:
 	keys = game.arena.editor.keys
 	custom_minimum_size = Vector2(W, H)
 	texture_filter = TEXTURE_FILTER_NEAREST
-	flip = game.menu_btn("지난주", true, turn, self)
-	put(flip, Rect2(10, 5, 66, 30))
+	flip = game.menu_btn("명예의 전당", true, game.open_hall, self)
+	put(flip, Rect2(10, 5, 86, 30))
 	var close: Button = game.icon_btn("close", game.close_modal, self)
 	put(close, Rect2(W - 46, 5, 36, 30))
 	close.accessibility_name = "닫기"
@@ -40,9 +42,11 @@ func present(g) -> void:
 	put(go_btn, Rect2(14, 212, 146, 36))
 	again = game.menu_btn("다시 시도", false, rank.refresh, self)
 	put(again, Rect2(X + RW / 2 - 60, 146, 120, 36))
+	mouse_filter = MOUSE_FILTER_STOP
 	rank.changed.connect(update)
+	rank.load_hall()   # 이름 옆 왕관과 우승 알림
 	weekly.changed.connect(renew)
-	show_week(weekly.this_week())
+	show_week(first if first >= 0 else weekly.this_week())
 
 func show_week(w: int) -> void:
 	week = w
@@ -56,10 +60,12 @@ func show_week(w: int) -> void:
 func renew() -> void:
 	if not asking: show_week(week if over else weekly.this_week())
 
-func turn() -> void:
-	if not asking: show_week(week - 1 if not over else weekly.this_week())
-
 func update() -> void:
+	var win: Dictionary = {} if asking or over else rank.new_win()
+	if not win.is_empty():
+		game.open_win.call_deferred(win)
+		return
+	won = rank.wins()
 	var t: Dictionary = rank.table() if rank.shown == week else {rows = [], players = 0, me = {}}
 	info.rows = t.rows
 	info.players = t.players
@@ -68,8 +74,6 @@ func update() -> void:
 		# 아직 순위에 안 올라간 이 기기의 기록 (인터넷이 없을 때 등)
 		info.me = {place = 0, name = game.account.me.name, score = weekly.best, kills = weekly.record.kills, count = weekly.record.count}
 	again.visible = rank.state == "error"
-	flip.visible = weekly.this_week() > 0
-	flip.text = "이번 주" if over else "지난주"
 	go_btn.text = "플레이" if not over else ("불러오는 중" if asking else ("1위 배치 보기" if not info.rows.is_empty() else "맵 보기"))
 	go_btn.visible = not weekly.newer(week)
 	queue_redraw()
@@ -83,6 +87,13 @@ func _process(delta: float) -> void:
 		weekly.roll()
 		show_week(weekly.this_week())
 	queue_redraw()
+
+# 순위 줄을 누르면 그 사람을 신고하거나 차단
+func _gui_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or rank.state != "ok" or asking: return
+	var i := floori((e.position.y - TOP_Y) / ROW)
+	if e.position.x < X or i < 0 or i >= info.rows.size() or info.rows[i].uid == game.account.me.uid: return
+	game.about_user(info.rows[i], game.open_weekly)
 
 func start() -> void:
 	if asking: return
@@ -122,7 +133,9 @@ func line(y: int, row: Dictionary) -> void:
 	if own: box(X, y - 11, RW, ROW - 1, "8a5424")
 	var col := "fff4c9" if own else "eadccd"
 	cell(X + 2, y, 34, str(row.place) if row.place > 0 else "-", MEDAL[row.place - 1] if row.place in [1, 2, 3] else col)
-	cell(X + 40, y, 100, game.account.name_text(row.name), col, HORIZONTAL_ALIGNMENT_LEFT)
+	var wins: int = won.get(row.get("uid", ""), 0)
+	if wins > 0: Hall.winner(self, font, X + 36, y, 102, game.account.shown_name(row), wins, col)
+	else: cell(X + 40, y, 100, game.account.shown_name(row), col, HORIZONTAL_ALIGNMENT_LEFT)
 	var all: bool = row.kills == info.foes
 	cell(X + 138, y, 50, "전멸" if all else "%d/%d" % [row.kills, info.foes], "97f2cd" if all else col)
 	cell(X + 190, y, 40, str(row.count), col)
@@ -157,7 +170,7 @@ func _draw() -> void:
 	box(X, 40, RW, 16, "54301f")
 	var fs := 11 if TranslationServer.get_locale().begins_with("ko") else 9   # 영어는 칸 이름이 길어 서로 붙음
 	cell(X + 2, 52, 34, "순위", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, fs)
-	cell(X + 40, 52, 96, "닉네임", "d9b98f", HORIZONTAL_ALIGNMENT_LEFT, fs)
+	cell(X + 40, 52, 98, "닉네임 (신고)", "d9b98f", HORIZONTAL_ALIGNMENT_LEFT, fs)
 	cell(X + 138, 52, 50, "부순 말", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, fs)
 	cell(X + 184, 52, 52, "도미노", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, fs)
 	cell(X + 230, 52, 36, "총점", "d9b98f", HORIZONTAL_ALIGNMENT_RIGHT, fs)

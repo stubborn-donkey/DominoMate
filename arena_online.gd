@@ -66,7 +66,7 @@ func read(doc: Dictionary) -> Dictionary:
 	var f: Dictionary = account.values(doc.fields)
 	var id := str(doc.name).get_file()
 	var own: bool = f.uid == account.me.uid
-	if not own and (f.get("flags", 0) >= FLAGS_HIDE or arena.reported.has(id)): return {}
+	if not own and (f.get("flags", 0) >= FLAGS_HIDE or arena.reported.has(id) or account.me.blocked.has(f.uid)): return {}
 	var r := Code.decode(f.code)
 	if not r.has("map"): return {}
 	if account.is_bad(r.map.name): r.map.name = ""
@@ -120,6 +120,18 @@ func report(id: String) -> void:
 	if not account.online() or not await account.login(): return
 	await write([{update = {name = path("reports/%s_%s" % [id, account.me.uid]), fields = {map = {stringValue = id}}}, currentDocument = {exists = false}},
 		add_one(id, "flags")])
+
+# 닉네임 신고: 맵 신고와 같은 표에 "user-번호" 로 적음. 한 사람이 한 사람을 한 번만. 보냈으면 true
+func report_user(uid: String) -> bool:
+	if not account.online() or not await account.login(): return false
+	var to := "user-" + uid
+	return await write([{update = {name = path("reports/%s_%s" % [to, account.me.uid]), fields = {map = {stringValue = to}}}}]) in [200, 403, 409]   # 403 = 이미 신고함
+
+# 차단을 켜거나 끄면 목록에 바로 반영
+func hide_blocked() -> void:
+	rows = rows.filter(func(e): return not account.me.blocked.has(e.uid))
+	loaded_at = -FRESH_MSEC
+	changed.emit()
 
 # ----- 계정이 바뀌거나 지워질 때 -----
 # 내가 올린 맵을 모두 내리고 그 코드들을 돌려줌. 실패하면 null

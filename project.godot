@@ -4,6 +4,7 @@ config_version=5
 
 [application]
 
+config/google_web_client_id="395848760818-bbukoagd0o4j09o99835p6cpqij55kqh.apps.googleusercontent.com"
 config/name="Domino Mate"
 run/main_scene="res://main.tscn"
 config/icon="res://art/icon/icon.png"

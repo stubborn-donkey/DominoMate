@@ -1,12 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 게임 주인의 구글 계정: 대시보드에서 기록과 신고를 보고, 나쁜 닉네임·맵과 삭제 요청을 처리함
+    function owner() {
+      return request.auth != null && request.auth.uid == 'DKdKuwLWHcWioXlbFcy0kWV0BWI3';
+    }
     match /events/{id} {
       allow create: if request.resource.data.keys().hasAll(['name', 'uid', 't'])
         && request.resource.data.name is string
         && request.resource.data.name.size() < 40
         && request.resource.data.size() < 60;
-      allow read: if request.auth != null && request.auth.uid == 'DKdKuwLWHcWioXlbFcy0kWV0BWI3';
+      allow read: if owner();
       allow update, delete: if false;
     }
     // 닉네임 (account.gd): 뽑은 번호이거나, 직접 쓴 한글·영어·숫자 2~8자
@@ -29,7 +33,7 @@ service cloud.firestore {
       allow list: if request.query.limit <= 1000;
       allow create: if mine() && good(request.resource.data);
       allow update: if mine() && good(request.resource.data) && request.resource.data.score >= resource.data.score;
-      allow delete: if mine();
+      allow delete: if mine() || owner();
     }
     // 보관한 기록 (account.gd): 구글로 로그인한 사람이 자기 것만 읽고 씀
     match /saves/{uid} {
@@ -42,7 +46,8 @@ service cloud.firestore {
           && d.arena is string && d.arena.size() < 600000
           && nick(d.name) && d.t is int;
       }
-      allow get, delete: if mine();
+      allow get: if mine();
+      allow delete: if mine() || owner();
       allow create, update: if mine() && good(request.resource.data)
         && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
@@ -77,7 +82,7 @@ service cloud.firestore {
         allow create: if live() && mine() && good(request.resource.data);
         allow update: if live() && mine() && good(request.resource.data)
           && (request.resource.data.score >= resource.data.score || resource.data.score > resource.data.kills * 10 + 80);   // 뒤쪽: 첫날의 100점 단위 줄은 새 단위로 바꿀 수 있음
-        allow delete: if mine();
+        allow delete: if mine() || owner();
       }
       match /plays/{uid} {
         function mine() {
@@ -88,7 +93,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['score', 'sol'])
           && request.resource.data.sol is string && request.resource.data.sol.size() < 600
           && getAfter(/databases/$(database)/documents/weekly/$(w)/ranks/$(uid)).data.score == request.resource.data.score;
-        allow delete: if mine();
+        allow delete: if mine() || owner();
       }
     }
 
@@ -113,10 +118,13 @@ service cloud.firestore {
       allow create: if request.auth != null && id.matches('^[0-9a-f]{20}$') && good(request.resource.data);
       allow update: if request.auth != null && request.auth.uid != resource.data.uid
         && (one_more('clears') || (one_more('flags') && first_report()));
-      allow delete: if request.auth != null && request.auth.uid == resource.data.uid;
+      // 잘못 신고된 맵은 신고 수를 0으로 돌려 다시 보이게 함
+      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['flags']) && request.resource.data.flags == 0;
+      allow delete: if request.auth != null && (request.auth.uid == resource.data.uid || owner());
     }
-    // 맵 신고: 한 사람이 한 맵에 한 번. 읽기는 콘솔에서 주인만
+    // 신고: 한 사람이 한 맵(맵 번호)이나 한 사람(user-번호)에 한 번. 보고 지우는 것은 주인만
     match /reports/{id} {
+      allow read, delete: if owner();
       allow create: if request.auth != null && request.resource.data.keys().hasOnly(['map'])
         && request.resource.data.map is string && id == request.resource.data.map + '_' + request.auth.uid;
     }

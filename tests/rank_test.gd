@@ -56,10 +56,27 @@ func server(a) -> void:
 
 # 모의 서버의 구글 로그인 (진짜 구글 창 대신)
 func google(a, who: String) -> void:
-	# 폰의 구글 창이 준 표를 받은 것처럼 (안드로이드와 같은 길)
-	a.google_done(JSON.stringify({id_token = JSON.stringify({sub = who, email = who + "@example.com", email_verified = true})}))
-	await busy(a)
-	check(a.me.google, "모의 구글 로그인")
+	var r: Dictionary = await a.ask("%s/v1/accounts:signInWithIdp?key=test" % a.hosts.auth, HTTPClient.METHOD_POST, JSON.stringify({
+		postBody = "id_token=" + JSON.stringify({sub = who, email = who + "@example.com", email_verified = true}).uri_encode() + "&providerId=google.com",
+		requestUri = "http://localhost", returnSecureToken = true}))
+	check(r.code == 200, "모의 구글 로그인")
+	await a.adopt(r.data.localId, r.data.refreshToken, r.data.idToken)
+
+# 그 사람이 서버에 남길 수 있는 줄을 모두 만들어 둠 (모의 서버의 주인 권한으로 규칙을 건너뜀)
+const OWNER := ["Authorization: Bearer owner"]
+func plant(uid: String) -> void:
+	for path in ["ranks/", "weekly/0/ranks/", "weekly/0/plays/"]:
+		await game.account.ask("%s/%s%s" % [game.account.docs(), path, uid], HTTPClient.METHOD_PATCH, '{"fields":{"name":{"integerValue":"5"},"stage":{"integerValue":"3"},"score":{"integerValue":"50"}}}', OWNER)
+	await game.account.ask("%s/maps/%s" % [game.account.docs(), uid.sha256_text().left(20)], HTTPClient.METHOD_PATCH, JSON.stringify({fields = {uid = {stringValue = uid}, code = {stringValue = "DM1-x"}}}), OWNER)
+
+# 그 가운데 아직 남아 있는 것
+func left(uid: String) -> Array:
+	var out := []
+	for path in ["ranks/" + uid, "saves/" + uid, "weekly/0/ranks/" + uid, "weekly/0/plays/" + uid]:
+		if (await game.account.ask("%s/%s" % [game.account.docs(), path], HTTPClient.METHOD_GET, "", OWNER)).code != 404: out.append(path)
+	var maps = await game.arena.online.find({from = [{collectionId = "maps"}], limit = 50, where = {fieldFilter = {field = {fieldPath = "uid"}, op = "EQUAL", value = {stringValue = uid}}}})
+	if maps == null or not maps.is_empty(): out.append("maps")
+	return out
 
 func press(text: String) -> void:
 	for b in game.popup.buttons:
@@ -68,21 +85,28 @@ func press(text: String) -> void:
 			return
 	check(false, "단추 없음: " + text)
 
+func tap_row(i: int) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = Vector2(120, game.popup.TOP_Y + (i + .5) * game.popup.ROW)
+	game.popup._gui_input(e)
+
 func busy(a) -> void:
 	while a.state == "busy": await process_frame
 
 func merge_check() -> void:
 	var a := ConfigFile.new()
 	var b := ConfigFile.new()
-	a.parse('[meta]\nlayout=2\n[stars2]\nx=1\ny=4\n[best]\nscore=900\nscore_stage=5\nstage=9\n[skins]\nwallet=3\nearned=3\nfinal={}\n[settings]\nlang="ko"\n[skin_eq]\nfire=0\n[stage_stats]\nx={"pushes":1}\n')
-	b.parse('[meta]\nlayout=2\n[stars2]\nx=6\nz=1\n[best]\nscore=1200\nscore_stage=7\nstage=7\n[skins]\nwallet=1\nearned=30\nfinal={"fire":true}\n[settings]\nlang="en"\n[skin_eq]\nfire=2\n[stage_stats]\nx={"pushes":8}\n')
+	a.parse('[stars2]\ntutorial_1=1\ntutorial_2=4\n[best]\nscore=900\nscore_stage=5\nstage=9\n[skins]\nwallet=3\nearned=3\nfinal={}\n[settings]\nlang="ko"\n[skin_eq]\nfire=0\n[stage_stats]\ntutorial_1={"pushes":1}\n')
+	b.parse('[stars2]\ntutorial_1=6\ntutorial_3=1\n[best]\nscore=1200\nscore_stage=7\nstage=7\n[skins]\nwallet=1\nearned=30\nfinal={"fire":true}\n[settings]\nlang="en"\n[skin_eq]\nfire=2\n[stage_stats]\ntutorial_1={"pushes":8}\n')
 	for pair in [[a, b], [b, a]]:
 		var m: ConfigFile = Cloud.merge(pair[0], pair[1])
-		check(m.get_value("stars2", "x") == 7 and m.get_value("stars2", "y") == 4 and m.get_value("stars2", "z") == 1, "별 합치기")
+		check(m.get_value("stars2", "tutorial_1") == 7 and m.get_value("stars2", "tutorial_2") == 4 and m.get_value("stars2", "tutorial_3") == 1, "별 합치기")
 		check(m.get_value("best", "score") == 1200 and m.get_value("best", "score_stage") == 7 and m.get_value("best", "stage") == 9, "최고 기록 합치기")
 		check(m.get_value("skins", "wallet") == 1 and m.get_value("skins", "earned") == 30 and m.get_value("skins", "final").has("fire"), "꾸밈과 도전 별 합치기")
 		check(m.get_value("settings", "lang") == pair[0].get_value("settings", "lang"), "설정은 이 기기 것")
-		check(m.get_value("skin_eq", "fire") == 2 and m.get_value("stage_stats", "x").pushes == 8, "꾸밈 장착과 판 기록")
+		check(m.get_value("skin_eq", "fire") == 2 and m.get_value("stage_stats", "tutorial_1").pushes == 8, "꾸밈 장착과 판 기록")
 	var maps := [{map = {name = "가", W = 3}, got = false, best = 0}]
 	var more := [{map = {name = "가", W = 3}, got = false, best = 2}, {map = {name = "나", W = 4}, got = true, best = 1}]
 	check(Cloud.unpack_maps(Cloud.pack_maps(more)) == more and Cloud.unpack_maps("abcd").is_empty(), "맵 담고 풀기")
@@ -122,7 +146,7 @@ func run() -> void:
 	game.back_pressed()
 	check(not game.modal.visible, "뒤로 가기로 닫힘")
 	server(acc)
-	var ping = await acc.ask("http://127.0.0.1:8085/", HTTPClient.METHOD_GET, "")
+	var ping = await acc.ask("http://127.0.0.1:8085/emulator/v1/projects/demo-rank:ruleCoverage", HTTPClient.METHOD_GET, "")
 	if ping.code != 200:
 		print("모의 서버 없음: 닉네임·실패 화면만 검사")
 		return done()
@@ -156,6 +180,8 @@ func run() -> void:
 	game.run.merge({kills = 30, chain = 7, clean = 5}, true)
 	rank.loaded_at = -Rank.FRESH_MSEC
 	acc.google_ok = true   # 웹처럼: 결과창에 "구글로 기록 지키기"가 나와야 함
+	check(not rank.unsent(), "이용 규칙에 동의하기 전에는 올리지 않음")
+	acc.me.terms = game.TERMS
 	game.run_over(false)
 	await settle(rank)
 	check(rank.state == "ok" and rank.place == 13 and acc.me.sent.stage == 8, "내 순위 13위 (%d)" % rank.place)
@@ -163,6 +189,30 @@ func run() -> void:
 	await shot("4_result")
 	game.open_rank()
 	await shot("5_mine_below")
+	# 순위 줄을 눌러 신고·차단
+	tap_row(1)
+	check(game.popup.heading == acc.name_text(rank.rows[1].name) and game.popup.buttons.size() == 3, "누른 줄의 사람")
+	await shot("5b_about")
+	press("신고")
+	while game.popup.heading == "닉네임 신고" and game.popup.buttons.is_empty(): await process_frame
+	check(game.popup.lines[0] == game.tr("신고 완료"), "닉네임 신고")
+	var told: Dictionary = await acc.ask("%s/reports/user-%s_%s" % [acc.docs(), others[1].me.uid, acc.me.uid], HTTPClient.METHOD_GET, "", OWNER)
+	check(told.code == 200, "신고가 서버에 남음 (%d)" % told.code)
+	check(await game.arena.online.report_user(others[1].me.uid), "두 번 신고해도 괜찮음")
+	press("확인")
+	tap_row(1)
+	press("차단")
+	check(game.popup.get("reroll") != null and acc.shown_name(rank.rows[1]) == game.tr("차단한 사용자"), "차단하면 닉네임이 가려짐")
+	await shot("5c_blocked")
+	game.close_modal()
+	game.open_account("account")
+	await shot("5d_unblock")
+	press("차단 해제")
+	await shot("5e_unblock")
+	press("차단 해제")
+	check(acc.me.blocked.is_empty() and game.popup.page == "account", "차단 해제")
+	game.close_modal()
+	game.open_rank()
 	check(game.popup.get_global_rect().size.y <= 270, "창이 화면 안에 들어옴")
 	var uid: String = acc.me.uid
 	var was: String = acc.name_text(acc.me.name)
@@ -208,7 +258,9 @@ func run() -> void:
 	check(acc.name_text("시발") != "시발", "남의 나쁜 닉네임은 가려서 보임")
 	check(acc.write_name(" 당나귀  왕 ") == "" and acc.me.name == "당나귀 왕" and acc.call_name() == "당나귀 왕", "직접 쓴 닉네임")
 	var before: String = acc.me.name
+	await plant(uid)
 	await google(acc, "donkey")
+	check(await left(uid) == [], "익명으로 남긴 위클리 줄과 맵이 남지 않음")
 	await settle(rank)
 	var gid: String = acc.me.uid
 	check(acc.state == "idle" and acc.me.google and gid != uid and acc.me.cloud > 0 and not acc.found, "처음 구글 로그인")
@@ -241,10 +293,6 @@ func run() -> void:
 	await process_frame
 	await shot("7c_wait")
 	check(game.login_cancel.visible and not game.login_buttons[0].visible, "로그인 창을 기다리는 동안은 취소만")
-	acc.google_done('{"error":"GetCredentialCancellationException","closed":true}')
-	check(acc.state == "idle", "창을 닫으면 조용히 처음으로")
-	acc.google_done('{"error":"GetCredentialProviderConfigurationException"}')
-	check(acc.state == "error" and not acc.me.google, "구글 창 오류는 로그인 실패로 보임")
 	acc.state = "idle"
 	await create_timer(.1).timeout
 	await shot("7_start")
@@ -259,9 +307,25 @@ func run() -> void:
 	twin.me = acc.me.duplicate(true)
 	twin.token = ""
 	check(await twin.login(), "두 번째 기기 로그인")
+	var snapshot: Dictionary = await acc.mine("saves", HTTPClient.METHOD_GET)
+	var stale := {updateTime = snapshot.data.updateTime}
+	var damaged: Dictionary = snapshot.data.fields.duplicate(true)
+	damaged.arena.stringValue = "abcd"
+	damaged.t.integerValue = "4"
+	await twin.mine("saves", HTTPClient.METHOD_PATCH, damaged)
+	check(not await acc.sync(), "손상된 맵 자료가 있으면 덮어쓰지 않음")
+	var unchanged: Dictionary = await twin.mine("saves", HTTPClient.METHOD_GET)
+	check(unchanged.data.fields.arena.stringValue == "abcd", "서버 원본 유지")
 	var other := ConfigFile.new()
 	other.parse('[stars2]\n%s=1\n' % load("res://rules.gd").level_id(1))
 	await twin.mine("saves", HTTPClient.METHOD_PATCH, {save = {stringValue = other.encode_to_text()}, arena = {stringValue = Cloud.pack_maps([])}, name = Account.typed(before), t = {integerValue = "5"}})
+	var conflict: Dictionary = await acc.write_snapshot(gid, stale, snapshot.data.fields)
+	check(conflict.code in [400, 409, 412] and conflict.data.error.status == "FAILED_PRECONDITION", "동시 저장 시 오래된 요청 거부 (%d)" % conflict.code)
+	game.title.visible = false
+	var previous_stamp: int = acc.me.cloud
+	check(await acc.sync() and acc.waiting != null and acc.me.cloud == previous_stamp, "플레이 중에는 병합 대기")
+	check(await acc.sync() and acc.waiting != null, "홈 복귀 전 재저장")
+	game.title.visible = true
 	check(await acc.sync(), "다시 맞추기")
 	check(game.stars[1] == 1 and game.stars[0] == 7, "두 기기의 별이 모두 남음")
 	# 계정 창, 로그아웃, 삭제
@@ -274,11 +338,14 @@ func run() -> void:
 	game.close_modal()
 	await google(acc, "donkey")
 	game.open_account("account")
+	await plant(gid)
 	press("계정 삭제")
 	await shot("10_erase")
 	press("삭제")
 	await busy(acc)
 	check(acc.state == "idle" and acc.me.uid == "", "계정 삭제")
+	var rest: Array = await left(gid)
+	check(rest.is_empty(), "계정을 지우면 서버에 아무것도 안 남음 (%s)" % [rest])
 	game.close_modal()
 	twin.token = ""
 	check(not await twin.login() or (await twin.mine("saves", HTTPClient.METHOD_GET)).code == 404, "서버의 보관 기록이 사라짐")
@@ -293,6 +360,18 @@ func run() -> void:
 	press("이 닉네임으로 시작")
 	await create_timer(.2).timeout
 	check(acc.me.ready and game.screen == "menu" and not game.modal.visible and game.home_buttons[2].visible, "닉네임 다음에 시작 화면")
+	acc.me.terms = 0
+	game.start_game()
+	check(game.popup != null and game.popup.heading == "이용 규칙" and game.tr_t0 < 0, "처음 시작할 때 이용 규칙")
+	await shot("11b_terms")
+	press("동의")
+	check(acc.me.terms == game.TERMS and not game.modal.visible and game.tr_t0 >= 0, "동의하면 시작")
+	while game.tr_t0 >= 0: await process_frame
+	game.show_screen("menu")
+	await create_timer(1.5).timeout
+	game.open_settings()
+	await shot("11c_settings")
+	game.settings.visible = false
 	game.show_screen("modes")
 	check(game.name_plate.text == acc.name_text(acc.me.name), "모드 선택에 내 닉네임")
 	# 도전 시작: 닉네임을 부르는 연출
@@ -322,6 +401,7 @@ func wipe() -> void:
 	var acc = game.account
 	acc.me = Account.EMPTY.duplicate(true)
 	acc.me.name = 777
+	acc.me.terms = game.TERMS
 	acc.token = ""
 	acc.save_at = -1
 	acc.google_ok = true
@@ -340,4 +420,9 @@ func done() -> void:
 	print("랭킹 검사: 실패 %d" % bad if bad else "랭킹 검사 통과")
 	game.queue_free()
 	await process_frame
+	# 종료할 때 오디오 스레드의 자원 해제를 기다린다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(1 if bad else 0)

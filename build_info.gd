@@ -2,4 +2,4 @@
 # 여기 그대로면 내 컴퓨터에서 만든 빌드
 extends RefCounted
 
-const VERSION := "0.1.0"
+const VERSION := "0.1.89"

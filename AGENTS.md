@@ -14,3 +14,7 @@ GitHub에 변경을 올리거나 배포하기 전에 사용자에게 최종 시�
 # 글 추가와 번역
 
 화면에 보이는 한글을 추가하거나 고치면 `i18n/en.po`에 영어를 함께 넣는다. 숫자나 이름이 섞인 글은 `tr("코인 %d") % n`, static 함수에서는 `Rules.tl("글")`로 쓴다. 이어서 `godot --headless --script tests/i18n_test.gd`를 실행해 문제 0개를 확인한다.
+
+# 테스트 기록 격리
+
+게임 검사는 별도 임시 XDG_DATA_HOME에서 --headless 또는 --test-mode로 실행한다. 웹에서는 첫 접속부터 /DominoMate/docs/?test=1을 사용하고 외부 통계 전송을 차단한다. Firebase 쓰기 검사는 로컬 모의 서버에서만 진행한다. 통계 화면 검사는 #sample이나 모의 데이터로 진행한다.

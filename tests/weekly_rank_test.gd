@@ -124,7 +124,7 @@ func run() -> void:
 	check(rank.state == "error" and game.popup.again.visible and game.popup.go_btn.visible, "서버가 없어도 플레이는 됨")
 	await shot("2_error")
 	server(acc)
-	var ping = await acc.ask("http://127.0.0.1:8085/", HTTPClient.METHOD_GET, "")
+	var ping = await acc.ask("http://127.0.0.1:8085/emulator/v1/projects/demo-rank:ruleCoverage", HTTPClient.METHOD_GET, "")
 	if ping.code != 200:
 		print("모의 서버 없음: 나머지 검사는 건너뜀")
 		return done()
@@ -164,6 +164,7 @@ func run() -> void:
 	# 내 기록: 못 깬 판도 올라감 (검사 실행은 전송이 막혀 있어 잠깐 풂. 저장은 임시 폴더)
 	game.test_session = false
 	acc.me.ready = true
+	acc.me.terms = game.TERMS
 	acc.me.name = "당나귀"
 	var part := []
 	for i in best.size():
@@ -229,8 +230,18 @@ func run() -> void:
 	check(week.best == 0 and Weekly.this_week() == w + 1, "다음 주로 넘어감")
 	game.open_weekly()
 	await settle()
-	check(game.popup.flip.visible and not game.popup.over, "지난주 단추가 생김")
-	game.popup.turn()
+	await halled()
+	check(game.popup.get_script() == preload("res://win_panel.gd") and game.popup.win.week == w and game.popup.win.score == 384 and rank.told == w, "우승을 한 번 알려 줌")
+	await shot("7_win")
+	game.open_weekly()
+	await settle()
+	check(game.popup.get_script() == preload("res://weekly_panel.gd"), "우승 알림은 한 번만")
+	game.popup.flip.pressed.emit()
+	await halled()
+	check(game.popup.list.size() == w + 1 and game.popup.list[0].name == "새이름" and game.popup.list[0].players == 27 and rank.history() == {wins = 1, best = 1, weeks = 1}, "명예의 전당에 내 우승")
+	await shot("8_hall")
+	await more_weeks(b, best)
+	game.open_weekly(w)
 	await settle()
 	check(game.popup.over and game.popup.info.me.score == 384 and game.popup.go_btn.text == "1위 배치 보기", "지난주 순위와 내 순위")
 	await shot("6_last_week")
@@ -252,12 +263,64 @@ func run() -> void:
 	rank.show_week(w)
 	await settle()
 	var mine_uid: String = acc.me.uid
-	check(await rank.take_down(true), "계정 삭제 때 줄 내리기")
+	check(await rank.take_down(true) and rank.hall.is_empty(), "계정 삭제 때 줄 내리기")
 	check((await acc.ask("%s/weekly/%d/ranks/%s" % [acc.docs(), w, mine_uid], HTTPClient.METHOD_GET)).code == 404, "순위에서 사라짐")
 	week.sign_out()
 	check(not rank.unsent(), "로그아웃 뒤 같은 점수는 다시 올라가지 않음")
 	done()
 
+func halled() -> void:
+	while game.weekly_rank.hall_state == "loading": await process_frame
+	await frames(4)
+
+# 여러 주가 쌓인 명예의 전당: 공동 1위, 졌지만 참가한 주, 아무도 안 한 주, 쪽 넘기기, 다시 받지 않기
+func more_weeks(b, best: Array) -> void:
+	var rank = game.weekly_rank
+	var acc = game.account
+	var me: String = acc.me.uid
+	var tables := [
+		[["p00", 390], ["p01", 380], [me, 300]],
+		[["p00", 380], [me, 380], ["p02", 10]],
+		[],
+		[["p03", 200]],
+		[["p00", 210], ["p01", 100]],
+		[["p04", 150], [me, 100]]]
+	for i in tables.size():
+		for r in tables[i]:
+			await put(b, w + 1 + i, r[0], {name = {p00 = "체크마스터", p01 = "밤샘폰", p03 = "도미노박사", p04 = "Rookie7"}.get(r[0], 7), score = r[1], kills = 30, count = 20}, {score = r[1], sol = WeeklyRank.pack(best)}, "owner")
+	Weekly.shift = 7 * Weekly.WEEK
+	rank.renew()
+	game.open_weekly()
+	await settle()
+	await halled()
+	check(game.popup.win.week == w + 2 and game.popup.win.both == 2, "밀린 우승은 가장 최근 것만, 공동 1위")
+	game.open_hall()
+	await halled()
+	var hall = game.popup
+	check(hall.list.map(func(c): return c.week - w) == [6, 5, 4, 2, 1, 0], "아무도 안 한 주는 빠지고 최근 주부터")
+	check(hall.list[3].uid == me and hall.list[3].both == 2 and hall.list[1].wins == 3, "공동 1위도 우승으로 셈")
+	check(rank.history() == {wins = 2, best = 1, weeks = 4}, "내 이력 %s" % rank.history())
+	await shot("9_hall_many")
+	hall.turn(1)
+	check(hall.page == 1 and hall.newer.visible and not hall.older.visible, "쪽 넘기기")
+	check(rank.missing().is_empty(), "받은 주는 다시 받지 않음")
+	game.open_weekly()
+	await settle()
+	await shot("10_crowns")
+	game.account.me.uid = ""
+	check(rank.history().weeks == 0 and rank.missing().size() == 7, "계정이 바뀌면 내 이력을 새로 받음")
+	game.account.me.uid = me
+	Weekly.shift += Weekly.WEEK * 2
+	check(rank.missing().size() == 9, "일주일이 지나면 다시 확인")
+	Weekly.shift = Weekly.WEEK
+
 func done() -> void:
 	print("주간 순위 검사: 문제 %d개" % bad)
+	game.queue_free()
+	await process_frame
+	# 종료할 때 오디오 스레드의 자원 해제를 기다린다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(1 if bad else 0)

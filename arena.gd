@@ -362,7 +362,7 @@ func show_card(cur: Dictionary) -> void:
 		wide(r1, "플레이", false, play)
 		wide(r2, "보관", true, keep)
 		if cur.uid == game.account.me.uid: wide(r2, "내리기", true, ask_take_down.bind(cur.id))
-		else: wide(r2, "신고", true, ask_report)
+		else: wide(r2, "신고·차단", true, ask_report)
 		return
 	if cur.got:
 		wide(r1, "플레이", false, play)
@@ -442,6 +442,7 @@ func post() -> void:
 	var e: Dictionary = maps[sel]
 	if e.get("posted", "") != "": return ask_take_down(e.posted)
 	if not Code.proven(e.map): return copy_code()   # 아직 공유 불가 안내
+	if not game.agreed(): return game.ask_terms(post, game.close_modal)
 	game.show_modal("모두의 맵에 공개", tr("%s\n내 닉네임과 함께 모두에게 보임") % title_of(e.map), [["취소", game.close_modal], ["공개", func():
 		game.close_modal()
 		game.show_modal("모두의 맵에 공개", "올리는 중", [])
@@ -467,7 +468,10 @@ func ask_take_down(id: String) -> void:
 
 func ask_report() -> void:
 	var id := pick
-	game.show_modal("맵 신고", "이상한 맵이나 나쁜 이름 신고\n내 목록에서도 사라짐", [["취소", game.close_modal], ["신고", func():
+	var who: String = chosen().uid
+	game.show_modal("신고·차단", "이상한 맵이나 나쁜 이름은 신고\n차단하면 만든 사람의 맵 모두 숨김", [["취소", game.close_modal], ["차단", func():
+		game.close_modal()
+		game.account.block(who, true)], ["신고", func():
 		game.close_modal()
 		reported[id] = true
 		save_soon()
@@ -787,7 +791,12 @@ func finish_weekly(alive: int, used: Array) -> void:
 	var foes: int = game.map.enemies.size()
 	var points: int = weekly.score(foes - alive, foes, used)
 	weekly.roll()
-	if not playing.past and weekly.current(playing):   # 푸는 사이에 주가 바뀌었으면 연습으로만 봄
+	var official: bool = not playing.past and weekly.current(playing)
+	if not record.now.is_empty():
+		record.now.past = not official
+		record.now.points = maxi(record.now.get("points", 0), points)
+		record.checkpoint()
+	if official:
 		weekly.scored(foes - alive, foes, used)
 		playing.best = weekly.best
 		if game.weekly_rank.unsent(): game.weekly_rank.show_week(weekly.week)
