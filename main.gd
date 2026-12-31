@@ -624,7 +624,7 @@ func welcome() -> void:
 	login_box.visible = not ready_to_play and (asks or not resting)
 	for b in login_buttons: b.visible = resting
 	login_cancel.visible = account.state == "google"
-	login_note.text = {google = "구글 로그인 창에서 계정 선택", busy = "잠시 대기", error = "로그인 실패 · 다시 시도"}.get(account.state, "구글로 시작하면 다시 설치해도 기록 유지")
+	login_note.text = {google = "구글 로그인 창에서 계정 선택", busy = "잠시 대기", error = "로그인 실패 · 다시 시도"}.get(account.state, "")
 	login_note.add_theme_color_override("font_color", Color("#ff9d84" if account.state == "error" else "#8ffadc"))
 	# 구글로 들어왔거나 로그인을 못 쓰는 곳이면 바로 닉네임
 	if not ready_to_play and not asks and resting and logo_layer == null and tr_t0 < 0 and not modal.visible: open_account("name")

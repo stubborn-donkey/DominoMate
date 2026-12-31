@@ -2641,9 +2641,6 @@ msgstr "Letters and numbers only"
 msgid "사용할 수 없는 닉네임"
 msgstr "This name is not allowed"
 
-msgid "구글로 시작하면 다시 설치해도 기록 유지"
-msgstr "Google keeps your progress after a reinstall"
-
 msgid "모두의 맵"
 msgstr "All Maps"
 
