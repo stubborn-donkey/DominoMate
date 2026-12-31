@@ -110,7 +110,7 @@ func run() -> void:
 	check("화면을 덮는 전환 없이 땅이 옮겨 감", game.theme_entry != null and game.tr_t0 < 0 and game.themes_box.visible and game.title_sel.visible)
 	await frames(40)
 	check("이름표를 눌러 들어감", game.screen == "levels" and game.cur_theme == "normal" and game.theme_entry == null)
-	check("연출 뒤 화면 정리", not game.themes_box.visible and game.title_sel.modulate.a == 1. and game.note_pic.visible and game.map_frame.position.x == 0.)
+	check("연출 뒤 화면 정리", not game.themes_box.visible and game.title_sel.modulate.a == 1. and game.note_pic.visible and game.map_frame.position == Vector2.ZERO and ring.scale == Vector2.ONE)
 	game.back_pressed()
 	await frames(1)
 	check("뒤로 가면 땅이 돌아옴", game.screen == "themes" and game.theme_entry != null)

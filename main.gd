@@ -2744,19 +2744,18 @@ const LEVEL_TIPS := [
 var note_pic: Control      # 안내 칸 위쪽의 땅 그림 (회전판과 같은 그림)
 var map_frame: Control
 var map_slot: Control
+var note_frame: Control
 func draw_note_pic() -> void:
 	var k := Rules.THEME_ORDER.find(cur_theme)
 	if k >= 0: note_pic.draw_texture_rect_region(ThemeRing.SHEET,Rect2(Vector2.ZERO,note_pic.size),ThemeRing.cell(k,theme_frame))
 
-# 지도를 오른쪽(땅 그림 쪽)에서 왼쪽으로 펼침. 1이면 다 펼친 평소 모습
-func unfold_map(q: float) -> void:
-	var width := map_slot.custom_minimum_size.x
-	var ratio := width / 454.0
-	map_frame.scale = Vector2(maxf(.002, q), 1.) * ratio
-	map_frame.position.x = roundf(width * (1. - q))
-	map_frame.visible = q > .05
+# 지도를 제자리 한가운데에서 q배 크기로 놓음. 1이면 평소 모습
+func grow_map(q: float) -> void:
+	var room := map_slot.custom_minimum_size
+	map_frame.scale = Vector2.ONE * room.x / 454.0 * q
+	map_frame.position = room * (1. - q) * .5
 
-# 땅을 고르면 화면을 덮지 않고 그 땅이 스테이지 화면으로 옮겨 감
+# 땅을 고르면 화면을 덮지 않고 그 땅으로 다가가 지도가 나타남
 func enter_levels(from: Rect2, gate: Control = null) -> void:
 	show_screen("levels")
 	start_theme_entry(from, false, gate)
@@ -4526,7 +4525,7 @@ func build_title() -> void:
 	note_pic.material = theme_ring.material
 	note_pic.draw.connect(draw_note_pic)
 	level_note.add_child(note_pic)
-	var note_frame := slab(level_note,Vector2(2,2))
+	note_frame = slab(level_note,Vector2(2,2))
 	note_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(note_frame)
 	var fit := func():
