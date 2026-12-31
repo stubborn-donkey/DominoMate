@@ -551,7 +551,7 @@ func show_hint() -> void:
 	show_sol = true
 	board.show_solution(true)
 
-# 도전 랭킹 창: 모드 고르기와 도전 결과에서 엶
+# 도전 랭킹 창: 도전 결과에서 엶 (모드 고르기에서는 도전 모드 창 안에 순위가 있음)
 func open_rank() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	if title.visible: finish_mode_entry()
@@ -669,9 +669,6 @@ func open_account(page: String, after := Callable()) -> void:
 func has_run_save() -> bool:
 	return not test_run_data.is_empty() if test_session else FileAccess.file_exists(RUN_PATH)
 
-const ResumePanel = preload("res://resume_panel.gd")
-var resume_panel: ResumePanel
-
 func read_run_save() -> Dictionary:
 	var r := {ok=has_run_save(),old=false,body=test_run_data} if test_session else SafeFile.read(RUN_PATH)
 	var d = null
@@ -764,28 +761,16 @@ func open_arena() -> void:
 	else:
 		arena.guide(enter)
 
+# 도전 모드 창: 하던 도전·내 기록·랭킹을 보고 시작함
 func open_challenge() -> void:
 	if modal.visible or tr_t0 >= 0: return
-	if not has_run_save():
-		go(call_challenger, "piece")
-		return
-	var data := read_run_save()
-	if data.is_empty():
-		show_modal("도전 기록", "저장 기록 불러오기 실패\n기존 기록 삭제 후 새 도전 시작", [
-			["취소",close_modal], ["삭제 후 시작",func():
-				close_modal()
-				go(call_challenger,"piece")]])
-		return
-	resume_panel = ResumePanel.new()
-	modal_panel.hide()
-	modal.get_child(1).add_child(resume_panel)
-	resume_panel.setup(self,data,resume_price(data))
-	resume_panel.dismissed.connect(close_modal)
-	resume_panel.chosen.connect(func(restart: bool):
-		if not resume_panel or tr_t0 >= 0: return
-		close_modal()
-		go(call_challenger if restart else resume_run.bind(data), "piece"))
-	modal.show()
+	finish_mode_entry()
+	show_challenge()
+
+func show_challenge() -> void:
+	var panel := preload("res://challenge_panel.gd").new()
+	show_popup(panel)
+	panel.present(self)
 
 func clear_run_save() -> void:
 	if test_session:
@@ -2128,9 +2113,6 @@ func back_pressed() -> void:
 		return
 	if theme_reveal:
 		theme_reveal.finish()
-		return
-	if resume_panel:
-		resume_panel.back()
 		return
 	if rail and rail.dismiss(): return
 	if dock.details.visible:
@@ -4723,19 +4705,6 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.offset_top = 5
 	q.offset_bottom = 32
 	qa.add_child(q)
-	if rec != "challenge": return
-	# 왼쪽 위 트로피: 누르면 도전 랭킹
-	var cup := ModeHelpButton.new()
-	cup.accessibility_name = "도전 랭킹"
-	cup.icon = icon_tex("trophy")
-	cup.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cup.focus_mode = Control.FOCUS_NONE
-	cup.pressed.connect(open_rank)
-	cup.offset_left = 5
-	cup.offset_right = 32
-	cup.offset_top = 5
-	cup.offset_bottom = 32
-	qa.add_child(cup)
 
 # 나무 테두리 안에 어두운 돌판 (시작화면 그림의 돌바닥·나무 상자 느낌)
 func slab(inner: Control, pad: Vector2) -> PanelContainer:
@@ -7149,11 +7118,6 @@ func show_modal(title: String, body: String, btns: Array, symbols: Array = []) -
 
 func close_modal() -> void:
 	remove_popup()
-	if resume_panel:
-		resume_panel.hide()
-		resume_panel.queue_free()
-		resume_panel = null
-		modal_panel.show()
 	end_prompt = false
 	modal.visible = false
 
