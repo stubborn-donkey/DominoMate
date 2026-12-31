@@ -3087,7 +3087,7 @@ msgid "최고 점수"
 msgstr "Best score"
 
 msgid "킹까지 %d판"
-msgstr "%d to the King"
+msgstr "King in %d"
 
 msgid "킹 앞에 도착"
-msgstr "Face the King"
+msgstr "King ahead"
