@@ -14,29 +14,35 @@ float reach(vec2 p) {   // 판 한가운데에서 떨어진 거리 (1 = 땅들�
 	return length(vec2((p.x - view.x * 0.5) / (radius * s), 1.0 - 2.0 * (1.0 / s - 1.0) / deep));
 }
 
+vec4 paint(vec2 p) {
+	float r = reach(p);
+	if (r > EDGE) {   // 판의 옆면: 몇 점 위에 판이 있으면 두께로 칠함
+		if (reach(p - vec2(0.0, 1.0)) <= EDGE) return vec4(0.64, 0.39, 0.18, 1.0);
+		if (reach(p - vec2(0.0, 6.0)) <= EDGE) return vec4(0.36, 0.22, 0.14, 1.0);
+		if (reach(p - vec2(0.0, 8.0)) <= EDGE) return vec4(0.09, 0.06, 0.11, 1.0);
+		return vec4(0.0);
+	}
+	float s = (p.y - horizon) / drop;
+	vec2 q = vec2((p.x - view.x * 0.5) / (radius * s), 1.0 - 2.0 * (1.0 / s - 1.0) / deep);
+	float a = atan(q.x, q.y) / TAU + turn;
+	float cell = mod(floor(a * 24.0 + 0.5) + floor(r * 5.0), 2.0);
+	vec3 c = mix(vec3(0.235, 0.196, 0.263), vec3(0.310, 0.263, 0.333), cell);
+	if (r > 1.05) c = vec3(0.42, 0.255, 0.15);
+	if (r > 1.13) c = vec3(0.73, 0.44, 0.16);
+	if (abs(r - 1.05) < 0.012) c = vec3(0.13, 0.08, 0.12);
+	if (r > 1.05 && r < 1.13 && abs(fract(a * 24.0 + 0.5) - 0.5) < 0.06) c = vec3(0.96, 0.77, 0.26);
+	return vec4(c * mix(0.55, 1.0, smoothstep(0.25, 1.0, s)), 1.0);
+}
+
 void fragment() {
 	vec2 p = floor(UV * view) + 0.5;
-	float r = reach(p);
-	if (r > EDGE) {
-		// 판의 옆면: 위쪽 몇 점 안에 판이 있으면 두께로 칠함
-		float up = 0.0;
-		for (int i = 1; i <= 8; i++) {
-			if (reach(p - vec2(0.0, float(i))) <= EDGE) { up = float(i); break; }
-		}
-		if (up < 0.5) discard;
-		vec3 side = up < 2.0 ? vec3(0.64, 0.39, 0.18) : (up < 6.5 ? vec3(0.36, 0.22, 0.14) : vec3(0.09, 0.06, 0.11));
-		COLOR = vec4(side, 1.0);
-	} else {
-		float s = (p.y - horizon) / drop;
-		vec2 q = vec2((p.x - view.x * 0.5) / (radius * s), 1.0 - 2.0 * (1.0 / s - 1.0) / deep);
-		float a = atan(q.x, q.y) / TAU + turn;
-		float cell = mod(floor(a * 24.0 + 0.5) + floor(r * 5.0), 2.0);
-		vec3 c = mix(vec3(0.235, 0.196, 0.263), vec3(0.310, 0.263, 0.333), cell);
-		if (r > 1.05) c = vec3(0.42, 0.255, 0.15);
-		if (r > 1.13) c = vec3(0.73, 0.44, 0.16);
-		if (abs(r - 1.05) < 0.012) c = vec3(0.13, 0.08, 0.12);
-		if (r > 1.05 && r < 1.13 && abs(fract(a * 24.0 + 0.5) - 0.5) < 0.06) c = vec3(0.96, 0.77, 0.26);
-		c *= mix(0.55, 1.0, smoothstep(0.25, 1.0, s));
-		COLOR = vec4(c, 1.0);
+	if (p.y < horizon) discard;
+	// 한 점 안을 네 번 재서 섞음: 먼 쪽의 가는 줄이 끊겨 보이지 않게
+	vec4 sum = vec4(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec4 c = paint(p + vec2(i % 2 == 0 ? -0.25 : 0.25, i < 2 ? -0.25 : 0.25));
+		sum += vec4(c.rgb * c.a, c.a);
 	}
+	if (sum.a < 0.5) discard;
+	COLOR = vec4(sum.rgb / sum.a, sum.a * 0.25);
 }

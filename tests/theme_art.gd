@@ -1,21 +1,28 @@
-# godot --script res://tests/theme_art.gd
+# godot --script res://tests/theme_art.gd              → art/title/themes.png (136x64, 가로 24칸)
+# godot --script res://tests/theme_art.gd -- --hd=2      → art/title/themes_hd.png (회전판용, 2배로 촘촘하게, 땅마다 12칸씩 두 줄)
 # 게임의 블록과 기물을 작은 판 위에 렌더링한다. 런타임에는 이 한 장만 사용한다.
 extends SceneTree
 
 const SIZE := Vector2i(136,64)
 var b: Board
+var hd := 1
 
 func _initialize() -> void:
 	render.call_deferred()
 
 func render() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hd="): hd = int(a.substr(5))
+	var cols := 24 if hd == 1 else 12
+	var rows := 24 / cols
 	var vp := SubViewport.new()
-	vp.size = Vector2i(136,96)
+	vp.size = Vector2i(136,96) * hd
+	if hd > 1: vp.msaa_3d = Viewport.MSAA_4X
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
-	var sheet := Image.create(SIZE.x*24, SIZE.y*Rules.THEME_ORDER.size(),false,Image.FORMAT_RGBA8)
+	var sheet := Image.create(SIZE.x*cols*hd, SIZE.y*rows*hd*Rules.THEME_ORDER.size(),false,Image.FORMAT_RGBA8)
 	for i in Rules.THEME_ORDER.size():
 		b = Board.new()
 		vp.add_child(b)
@@ -28,7 +35,7 @@ func render() -> void:
 		b.apply_camera(SIZE)
 		build(Rules.THEME_ORDER[i])
 		var th = Rules.THEME_ORDER[i]
-		var crop := Rect2i(0,0,136,64)
+		var crop := Rect2i(0,0,136*hd,64*hd)
 		for tick in 24:
 			animate(th, tick)
 			for n in b.terrain.get_children():
@@ -44,12 +51,12 @@ func render() -> void:
 			var img = vp.get_texture().get_image()
 			if tick==0:
 				var used=img.get_used_rect()
-				crop.position.y = used.position.y+(used.size.y-64)/2
+				crop.position.y = used.position.y+(used.size.y-64*hd)/2
 				print(th," ",used," ",crop)
-			sheet.blit_rect(img,crop,Vector2i(tick*136,i*64))
+			sheet.blit_rect(img,crop,Vector2i(tick%cols*136,(i*rows+tick/cols)*64)*hd)
 		b.free()
 	vp.free()
-	var err := sheet.save_png("res://art/title/themes.png")
+	var err := sheet.save_png("res://art/title/themes.png" if hd == 1 else "res://art/title/themes_hd.png")
 	quit(err)
 
 func box(pos:Vector3, extent:Vector3, color:String) -> void:

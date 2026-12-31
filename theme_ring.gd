@@ -2,8 +2,9 @@
 # turn = 앞에 온 땅의 번호(소수 가능). 여섯 칸을 넘어가도 계속 커지기만 해서 끝없이 돈다.
 extends Control
 
-const SHEET = preload("res://art/title/themes.png")
+const SHEET = preload("res://art/title/themes_hd.png")   # tests/theme_art.gd -- --hd=2
 const PIC := Vector2(136, 64)
+const CELL := Vector2(272, 128)    # 그림 한 칸. 맨 앞에서 화면의 한 점과 딱 맞음
 const FOOT := Vector2(68, 44)      # 그림 속 땅의 한가운데 (판에 닿는 자리)
 const NEAR := 2.0                  # 맨 앞 땅의 크기
 const DEEP := 3.0                  # 클수록 뒤쪽이 더 작고 멀어 보임
@@ -33,7 +34,11 @@ var nope := 0.0                    # 잠긴 땅을 눌렀을 때 흔들리는 �
 func setup(owner_game) -> void:
 	game = owner_game
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	texture_filter = TEXTURE_FILTER_NEAREST
+	# 돌면서 크기가 바뀌어도 점이 들쭉날쭉 깨지지 않게, 점의 가장자리만 부드럽게
+	texture_filter = TEXTURE_FILTER_LINEAR
+	material = ShaderMaterial.new()
+	material.shader = preload("res://theme_ring_pic.gdshader")
+	face.texture_filter = TEXTURE_FILTER_NEAREST
 	var dim := ColorRect.new()   # 뒤 배경은 평면이라 거의 안 보이게 눌러 둠
 	dim.color = Color("0b0710e6")
 	dim.set_anchors_preset(PRESET_FULL_RECT)
@@ -259,18 +264,26 @@ func picture(k: int) -> Rect2:
 	var s := near_of(k)
 	var foot := Vector2(size.x * .5 + spread() * sin(angle(k)) * s, lift() + HORIZON + DROP * s)
 	var z := NEAR * s
-	return Rect2((foot - FOOT * z).round(), PIC * z)
+	return Rect2(foot - FOOT * z, PIC * z)
 
 func by_depth() -> Array:
 	var order := range(count())
 	order.sort_custom(func(a, b): return near_of(a) < near_of(b))
 	return order
 
+# 땅 k의 f번째 장면이 그림 한 장 안에서 있는 자리 (땅마다 12칸씩 두 줄)
+static func cell(k: int, f: int) -> Rect2:
+	return Rect2(Vector2(f % 12, k * 2 + f / 12) * CELL, CELL)
+
 # 잠긴 땅: 색이 빠지고 움직임도 멈춘 석상 (첫 장면만 회색으로)
 static var stone_tex: ImageTexture
 static func stone() -> ImageTexture:
 	if stone_tex: return stone_tex
-	var img := SHEET.get_image().get_region(Rect2i(0, 0, int(PIC.x), SHEET.get_height()))
+	var all := SHEET.get_image()
+	var n := Rules.THEME_ORDER.size()
+	var img := Image.create(int(CELL.x), int(CELL.y) * n, false, all.get_format())
+	for k in n:
+		img.blit_rect(all, Rect2i(cell(k, 0)), Vector2i(0, int(CELL.y) * k))
 	img.adjust_bcs(1., .9, .06)
 	stone_tex = ImageTexture.create_from_image(img)
 	return stone_tex
@@ -301,9 +314,9 @@ func _draw() -> void:
 			draw_set_transform(mid, tilt, Vector2.ONE * boost)
 			r.position -= mid
 		if open:
-			draw_texture_rect_region(SHEET, r, Rect2(PIC.x * game.theme_frame, PIC.y * k, PIC.x, PIC.y), tone)
+			draw_texture_rect_region(SHEET, r, cell(k, game.theme_frame), tone)
 		else:
-			draw_texture_rect_region(stone(), r, Rect2(0, PIC.y * k, PIC.x, PIC.y), tone)
+			draw_texture_rect_region(stone(), r, Rect2(0, CELL.y * k, CELL.x, CELL.y), tone)
 		draw_set_transform(Vector2.ZERO)
 
 func update_plate() -> void:
