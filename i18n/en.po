@@ -3071,20 +3071,8 @@ msgstr "%d tied for 1st · %d pts"
 msgid "도전 시작"
 msgstr "Start Run"
 
-msgid "보상 선택부터 시작"
-msgstr "Resumes at reward pick"
-
 msgid "이어하면 코인 -%d"
 msgstr "Continue: -%d coins"
-
-msgid "모래시계로 무료 재도전"
-msgstr "Free retry (Hourglass)"
-
-msgid "무료 재도전"
-msgstr "Free retry"
-
-msgid "도미노 배치부터 시작"
-msgstr "Resumes at placement"
 
 msgid "진행 중인 %d단계 기록 삭제"
 msgstr "Deletes your stage %d run"
@@ -3098,5 +3086,8 @@ msgstr "Best stage"
 msgid "최고 점수"
 msgstr "Best score"
 
-msgid "도전 랭킹 %d위"
-msgstr "Ranked #%d"
+msgid "킹까지 %d판"
+msgstr "%d to the King"
+
+msgid "킹 앞에 도착"
+msgstr "Face the King"

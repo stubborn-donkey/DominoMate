@@ -1,7 +1,7 @@
 # 도전 모드 창 (위클리 메이트 창과 같은 짜임): 왼쪽 = 하던 도전과 내 기록, 오른쪽 = 도전 랭킹 (자료는 rank.gd)
 extends "res://popup_panel.gd"
 
-const Court = preload("res://court_art.gd")
+const Walk = preload("res://castle_walk.gd")
 const W := 456
 const H := 260
 const X := 170        # 순위표 왼쪽 끝
@@ -13,7 +13,7 @@ var game
 var rank
 var acc
 var saved := {}       # 하던 도전의 저장 기록. 없으면 빈 값
-var note := ""        # 이어하면 어디서부터인지, 코인이 드는지
+var note := ""        # 이어하면 드는 코인
 var paid := false
 var medals: Array[Texture2D] = []
 var again: Button
@@ -40,12 +40,10 @@ func present(g) -> void:
 			for b in [restart, go_on]: b.add_theme_font_size_override("font_size", 10)
 		put(restart, Rect2(14, 212, 60, 36))
 		put(go_on, Rect2(78, 212, 82, 36))
-	if saved.is_empty():
-		var art := Court.new(Court.Scene.THRONE)
-		art.clip_contents = true
-		art.position = Vector2(17, 45)
-		art.size = Vector2(140, 84)
-		add_child(art)
+	var stage: int = 1 if saved.is_empty() else saved.stage
+	var walk := Walk.new()
+	add_child(walk)
+	walk.setup(Rect2(17, 45, 140, 108 if saved.is_empty() else 68), (stage - 1) % 9 + 1, (stage - 1) / 9)
 	again = g.menu_btn("다시 시도", false, rank.refresh, self)
 	put(again, Rect2(X + RW / 2 - 60, 146, 120, 36))
 	rank.changed.connect(update)
@@ -57,12 +55,8 @@ func read_saved() -> void:
 	for key in saved.relics:
 		if medals.size() < game.RelicRules.LIMIT and not game.RelicRules.info(key).is_empty(): medals.append(game.charm(key))
 	var cost: Dictionary = game.resume_price(saved)
-	match saved.kind:
-		"between": note = "보상 선택부터 시작"
-		"pushed":
-			paid = cost.coins > 0
-			note = tr("이어하면 코인 -%d") % cost.coins if paid else ("모래시계로 무료 재도전" if cost.free else "무료 재도전")
-		_: note = "도미노 배치부터 시작"
+	paid = cost.coins > 0
+	if paid: note = tr("이어하면 코인 -%d") % cost.coins
 
 func resume() -> void:
 	if game.tr_t0 >= 0: return
@@ -113,44 +107,35 @@ func line(y: int, row: Dictionary, own: bool) -> void:
 	cell(X + 160, y, 52, str(row.stage), col)
 	cell(X + 212, y, 54, comma(row.score), "ffd86d" if own else "f3c65c", HORIZONTAL_ALIGNMENT_RIGHT)
 
-# 내 순위 한 줄
-func spot() -> String:
-	if rank.state == "loading": return "순위 불러오는 중"
-	if rank.state != "ok" or acc.me.sent.is_empty() or rank.place <= 0: return "순위에 아직 안 올라감"
-	return tr("%d위 밖") % rank.COUNT_MAX if rank.place > rank.COUNT_MAX else tr("도전 랭킹 %d위") % rank.place
-
 func _draw() -> void:
 	Frame.frame(self)
 	txt(W / 2, 26, "도전 모드", "ffe6ae", 14)
-	var y := 138   # 내 기록 칸의 위
-	if saved.is_empty():
-		bevel(14, 42, 146, 90, "12292e", 3)
+	bevel(14, 42, 146, 130, "12292e", 3)
+	var ahead: int = 8 if saved.is_empty() else 8 - (saved.stage - 1) % 9   # 킹 앞까지 남은 판
+	var near: String = "킹 앞에 도착" if ahead == 0 else tr("킹까지 %d판") % ahead
+	if saved.is_empty(): cell(14, 166, 146, near, "97f2cd")
 	else:
-		y = 153
-		bevel(14, 42, 146, 107, "12292e", 3)
-		cell(14, 57, 146, "진행 중인 도전", "97f2cd", HORIZONTAL_ALIGNMENT_CENTER, 11)
-		cell(14, 81, 146, tr("%d단계") % saved.stage, "ffcf61", HORIZONTAL_ALIGNMENT_CENTER, 20)
+		cell(20, 128, 70, tr("%d단계") % saved.stage, "ffcf61", HORIZONTAL_ALIGNMENT_LEFT)
+		cell(80, 128, 74, near, "ff9d84" if ahead == 0 else "97f2cd", HORIZONTAL_ALIGNMENT_RIGHT, 11)
 		var heart: Texture2D = game.icon_tex("heart")
 		var coin: Texture2D = game.icon_tex("coin2")
-		draw_texture(heart, Vector2(32, 96 - heart.get_height() / 2))
-		cell(45, 100, 40, "%d / %d" % [saved.hp, saved.max_hp], "fff2da", HORIZONTAL_ALIGNMENT_LEFT)
-		draw_texture(coin, Vector2(100, 96 - coin.get_height() / 2))
-		cell(116, 100, 40, str(saved.coins), "ffdb73", HORIZONTAL_ALIGNMENT_LEFT)
-		if medals.is_empty(): cell(14, 121, 146, "보유 유물 없음", "8fa9a4", HORIZONTAL_ALIGNMENT_CENTER, 11)
-		for i in medals.size(): draw_texture(medals[i], Vector2(87 - medals.size() * 11 + i * 22 + 3, 109))
-		cell(14, 142, 146, note, "ffbe77" if paid else "d8cdb4", HORIZONTAL_ALIGNMENT_CENTER, 11)
-	bevel(14, y, 146, 206 - y, "261b28", 3)
-	if game.best.stage <= 0:
-		cell(14, y + (206 - y) / 2 + 5, 146, "아직 내 기록 없음", "d9b98f")
+		draw_texture(heart, Vector2(20, 138 - heart.get_height() / 2))
+		cell(33, 142, 40, "%d / %d" % [saved.hp, saved.max_hp], "fff2da", HORIZONTAL_ALIGNMENT_LEFT)
+		draw_texture(coin, Vector2(96, 138 - coin.get_height() / 2))
+		cell(112, 142, 42, str(saved.coins), "ffdb73", HORIZONTAL_ALIGNMENT_LEFT)
+		# 이어하기에 코인이 들면 유물 대신 그 값을 알림
+		if paid: cell(14, 163, 146, note, "ffbe77")
+		elif medals.is_empty(): cell(14, 163, 146, "보유 유물 없음", "8fa9a4", HORIZONTAL_ALIGNMENT_CENTER, 11)
+		else:
+			for i in medals.size(): draw_texture(medals[i], Vector2(87 - medals.size() * 11 + i * 22 + 3, 150))
+	bevel(14, 176, 146, 31, "261b28", 3)
+	if game.best.stage <= 0: cell(14, 196, 146, "아직 내 기록 없음", "d9b98f")
 	else:
-		var low := 38 if saved.is_empty() else 28
-		cell(16, y + (17 if saved.is_empty() else 13), 71, "최고 단계", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
-		cell(87, y + (17 if saved.is_empty() else 13), 71, "최고 점수", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 11)
-		box(87, y + 5, 1, low - 4, "543743")
-		cell(16, y + low, 71, str(game.best.stage), "ffdc7c", HORIZONTAL_ALIGNMENT_CENTER, 18 if saved.is_empty() else 16)
-		cell(87, y + low, 71, comma(game.best.score), "fff1cc", HORIZONTAL_ALIGNMENT_CENTER, 18 if saved.is_empty() else 16)
-		bevel(20, 188, 134, 15, "19443e")
-		cell(20, 199, 134, spot(), "97f2cd", HORIZONTAL_ALIGNMENT_CENTER, 11)
+		cell(16, 187, 71, "최고 단계", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 10)
+		cell(87, 187, 71, "최고 점수", "d9b98f", HORIZONTAL_ALIGNMENT_CENTER, 10)
+		box(87, 181, 1, 21, "543743")
+		cell(16, 202, 71, str(game.best.stage), "ffdc7c", HORIZONTAL_ALIGNMENT_CENTER, 14)
+		cell(87, 202, 71, comma(game.best.score), "fff1cc", HORIZONTAL_ALIGNMENT_CENTER, 14)
 	# 오른쪽: 순위표
 	box(X, 40, RW, 16, "54301f")
 	var fs := 11 if TranslationServer.get_locale().begins_with("ko") else 9
