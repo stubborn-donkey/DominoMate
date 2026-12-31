@@ -2975,6 +2975,12 @@ msgstr "Single -2 · Big, split -3 · Element -4"
 msgid "못 깨도 총점이 순위에 남음"
 msgstr "Your score counts without a clear"
 
+msgid "이전 테마"
+msgstr "Previous theme"
+
+msgid "다음 테마"
+msgstr "Next theme"
+
 msgid "약점: 물→불, 전기→물, 불→전기 피해 2"
 msgstr "2 damage: Water>Fire>Electric>Water"
 

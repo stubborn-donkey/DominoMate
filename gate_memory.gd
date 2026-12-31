@@ -1,7 +1,7 @@
 # 성문의 기억. 테마 카드에서 시작해 기존 지도 전환으로 끝난다.
 extends "res://story_scene.gd"
 
-const MINI = preload("res://art/title/themes.png")
+const RING = preload("res://theme_ring.gd")
 const START := 26
 const CAPTIONS := {
 	"pond": "첫 번째 방벽: 물에 잠긴 연못",
@@ -57,8 +57,9 @@ func close():
 
 func render():
 	var q=smoothstep(26.,44.,f)
-	var pos=(g.theme_art[index].get_global_rect().position+Vector2(4,3)-art.global_position)/art.scale
-	var z=lerpf(1./art.scale.x,3.,q)
+	var from: Rect2=g.theme_ring.picture(index)
+	var pos=(from.position-art.global_position)/art.scale
+	var z=lerpf(from.size.x/136./art.scale.x,3.,q)
 	var o=pos.lerp(Vector2(36,17),q).round()
 	var tick=0 if f<132 else clampi(5+int((f-132)*.32),5,9)
 	if key!="normal": tick=floori((f-START)/3.)%24
@@ -69,7 +70,7 @@ func render():
 		for i in 25:
 			var p=Vector2(22+(i*137)%432,211-fmod(i*61+f*(.14+i%4*.075),210.))
 			art.draw_rect(Rect2(p.round(),Vector2(2,2)),Color("ffcc77",.28+.23*sin(i+f*.07)))
-	art.draw_texture_rect_region(MINI,Rect2(o,Vector2(136,64)*z),Rect2(136*tick,64*index,136,64))
+	art.draw_texture_rect_region(RING.SHEET,Rect2(o,Vector2(136,64)*z),RING.cell(index,tick))
 	if q<1.:return
 	var dawn=smoothstep(44.,56.,f)
 	if key!="normal":
