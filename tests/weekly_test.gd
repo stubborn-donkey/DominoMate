@@ -86,6 +86,7 @@ func run() -> void:
 	if game.logo_layer: game.leave_logo()
 	if OS.get_cmdline_user_args().has("--ko"): TranslationServer.set_locale("ko")
 	await settle()
+	game.stars[preload("res://rules.gd").LEVELS.size() - 1] = 1   # 스테이지 모드를 끝까지 깨야 열림
 	game.show_screen("modes")
 	await settle()
 	await shot("1_modes")
