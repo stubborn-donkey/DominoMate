@@ -1091,21 +1091,6 @@ msgstr "Max HP and HP go up by 3 when you get it."
 msgid "%d단계"
 msgstr "Stage %d"
 
-msgid "보상 선택부터 이어집니다"
-msgstr "Continues from the reward pick"
-
-msgid "재도전  ·  모래시계 사용으로 무료"
-msgstr "Retry  ·  free with Hourglass"
-
-msgid "재도전  ·  %d코인 차감 후 %d코인"
-msgstr "Retry  ·  costs %d, leaves %d coins"
-
-msgid "재도전  ·  코인 차감 없음"
-msgstr "Retry  ·  no coins taken"
-
-msgid "도미노 배치부터 이어집니다"
-msgstr "Continues from placing dominoes"
-
 msgid "새로 시작"
 msgstr "New Run"
 
@@ -1117,15 +1102,6 @@ msgstr "Start a New Run"
 
 msgid "진행 중인 도전"
 msgstr "Run in Progress"
-
-msgid "%s 기록을 삭제할까요?"
-msgstr "Delete your %s run?"
-
-msgid "새로 시작하면 지금까지 모은 코인과"
-msgstr "The coins and relics you collected"
-
-msgid "유물을 되돌릴 수 없어요."
-msgstr "can't be recovered."
 
 msgid "다음 스테이지"
 msgstr "Next Stage"
@@ -2212,9 +2188,6 @@ msgstr "Fixed"
 msgid "도전 랭킹"
 msgstr "Challenge Ranking"
 
-msgid "닉네임 바꾸기"
-msgstr "New name"
-
 msgid "다시 시도"
 msgstr "Retry"
 
@@ -2962,6 +2935,30 @@ msgstr "1st of %d · %d pts"
 
 msgid "공동 1위 %d명 · %d점"
 msgstr "%d tied for 1st · %d pts"
+
+msgid "도전 시작"
+msgstr "Start Run"
+
+msgid "이어하면 코인 -%d"
+msgstr "Continue: -%d coins"
+
+msgid "진행 중인 %d단계 기록 삭제"
+msgstr "Deletes your stage %d run"
+
+msgid "모은 코인과 유물도 사라짐"
+msgstr "Coins and relics are lost too"
+
+msgid "최고 단계"
+msgstr "Best stage"
+
+msgid "최고 점수"
+msgstr "Best score"
+
+msgid "킹까지 %d판"
+msgstr "King in %d"
+
+msgid "킹 앞에 도착"
+msgstr "King ahead"
 
 msgid "매주 월요일 오전 9시 새 맵 공개"
 msgstr "New map every Monday"

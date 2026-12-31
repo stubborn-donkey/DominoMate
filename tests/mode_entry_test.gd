@@ -1,6 +1,7 @@
 # Linux: XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 30 --script tests/mode_entry_test.gd -- --lang=ko
 extends SceneTree
 
+const ChallengePanel = preload("res://challenge_panel.gd")
 var game
 
 func _initialize() -> void:
@@ -89,6 +90,10 @@ func run() -> void:
 		assert(game.modal.visible)
 		game.popup.buttons[0].pressed.emit()
 		assert(game.read_save().get_value("mode_guide",key,false))
+		if idx == 1:   # 도전은 랭킹 창을 거쳐 시작
+			assert(game.popup is ChallengePanel and game.tr_t0 < 0)
+			for b in game.popup.find_children("*","Button",true,false):
+				if b.text == "도전 시작": b.pressed.emit()
 		assert(game.tr_t0 >= 0 and game.mode_entry == null)
 		assert(game.tr_kind == ("flip" if idx == 0 else "piece"))
 		if idx == 0:
@@ -102,7 +107,7 @@ func run() -> void:
 	game.mode_briefed.erase("challenge")
 	for button in cards[1].find_children("*","Button",true,false):
 		if button.text not in ["?",""]: button.pressed.emit()
-	assert(game.resume_panel and not game.popup)
+	assert(game.popup is ChallengePanel and not game.popup.saved.is_empty())
 	game.back_pressed()
 	game.clear_run_save()
 	game.mode_briefed.clear()
@@ -113,6 +118,10 @@ func run() -> void:
 		for i in 3: await process_frame
 		for button in cards[idx].find_children("*","Button",true,false):
 			if button.text not in ["?",""]: button.pressed.emit()
+		if idx == 1:
+			assert(game.popup is ChallengePanel)
+			game.close_modal()
+			continue
 		assert(not game.modal.visible and game.tr_t0>=0)
 		for i in 60: await process_frame
 	print("PASS first entry, back, help, saved guide flags and repeat entry in both modes")
