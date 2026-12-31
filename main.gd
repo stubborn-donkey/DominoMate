@@ -2498,6 +2498,7 @@ func refresh_modes() -> void:
 	var open := more_modes()
 	mode_rec.arena[0].texture = icon_tex("chest" if open else "lock")
 	mode_rec.arena[1].text = tr("내 맵 %d") % arena.maps.size() if open else "잠김"
+	arena.weekly.roll()
 	mode_rec.daily[0].texture = icon_tex("flag" if open else "lock")
 	mode_rec.daily[1].text = "잠김" if not open else tr("내 기록 %d") % arena.weekly.best if arena.weekly.best > 0 else "첫 도전"
 

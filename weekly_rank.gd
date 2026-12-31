@@ -13,6 +13,7 @@ const COUNT_MAX := 1000      # 참가자 수와 내 순위는 여기까지만 �
 const FRESH_MSEC := 60000    # 방금 받은 순위표는 1분 동안 다시 받지 않음
 
 var game
+var launch_foes := 0
 var weekly
 var account
 var state := "idle"          # idle · loading · ok · error
@@ -22,6 +23,7 @@ var tables := {}             # 주차 → {rows [{uid, name, score, kills, count
 func setup(g) -> void:
 	game = g
 	weekly = g.arena.weekly
+	launch_foes = weekly.board(0).things.values().filter(func(x): return x.t == "piece").size()
 	account = g.account
 
 func table() -> Dictionary:
@@ -83,7 +85,9 @@ func send() -> bool:
 			var old := modern(up, w)
 			keep_sent(w, up)
 			# 첫날의 단위로 적힌 줄은, 이 기기의 기록이 그보다 낮지 않으면 새 단위로 다시 올림
-			if not unsent() and not (old and mine().get("score", 0) >= up.score): return true
+			var local_score: int = mine().get("score", 0)
+			if local_score <= weekly.quiet: return true
+			if not unsent() and not (old and local_score >= up.score): return true
 	var row := mine()
 	if row.is_empty(): return true
 	var sol: String = pack(weekly.record.sol)
@@ -97,13 +101,16 @@ func send() -> bool:
 	keep_sent(w, row)
 	return true
 
-# 12-30 첫날에는 말 하나가 100점이었음. 그때 올라간 줄이면 지금 단위로 고치고 true (감점은 꼭 5분의 1)
+# Only the launch week has legacy scores. A partial clear never earns the clear bonus.
+# Old and current fees are 10..20 and 2..4 per domino, respectively.
 func modern(row: Dictionary, w: int) -> bool:
-	if row.score <= row.kills * weekly.KILL + weekly.CLEAR: return false
-	var foes: int = weekly.board(w).things.values().filter(func(x): return x.t == "piece").size()
-	var bonus := int(row.kills == foes)
-	var minus: int = row.kills * 100 + bonus * 800 - row.score
-	row.score = maxi(1, row.kills * weekly.KILL + bonus * weekly.CLEAR - minus / 5)
+	if w != 0: return false
+	var bonus := int(row.kills == launch_foes)
+	var gross: int = row.kills * weekly.KILL + bonus * weekly.CLEAR
+	if row.score <= gross - row.count * 2: return false
+	var fee: int = gross * 10 - row.score
+	if fee < row.count * 10 or fee > row.count * 20 or fee % 5 != 0: return false
+	row.score = maxi(0, gross - fee / 5)
 	return true
 
 func keep_sent(w: int, row: Dictionary) -> void:
@@ -124,7 +131,9 @@ func count(w: int, above := -1) -> int:
 	return -1 if got == null else int(got[0].result.aggregateFields.n.integerValue)
 
 func load_rows(w: int) -> bool:
-	var got = await query(w, "runQuery", {structuredQuery = {from = [{collectionId = "ranks"}], limit = TOP,
+	# In week zero the server sorts mixed units. Normalize before taking the top ten.
+	var batch := COUNT_MAX if w == 0 else TOP
+	var got = await query(w, "runQuery", {structuredQuery = {from = [{collectionId = "ranks"}], limit = batch,
 		orderBy = [{field = {fieldPath = "score"}, direction = "DESCENDING"}]}})
 	if got == null: return false
 	var t := {rows = [], players = 0, place = 0, me = {}, at = 0}
@@ -134,7 +143,7 @@ func load_rows(w: int) -> bool:
 		var row: Dictionary = account.values(item.document.fields)
 		row.uid = str(item.document.name).get_file()
 		modern(row, w)
-		rows.append(row)
+		if row.score > 0: rows.append(row)
 	rows.sort_custom(func(a, b): return a.score > b.score)
 	for row in rows:
 		row.place = t.rows.size() + 1
@@ -142,10 +151,12 @@ func load_rows(w: int) -> bool:
 		t.rows.append(row)
 		if row.uid == account.me.uid: t.me = row
 	t.players = t.rows.size()
-	if t.rows.size() == TOP:
+	if w == 0:
+		t.rows = t.rows.slice(0, TOP)
+	elif t.rows.size() == TOP:
 		t.players = await count(w)
 		if t.players < 0: return false
-	if t.me.is_empty() and t.rows.size() == TOP and account.me.uid != "" and not game.test_session:
+	if w != 0 and t.me.is_empty() and t.rows.size() == TOP and account.me.uid != "" and not game.test_session:
 		var r: Dictionary = await account.mine("weekly/%d/ranks" % w, HTTPClient.METHOD_GET)
 		if not r.code in [200, 404]: return false
 		if r.code == 200:

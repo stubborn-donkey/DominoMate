@@ -791,7 +791,12 @@ func finish_weekly(alive: int, used: Array) -> void:
 	var foes: int = game.map.enemies.size()
 	var points: int = weekly.score(foes - alive, foes, used)
 	weekly.roll()
-	if not playing.past and weekly.current(playing):   # 푸는 사이에 주가 바뀌었으면 연습으로만 봄
+	var official: bool = not playing.past and weekly.current(playing)
+	if not record.now.is_empty():
+		record.now.past = not official
+		record.now.points = maxi(record.now.get("points", 0), points)
+		record.checkpoint()
+	if official:
 		weekly.scored(foes - alive, foes, used)
 		playing.best = weekly.best
 		if game.weekly_rank.unsent(): game.weekly_rank.show_week(weekly.week)

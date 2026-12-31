@@ -93,6 +93,8 @@ func test_run() -> bool:
 		var browser = JavaScriptBridge.get_interface("window")
 		if browser == null: return true
 		if browser.navigator.webdriver == true: return true
+		var host := str(browser.location.hostname).to_lower()
+		if host in ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"] or host.ends_with(".localhost"): return true
 		for entry in str(browser.location.search).trim_prefix("?").split("&"):
 			if entry.uri_decode() == "test=1": return true
 	return false

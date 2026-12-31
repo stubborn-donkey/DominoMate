@@ -144,7 +144,7 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
    - 전체를 덮어쓰지 말 것. 콘솔에만 있는 다른 규칙(대시보드 읽기 등)이 지워질 수 있어요.
 
 `saves` 표는 구글로 로그인한 사람의 진행 기록이에요 (게임 쪽 코드는 account.gd, 합치는 규칙은 cloud_save.gd). 본인만 읽고 쓸 수 있어요.
-구글 로그인은 지금 웹에서만 돼요. 안드로이드 앱은 로그인 부품을 따로 넣어야 해요.
+Android 빌드는 `tools/android/login/README.md`에 따라 Credential Manager를 설정한다.
 
 이상한 기록 지우기: Firestore → 데이터 → `ranks` 에서 그 줄의 문서를 삭제하면 돼요.
 

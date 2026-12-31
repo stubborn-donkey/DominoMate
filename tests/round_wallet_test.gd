@@ -33,6 +33,13 @@ func _initialize() -> void:
 	g.settle({})   # 두 번 눌러도 다시 받지 않음
 	check("두 번 정산 안 됨", g.coins == 1 + gain)
 	print("PASS" if bad == 0 else "문제 %d개" % bad)
+	g.queue_free()
+	for i in 5: await process_frame
+	# 고정 FPS 검사에서도 오디오 스레드가 재생 자원을 정리할 시간을 준다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(mini(bad, 1))
 
 # 말 left개만 남기고 판을 끝낸 상태로 만들기

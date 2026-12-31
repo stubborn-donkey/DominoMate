@@ -108,4 +108,9 @@ func run() -> void:
 	print("PASS 개발자 모드·새 모드 잠금" if bad == 0 else "실패 %d개" % bad)
 	game.queue_free()
 	await wait(3)
+	# 고정 FPS 검사에서도 오디오 스레드가 재생 자원을 정리할 시간을 준다.
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
 	quit(mini(bad, 1))

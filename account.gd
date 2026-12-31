@@ -35,6 +35,9 @@ var key := ""
 var hosts := {auth = "https://identitytoolkit.googleapis.com", token = "https://securetoken.googleapis.com", store = "https://firestore.googleapis.com"}
 # 구글 로그인을 할 수 있는 곳인지. 안드로이드는 로그인 플러그인을 넣을 때 켬
 var google_ok := OS.has_feature("web")
+var native_login: Object
+var google_client := ""
+var login_request := 0
 
 # 기기에 저장하는 내 정보
 #  refresh = 다음에도 같은 사람으로 로그인하는 열쇠, ready = 시작 화면을 지났는지, sent = 순위표에 올린 내 줄
@@ -61,6 +64,10 @@ var waiting_maps := []
 
 func setup(g) -> void:
 	game = g
+	if not OS.has_feature("web") and OS.has_feature("android") and Engine.has_singleton("MateLogin"):
+		native_login = Engine.get_singleton("MateLogin")
+		google_client = str(ProjectSettings.get_setting("application/config/google_web_client_id", ""))
+		google_ok = google_client.ends_with(".apps.googleusercontent.com")
 	project = g.tele.project_id
 	key = g.tele.api_key
 	if not g.test_session:
@@ -243,16 +250,44 @@ func google_login() -> void:
 	if not can_google() or state in ["google", "busy"]: return
 	prepare_google()
 	state = "google"
-	JavaScriptBridge.eval("window.dmLogin.open()", true)
+	login_request += 1
+	if native_login:
+		native_login.begin(google_client)
+	else:
+		JavaScriptBridge.eval("window.dmLogin.open()", true)
 	changed.emit()
 
 # 창을 닫지 않고 게임으로 돌아온 사람이 갇히지 않게
 func cancel_google() -> void:
 	if state != "google": return
+	login_request += 1
+	if native_login: native_login.cancel()
 	state = "idle"
 	changed.emit()
 
+# Credential Manager returns a Google ID token. Exchange it for Firebase credentials.
+func native_result(value: String, serial: int) -> void:
+	if serial != login_request or state != "google": return
+	if value in ["cancel", "error"]:
+		state = "idle" if value == "cancel" else "error"
+		changed.emit()
+		return
+	var body := {requestUri = "https://%s.firebaseapp.com" % project,
+		postBody = "id_token=%s&providerId=google.com" % value.uri_encode(), returnSecureToken = true}
+	var r := await ask("%s/v1/accounts:signInWithIdp?key=%s" % [hosts.auth, key], HTTPClient.METHOD_POST, JSON.stringify(body))
+	if serial != login_request or state != "google": return
+	if r.code == 200 and r.data is Dictionary and not r.data.get("needConfirmation", false):
+		var data: Dictionary = r.data
+		if ["localId","refreshToken","idToken"].all(func(k): return data.get(k) is String and not data[k].is_empty()):
+			adopt(data.localId, data.refreshToken, data.idToken)
+			return
+	state = "error"
+	changed.emit()
+
 func _process(_d: float) -> void:
+	if state == "google" and native_login:
+		var value: String = native_login.poll()
+		if not value.is_empty(): native_result(value, login_request)
 	if state == "google" and OS.has_feature("web"):
 		var raw := str(JavaScriptBridge.eval("window.dmLogin.out", true))
 		if raw != "":
@@ -283,8 +318,7 @@ func adopt(uid: String, refresh: String, id_token: String) -> void:
 	if me.uid != uid:
 		me.sent = {}
 		me.cloud = 0
-	me.quiet = 0
-	game.arena.weekly.quiet = 0
+	# Keep logout score floors. A first guest sign-in already has a zero floor.
 	me.google = true
 	keep_login(id_token, refresh, uid, 3600)
 	var r := await mine("ranks", HTTPClient.METHOD_GET)
