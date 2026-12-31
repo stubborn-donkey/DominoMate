@@ -17,7 +17,6 @@ var note := ""        # 이어하면 어디서부터인지, 코인이 드는지
 var paid := false
 var medals: Array[Texture2D] = []
 var again: Button
-var reroll: Button
 
 func present(g) -> void:
 	game = g
@@ -29,8 +28,6 @@ func present(g) -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	saved = g.read_run_save()
 	read_saved()
-	reroll = g.menu_btn("닉네임 바꾸기", true, reroll_name, self)
-	put(reroll, Rect2(10, 5, 92, 30))
 	var close: Button = g.icon_btn("close", g.close_modal, self)
 	put(close, Rect2(W - 46, 5, 36, 30))
 	close.accessibility_name = "닫기"
@@ -84,15 +81,8 @@ func fresh() -> void:
 	elif saved.is_empty(): g.show_modal("도전 기록", "저장 기록 불러오기 실패\n기존 기록 삭제 후 새 도전 시작", [["취소", g.show_challenge], ["삭제 후 시작", enter]])
 	else: g.show_modal("새 도전 시작", tr("진행 중인 %d단계 기록 삭제") % saved.stage + "\n" + tr("모은 코인과 유물도 사라짐"), [["취소", g.show_challenge], ["삭제 후 시작", enter]])
 
-func reroll_name() -> void:
-	if rank.state == "loading": return
-	var g = game
-	g.close_modal()
-	g.open_account("name", g.open_challenge)
-
 func update() -> void:
 	again.visible = rank.state == "error"
-	reroll.visible = rank.state == "ok" and not acc.me.sent.is_empty() and not game.test_session
 	queue_redraw()
 
 # 순위 줄을 누르면 그 사람을 신고하거나 차단

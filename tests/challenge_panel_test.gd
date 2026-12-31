@@ -82,7 +82,6 @@ func run() -> void:
 		game.finish_mode_entry()
 		game.open_challenge()
 		ranks(true)
-		game.popup.reroll.show()   # 검사 실행에서는 숨는 단추도 화면에 보이게
 		check(root.get_visible_rect().encloses(game.popup.get_global_rect()), "창이 화면 안")
 		await shot("2_" + kind)
 		if kind == "pushed": check(game.popup.paid, "이어하기 코인 안내")

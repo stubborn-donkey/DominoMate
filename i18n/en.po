@@ -2320,9 +2320,6 @@ msgstr "Fixed"
 msgid "도전 랭킹"
 msgstr "Challenge Ranking"
 
-msgid "닉네임 바꾸기"
-msgstr "New name"
-
 msgid "다시 시도"
 msgstr "Retry"
 

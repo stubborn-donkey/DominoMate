@@ -9,7 +9,6 @@ const MEDAL := ["ffd457", "d5dbe6", "e39a5c"]
 var rank
 var acc
 var again: Button
-var reroll: Button
 
 func present(game) -> void:
 	font = game.font_bold
@@ -17,10 +16,6 @@ func present(game) -> void:
 	acc = game.account
 	custom_minimum_size = Vector2(W, 262)
 	texture_filter = TEXTURE_FILTER_NEAREST
-	reroll = game.menu_btn("닉네임 바꾸기", true, reroll_name, self)
-	reroll.position = Vector2(10, 5)
-	reroll.size = Vector2(92, 30)
-	reroll.custom_minimum_size = Vector2(92, 30)
 	var close: Button = game.icon_btn("close", game.close_modal, self)
 	close.position = Vector2(W - 46, 5)
 	close.size = Vector2(36, 30)
@@ -40,15 +35,8 @@ func _gui_input(e: InputEvent) -> void:
 	if i < 0 or i >= rank.rows.size() or rank.rows[i].uid == acc.me.uid: return
 	rank.game.about_user(rank.rows[i], rank.game.open_rank)
 
-func reroll_name() -> void:
-	if rank.state == "loading": return
-	var game = rank.game
-	game.close_modal()
-	game.open_account("name", game.open_rank)
-
 func update() -> void:
 	again.visible = rank.state == "error"
-	reroll.visible = rank.state == "ok" and not acc.me.sent.is_empty() and not rank.game.test_session
 	queue_redraw()
 
 func cell(x: int, y: int, w: int, s: String, col: String, side := HORIZONTAL_ALIGNMENT_LEFT) -> void:

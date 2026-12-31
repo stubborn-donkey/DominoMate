@@ -202,7 +202,7 @@ func run() -> void:
 	press("확인")
 	tap_row(1)
 	press("차단")
-	check(game.popup.get("reroll") != null and acc.shown_name(rank.rows[1]) == game.tr("차단한 사용자"), "차단하면 닉네임이 가려짐")
+	check(game.popup.get("rank") == rank and acc.shown_name(rank.rows[1]) == game.tr("차단한 사용자"), "차단하면 닉네임이 가려짐")
 	await shot("5c_blocked")
 	game.close_modal()
 	game.open_account("account")
@@ -217,8 +217,9 @@ func run() -> void:
 	var uid: String = acc.me.uid
 	var was: String = acc.name_text(acc.me.name)
 	seed(7)
-	game.popup.reroll.pressed.emit()
-	check(game.popup.page == "name", "순위표에서 닉네임 바꾸기")
+	game.close_modal()
+	game.open_account("name", game.open_rank)   # 설정 → 계정 → 바꾸기와 같은 창
+	check(game.popup.page == "name", "닉네임 바꾸기 창")
 	press("다시 뽑기")
 	press("확인")
 	await settle(rank)
