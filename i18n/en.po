@@ -3094,3 +3094,15 @@ msgstr "1st of %d · %d pts"
 
 msgid "공동 1위 %d명 · %d점"
 msgstr "%d tied for 1st · %d pts"
+
+msgid "매주 월요일 오전 9시 새 맵 공개"
+msgstr "New map every Monday"
+
+msgid "부순 말 하나 +10 · 전멸 +80"
+msgstr "Each piece +10 · Clear +80"
+
+msgid "도미노 -2 · 2칸과 갈래 -3 · 속성 -4"
+msgstr "Single -2 · Big, split -3 · Element -4"
+
+msgid "못 깨도 총점이 순위에 남음"
+msgstr "Your score counts without a clear"

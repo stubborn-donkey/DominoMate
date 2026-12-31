@@ -4432,8 +4432,13 @@ func build_title() -> void:
 		"캡슐 %d코인부터 · 1장 선택",
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
-	mode_card(hb, "메이트 아레나", "서로 만든\n맵에 도전", [], open_arena, "arena")
-	mode_card(hb, "위클리 메이트", "매주 새 맵\n총점 겨루기", [], open_daily, "daily")
+	mode_card(hb, "메이트 아레나", "서로 만든\n맵에 도전", Arena.GUIDE, open_arena, "arena")
+	mode_card(hb, "위클리 메이트", "매주 새 맵\n총점 겨루기", [
+		"매주 월요일 오전 9시 새 맵 공개",
+		"부순 말 하나 +10 · 전멸 +80",
+		"도미노 -2 · 2칸과 갈래 -3 · 속성 -4",
+		"못 깨도 총점이 순위에 남음",
+	], open_daily, "daily")
 	selection_header(modes_content,"모드 선택","처음 화면","menu")
 	name_plate = menu_btn("", true, open_account.bind("account"), modes_content)
 	name_plate.anchor_left = 1.0
@@ -4592,7 +4597,8 @@ func screen_head(parent: Node, title_t: String, back_t: String, back_cb: Callabl
 var mode_rec := {}   # 모드 칸 아래 내 기록 줄: "stage"/"challenge" → [아이콘, 글]
 class ModeHelpButton extends Button:
 	func _has_point(point: Vector2) -> bool:
-		return Rect2(-5,-4,36,36).has_point(point)
+		# 그림은 작아도 손가락으로 누르기 쉽게, 누르는 자리는 가운데에서 36칸
+		return Rect2(size/2-Vector2(18,18),Vector2(36,36)).has_point(point)
 
 func show_mode_guide(key: String, lines: Array, enter := Callable()) -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -4704,13 +4710,12 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 			select.call()
 	slot.gui_input.connect(tap)
 	pc.gui_input.connect(tap)
-	if lines.is_empty(): return   # 설명 창이 아직 없는 모드
 	# 오른쪽 위 [?]: 누르면 설명 창
 	var q := ModeHelpButton.new()
 	q.accessibility_name = tr("%s 모드 설명") % tr(name_)
 	q.text = "?"
 	q.focus_mode = Control.FOCUS_NONE
-	q.custom_minimum_size = Vector2(20, 20)
+	q.add_theme_font_size_override("font_size", 11)
 	q.pressed.connect(func(): show_mode_guide(rec,lines))
 	var qa := Control.new()   # 칸 안쪽 오른쪽 위에 겹쳐 놓기
 	qa.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4718,11 +4723,17 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	pc.add_child(qa)
 	q.anchor_left = 1.0
 	q.anchor_right = 1.0
-	q.offset_left = -32
+	q.offset_left = -24
 	q.offset_right = -5
 	q.offset_top = 5
-	q.offset_bottom = 32
+	q.offset_bottom = 24
 	qa.add_child(q)
+	# 기본 단추는 안쪽 여백이 커서 작게 안 줄어듦 (화면에 붙인 뒤라야 게임 단추 모양을 읽어 옴)
+	for state in ["normal","hover","pressed"]:
+		var box := q.get_theme_stylebox(state).duplicate() as StyleBox
+		box.set_content_margin_all(0)
+		q.add_theme_stylebox_override(state,box)
+	q.size = Vector2(19,19)
 	if rec != "challenge": return
 	# 왼쪽 위 트로피: 누르면 도전 랭킹
 	var cup := ModeHelpButton.new()

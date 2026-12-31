@@ -1,4 +1,4 @@
-# Linux: XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 30 --script tests/mode_entry_test.gd
+# Linux: XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 30 --script tests/mode_entry_test.gd -- --lang=ko
 extends SceneTree
 
 var game
@@ -42,6 +42,15 @@ func run() -> void:
 	game.show_screen("themes")
 	game.show_screen("modes")
 	assert(game.mode_entry == null)
+	# 네 모드 모두 물음표가 있고, 잠긴 모드에서도 설명만 열림 (봤다는 표시는 안 남음)
+	assert(cards.size() == 4)
+	for card in cards:
+		var marks: Array = card.find_children("*","Button",true,false).filter(func(b): return b.text == "?")
+		assert(marks.size() == 1 and marks[0].size.x <= 20 and marks[0].size.y <= 20)
+		marks[0].pressed.emit()
+		assert(game.modal.visible and game.popup.lines.size() == 4 and game.popup.buttons[0].text == "확인")
+		game.popup.buttons[0].pressed.emit()
+		assert(not game.modal.visible and game.mode_briefed.is_empty() and game.screen == "modes")
 	for idx in 2:
 		game.begin_mode_entry()
 		for i in 3: await process_frame
