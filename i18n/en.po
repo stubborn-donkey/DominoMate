@@ -2906,9 +2906,6 @@ msgstr "Weekly Mate · Week %d"
 msgid "이번 주"
 msgstr "Now"
 
-msgid "지난주"
-msgstr "Last"
-
 msgid "1위 배치 보기"
 msgstr "Watch No. 1"
 
@@ -3034,3 +3031,63 @@ msgstr "Show all %d blocked players again"
 
 msgid "이상한 맵이나 나쁜 이름은 신고\n차단하면 만든 사람의 맵 모두 숨김"
 msgstr "Report a bad map or name\nBlock to hide all maps by this player"
+
+msgid "명예의 전당"
+msgstr "Hall of Fame"
+
+msgid "최근"
+msgstr "Newer"
+
+msgid "이전"
+msgstr "Older"
+
+msgid "첫 우승자 자리"
+msgstr "Awaiting a Winner"
+
+msgid "기록 불러오기 실패"
+msgstr "Couldn’t load winners"
+
+msgid "이번 주가 끝나면 첫 우승자 등록"
+msgstr "The first winner is crowned next week"
+
+msgid "내 이력"
+msgstr "My Record"
+
+msgid "우승"
+msgstr "Wins"
+
+msgid "최고 순위"
+msgstr "Best Rank"
+
+msgid "참가"
+msgstr "Entered"
+
+msgid "%d번"
+msgstr "%d"
+
+msgid "%d위"
+msgstr "#%d"
+
+msgid "%d주"
+msgstr "%d wk"
+
+msgid "%d주차"
+msgstr "Week %d"
+
+msgid "%d주차 우승"
+msgstr "Week %d Winner"
+
+msgid "%d주차 우승 · %d점"
+msgstr "Week %d · %d pts"
+
+msgid "%d명 중 1위"
+msgstr "1st of %d"
+
+msgid "공동 1위 %d명"
+msgstr "%d tied for 1st"
+
+msgid "%d명 중 1위 · %d점"
+msgstr "1st of %d · %d pts"
+
+msgid "공동 1위 %d명 · %d점"
+msgstr "%d tied for 1st · %d pts"

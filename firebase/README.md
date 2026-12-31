@@ -174,6 +174,8 @@ Android 빌드는 `tools/android/login/README.md`에 따라 Credential Manager�
 
 서버 시계로 그 주에만 기록을 받고, 남의 배치는 그 주가 끝나야 볼 수 있어요. 총점은 부순 말 수와 도미노 수로 나올 수 있는 범위인지만 확인해요.
 
+명예의 전당은 따로 켤 것이 없어요. 끝난 주의 `weekly/{주차}/ranks` 에서 1위와 내 순위만 읽어 와요 (weekly_rank.gd 의 `load_hall`). 받은 주는 기기에 남겨 두고 일주일 동안 다시 받지 않아서, 주마다 읽기가 5번쯤 들어요 (공동 1위가 많으면 조금 더). 1위의 줄을 서버에서 지우면 2위가 우승자로 바뀌고, 다른 사람의 화면에는 일주일 안에 반영돼요.
+
 맵은 Firebase가 아니라 깃허브 페이지의 파일(저장소 stubborn-donkey.github.io 의 `domino-mate/weekly.json`)에 순서대로 들어 있고, 게임이 날짜를 세어 저절로 다음 맵을 열어요 (받는 쪽 코드는 weekly_feed.gd). 앱을 업데이트하지 않아도 이 파일만 올리면 새 맵이 나와요. 파일을 못 받으면 앱에 든 `weekly_maps.gd` 를 써요.
 
 새 맵 더하기:

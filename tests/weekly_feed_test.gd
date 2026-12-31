@@ -107,7 +107,7 @@ func run() -> void:
 	await wait(60)
 	check(game.screen == "modes", "모르는 맵은 시작되지 않음")
 	await shot("2_newer")
-	game.popup.turn()
+	game.popup.show_week(week.this_week() - 1)
 	await wait(30)
 	check(game.popup.over and game.popup.go_btn.visible and not Weekly.newer(7), "지난주 맵은 그대로 볼 수 있음")
 	# 아레나에서 코드로 미리 해 보기

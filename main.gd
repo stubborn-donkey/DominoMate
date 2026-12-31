@@ -722,7 +722,7 @@ func open_daily() -> void:
 	if locked_mode("위클리 메이트", "매주 새 맵에서 총점을 겨루는 곳"): return
 	open_weekly()
 
-func open_weekly() -> void:
+func open_weekly(week := -1) -> void:
 	arena.weekly.roll()
 	arena.weekly.pull()
 	remove_popup()
@@ -730,9 +730,29 @@ func open_weekly() -> void:
 	var panel := preload("res://weekly_panel.gd").new()
 	popup = panel
 	modal.get_child(1).add_child(panel)
-	panel.present(self)
+	panel.present(self, week)
 	modal.move_to_front()
 	modal.show()
+
+func show_popup(panel: Control) -> void:
+	remove_popup()
+	modal_panel.hide()
+	popup = panel
+	modal.get_child(1).add_child(panel)
+	modal.move_to_front()
+	modal.show()
+
+# 명예의 전당: 끝난 주의 1위들
+func open_hall() -> void:
+	var panel := preload("res://hall_panel.gd").new()
+	show_popup(panel)
+	panel.present(self)
+
+func open_win(win: Dictionary) -> void:
+	weekly_rank.tell()
+	var panel := preload("res://win_panel.gd").new()
+	show_popup(panel)
+	panel.present(self, win)
 
 func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
