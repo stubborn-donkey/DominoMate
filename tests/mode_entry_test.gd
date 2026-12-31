@@ -46,7 +46,7 @@ func run() -> void:
 	assert(cards.size() == 4)
 	for card in cards:
 		var marks: Array = card.find_children("*","Button",true,false).filter(func(b): return b.text == "?")
-		assert(marks.size() == 1 and marks[0].size.x <= 20 and marks[0].size.y <= 20)
+		assert(marks.size() == 1 and marks[0].size.x <= 14 and marks[0].size.y <= 14)
 		assert(card.find_children("*","Button",true,false).size() == 2)   # 물음표와 입장 단추뿐
 		marks[0].pressed.emit()
 		assert(game.modal.visible and game.popup.lines.size() == 4 and game.popup.buttons[0].text == "확인")

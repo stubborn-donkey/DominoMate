@@ -4723,17 +4723,17 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	pc.add_child(qa)
 	q.anchor_left = 1.0
 	q.anchor_right = 1.0
-	q.offset_left = -24
-	q.offset_right = -5
-	q.offset_top = 5
-	q.offset_bottom = 24
+	q.offset_left = -20
+	q.offset_right = -6
+	q.offset_top = 6
+	q.offset_bottom = 20
 	qa.add_child(q)
 	# 기본 단추는 안쪽 여백이 커서 작게 안 줄어듦 (화면에 붙인 뒤라야 게임 단추 모양을 읽어 옴)
 	for state in ["normal","hover","pressed"]:
 		var box := q.get_theme_stylebox(state).duplicate() as StyleBox
 		box.set_content_margin_all(0)
 		q.add_theme_stylebox_override(state,box)
-	q.size = Vector2(19,19)
+	q.size = Vector2(14,14)
 
 # 나무 테두리 안에 어두운 돌판 (시작화면 그림의 돌바닥·나무 상자 느낌)
 func slab(inner: Control, pad: Vector2) -> PanelContainer:
