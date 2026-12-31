@@ -24,7 +24,9 @@ var prev: Button
 var next: Button
 var face := Control.new()
 var disc := ColorRect.new()
+var dimmer: ColorRect
 # 해금 연출이 쓰는 값
+var away := false                  # 앞의 땅이 스테이지 화면으로 옮겨 가는 중 (theme_entry.gd가 그림)
 var veil := ""                     # 아직 잠긴 모습으로 그릴 땅
 var shade := 0.0
 var boost := 1.0
@@ -39,12 +41,7 @@ func setup(owner_game) -> void:
 	material = ShaderMaterial.new()
 	material.shader = preload("res://theme_ring_pic.gdshader")
 	face.texture_filter = TEXTURE_FILTER_NEAREST
-	var dim := ColorRect.new()   # 뒤 배경은 평면이라 거의 안 보이게 눌러 둠
-	dim.color = Color("0b0710e6")
-	dim.set_anchors_preset(PRESET_FULL_RECT)
-	dim.mouse_filter = MOUSE_FILTER_IGNORE
-	dim.show_behind_parent = true
-	add_child(dim)
+	dimmer = dim(self)
 	disc.set_anchors_preset(PRESET_FULL_RECT)
 	disc.mouse_filter = MOUSE_FILTER_IGNORE
 	disc.show_behind_parent = true
@@ -62,6 +59,16 @@ func setup(owner_game) -> void:
 	next = arrow(1, "다음 테마")
 	resized.connect(place)
 	place()
+
+# 뒤 배경은 평면이라 거의 안 보이게 눌러 둠. 스테이지 고르기도 같은 어둠을 써서 이어져 보임
+static func dim(parent: Control) -> ColorRect:
+	var shade_rect := ColorRect.new()
+	shade_rect.color = Color("0b0710e6")
+	shade_rect.set_anchors_preset(PRESET_FULL_RECT)
+	shade_rect.mouse_filter = MOUSE_FILTER_IGNORE
+	shade_rect.show_behind_parent = parent.has_method("by_depth")
+	parent.add_child(shade_rect)
+	return shade_rect
 
 func bare(b: Button) -> void:   # 상자 없는 버튼
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
@@ -177,7 +184,7 @@ func condition(k: int) -> String:
 	return tr("%s %d단계 클리어 시 해금") % [tr(Rules.TNAME[before]), Rules.theme_levels(before).size()]
 
 func busy() -> bool:
-	return game.gate_memory != null or game.theme_reveal != null or game.tr_t0 >= 0
+	return game.theme_entry != null or game.gate_memory != null or game.theme_reveal != null or game.tr_t0 >= 0
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
@@ -300,6 +307,7 @@ func _draw() -> void:
 		var s := near_of(k)
 		var r := picture(k)
 		var top: bool = k == order[-1]
+		if top and away: continue
 		if top and shade > 0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(.045, .025, .09, .6 * shade))
 		var open := is_open(k)

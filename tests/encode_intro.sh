@@ -52,3 +52,10 @@ filters+="$tracks amix=inputs=$n:normalize=0,alimiter=limit=0.92:level=false,apa
 ffmpeg -v error -y -framerate 30 -i "$frames/%03d.png" "${inputs[@]}" \
     -filter_complex "$filters" -map 0:v -map '[mix]' -pix_fmt yuv420p \
     -c:v libtheora -q:v 8 -c:a libvorbis -q:a 5 -ar 44100 "$output"
+# 맨 앞 킹 클로즈업(19장, 0.63초)은 이상한 화면이 끼어든 것처럼 보여서 뺀다. 첫 도미노가 쓰러지는 장면부터 시작.
+ffmpeg -v error -y -i "$output" -filter_complex \
+    "[0:v]trim=start_frame=19,setpts=PTS-STARTPTS[v];[0:a]atrim=start=0.6333,asetpts=PTS-STARTPTS,afade=t=in:d=0.02[a]" \
+    -map '[v]' -map '[a]' -pix_fmt yuv420p -c:v libtheora -q:v 9 -c:a libvorbis -q:a 5 -ar 44100 "${output%.ogv}.cut.ogv"
+mv "${output%.ogv}.cut.ogv" "$output"
+# 상자 뚜껑이 열리는 동안 보일 첫 장면
+ffmpeg -v error -y -i "$output" -frames:v 1 -update 1 "$(dirname "$output")/first.png"

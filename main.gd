@@ -89,6 +89,8 @@ var mode_entry: Tween
 var themes_box: Control  # 테마 고르기 화면
 const ThemeRing = preload("res://theme_ring.gd")
 var theme_ring: ThemeRing
+const ThemeEntry = preload("res://theme_entry.gd")
+var theme_entry: ThemeEntry   # 회전판 ↔ 스테이지 지도를 잇는 연출
 var theme_frame := 0
 var theme_total: Label
 var theme_heading: Label
@@ -2123,6 +2125,9 @@ func back_pressed() -> void:
 		popup.back()
 		return
 	if generating: return
+	if theme_entry:
+		theme_entry.finish()
+		return
 	if gate_memory:
 		gate_memory.finish()
 		return
@@ -2168,7 +2173,7 @@ func back_pressed() -> void:
 		if arena.back(): return
 		match screen:
 			"levels":
-				show_screen("themes")
+				leave_levels()
 			"themes":
 				show_screen("modes")
 			"modes":
@@ -2423,6 +2428,7 @@ func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
 func show_screen(n: String) -> void:
+	if theme_entry: theme_entry.finish()
 	finish_arrival()
 	if gate_memory: gate_memory.close()
 	stall_watch.mark(self,"navigate",n)
@@ -2735,13 +2741,43 @@ const LEVEL_TIPS := [
 	["왕에게 닿으려면", "세 속성을 활용해"],
 ]
 
+var note_pic: Control      # 안내 칸 위쪽의 땅 그림 (회전판과 같은 그림)
+var map_frame: Control
+var map_slot: Control
+func draw_note_pic() -> void:
+	var k := Rules.THEME_ORDER.find(cur_theme)
+	if k >= 0: note_pic.draw_texture_rect_region(ThemeRing.SHEET,Rect2(Vector2.ZERO,note_pic.size),ThemeRing.cell(k,theme_frame))
+
+# 지도를 오른쪽(땅 그림 쪽)에서 왼쪽으로 펼침. 1이면 다 펼친 평소 모습
+func unfold_map(q: float) -> void:
+	var width := map_slot.custom_minimum_size.x
+	var ratio := width / 454.0
+	map_frame.scale = Vector2(maxf(.002, q), 1.) * ratio
+	map_frame.position.x = roundf(width * (1. - q))
+	map_frame.visible = q > .05
+
+# 땅을 고르면 화면을 덮지 않고 그 땅이 스테이지 화면으로 옮겨 감
+func enter_levels(from: Rect2, gate: Control = null) -> void:
+	show_screen("levels")
+	start_theme_entry(from, false, gate)
+
+func start_theme_entry(from: Rect2, back: bool, gate: Control = null) -> void:
+	theme_entry = ThemeEntry.new()
+	ui_root.add_child(theme_entry)
+	theme_entry.begin(self, cur_theme, from, back, gate)
+
+# 스테이지 고르기 → 테마 고르기
+func leave_levels() -> void:
+	if theme_entry or tr_t0 >= 0: return
+	show_screen("themes")
+	if not theme_reveal: start_theme_entry(Rect2(), true)
+
 func draw_level_note() -> void:
 	var k := Rules.THEME_ORDER.find(cur_theme)
 	if k < 0: return
 	var card := level_note
 	var tint: Color = THEME_COL[cur_theme]
 	card.draw_rect(Rect2(0,0,136,140),Color("261a26"))
-	card.draw_texture_rect_region(preload("res://art/title/themes.png"),Rect2(0,0,136,64),Rect2(136*theme_frame,64*k,136,64))
 	card.draw_rect(Rect2(0,64,136,1),tint.darkened(0.35))
 	card.draw_string(font_bold,Vector2(0,84),tr(Rules.TNAME[cur_theme]),HORIZONTAL_ALIGNMENT_CENTER,136,12,tint.lightened(0.38))
 	for j in 2:
@@ -2749,6 +2785,7 @@ func draw_level_note() -> void:
 
 func refresh_levels() -> void:
 	level_note.queue_redraw()
+	note_pic.queue_redraw()
 	for c in lv_board.get_children():
 		if c != lv_token and c != title_grid:
 			c.queue_free()
@@ -3230,7 +3267,7 @@ func head_size(t: String) -> int:
 	return 16
 
 func select_theme(th: String) -> void:
-	if gate_memory or theme_reveal or tr_t0 >= 0: return
+	if gate_memory or theme_reveal or theme_entry or tr_t0 >= 0: return
 	if theme_open(th):
 		cur_theme = th
 		if th != "tutorial" and not memories_seen.has(th) and screen == "themes":
@@ -3240,7 +3277,8 @@ func select_theme(th: String) -> void:
 			ui_root.add_child(gate_memory)
 			gate_memory.begin(self)
 			return
-		go(func(): show_screen("levels"))
+		enter_levels(theme_ring.picture(theme_ring.front()))
+		sfx.play("domino", -8.)
 		return
 	theme_ring.refuse()   # 잠긴 땅: 창을 띄우지 않고 흔들리며 이름 아래 조건이 번쩍임
 
@@ -4247,7 +4285,7 @@ func selection_backdrop(parent: Control) -> void:
 	parent.add_child(court)
 
 func selection_header(parent: Control, caption: String, back_text: String, target: String) -> Label:
-	var back := menu_btn(back_text, true, func(): show_screen(target), parent)
+	var back := menu_btn(back_text, true, leave_levels if target == "themes" else show_screen.bind(target), parent)
 	back.icon = icon_tex("arrow_l")
 	back.position = Vector2(10, 8)
 	back.size = Vector2(90, 34)
@@ -4349,6 +4387,14 @@ func build_title() -> void:
 	intro_box.add_child(frame)
 	intro_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	intro_player.finished.connect(intro_done)
+	# 상자 뚜껑이 열리는 동안 영상은 멈춰 있어 까맣게 비어 보였음 → 첫 장면 그림을 뒤에 깔아 둠
+	var first := TextureRect.new()
+	first.texture = preload("res://intro/first.png")
+	first.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	first.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	first.set_anchors_preset(Control.PRESET_FULL_RECT)
+	first.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(first)
 	frame.add_child(intro_player)
 	intro_box.gui_input.connect(func(ev):
 		if (ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed:
@@ -4455,6 +4501,7 @@ func build_title() -> void:
 	title.add_child(levels_head)
 	title.move_child(levels_head,cc.get_index())
 	selection_backdrop(levels_head)
+	ThemeRing.dim(levels_head)
 	title_head = selection_header(levels_head, "", "테마 선택", "themes")
 	# 보드게임 판: 칸들이 뱀 모양 길로 이어지고, 내 말이 지금 칸 위에 서 있음
 	lv_board = Control.new()
@@ -4465,12 +4512,20 @@ func build_title() -> void:
 	title_sel.add_child(row)
 	var slot := Control.new()
 	row.add_child(slot)
-	var map_frame := slab(lv_board, Vector2(4, 4))
+	map_slot = slot
+	map_frame = slab(lv_board, Vector2(4, 4))
 	slot.add_child(map_frame)
 	level_note = Control.new()
 	level_note.custom_minimum_size = Vector2(136,140)
 	level_note.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	level_note.draw.connect(draw_level_note)
+	note_pic = Control.new()
+	note_pic.size = Vector2(136,64)
+	note_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note_pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	note_pic.material = theme_ring.material
+	note_pic.draw.connect(draw_note_pic)
+	level_note.add_child(note_pic)
 	var note_frame := slab(level_note,Vector2(2,2))
 	note_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(note_frame)
@@ -5033,7 +5088,7 @@ func _process(delta: float) -> void:
 		if theme_frame != frame:
 			theme_frame = frame
 			if title_sel.visible:
-				level_note.queue_redraw()
+				note_pic.queue_redraw()
 			else:
 				theme_ring.queue_redraw()
 	if lv_board and title_sel.visible:

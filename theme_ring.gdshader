@@ -7,6 +7,11 @@ uniform float deep = 3.0;
 uniform float radius = 325.0;
 uniform float turn = 0.0;
 const float EDGE = 1.17;
+varying float shown;   // 서서히 사라질 때의 투명도
+
+void vertex() {
+	shown = COLOR.a;
+}
 
 float reach(vec2 p) {   // 판 한가운데에서 떨어진 거리 (1 = 땅들이 선 고리)
 	float s = (p.y - horizon) / drop;
@@ -44,5 +49,5 @@ void fragment() {
 		sum += vec4(c.rgb * c.a, c.a);
 	}
 	if (sum.a < 0.5) discard;
-	COLOR = vec4(sum.rgb / sum.a, sum.a * 0.25);
+	COLOR = vec4(sum.rgb / sum.a, sum.a * 0.25 * shown);
 }
