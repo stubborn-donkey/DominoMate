@@ -4715,7 +4715,7 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.accessibility_name = tr("%s 모드 설명") % tr(name_)
 	q.text = "?"
 	q.focus_mode = Control.FOCUS_NONE
-	q.add_theme_font_size_override("font_size", 11)
+	q.add_theme_font_size_override("font_size", 12)
 	q.pressed.connect(func(): show_mode_guide(rec,lines))
 	var qa := Control.new()   # 칸 안쪽 오른쪽 위에 겹쳐 놓기
 	qa.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4728,11 +4728,14 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	q.offset_top = 6
 	q.offset_bottom = 20
 	qa.add_child(q)
-	# 기본 단추는 안쪽 여백이 커서 작게 안 줄어듦 (화면에 붙인 뒤라야 게임 단추 모양을 읽어 옴)
-	for state in ["normal","hover","pressed"]:
-		var box := q.get_theme_stylebox(state).duplicate() as StyleBox
-		box.set_content_margin_all(0)
-		q.add_theme_stylebox_override(state,box)
+	# 상자 없이 글자만. 어떤 그림 위에서도 보이게 어두운 외곽선을 두름
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		q.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	q.add_theme_color_override("font_color",Color("#fff1cc"))
+	q.add_theme_color_override("font_hover_color",Color("#ffe08a"))
+	q.add_theme_color_override("font_pressed_color",Color("#facb42"))
+	q.add_theme_color_override("font_outline_color",Color("#140a1a"))
+	q.add_theme_constant_override("outline_size",4)
 	q.size = Vector2(14,14)
 
 # 나무 테두리 안에 어두운 돌판 (시작화면 그림의 돌바닥·나무 상자 느낌)
