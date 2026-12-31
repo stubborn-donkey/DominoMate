@@ -100,13 +100,22 @@ func check_widths() -> void:
 	for i in Guide.GROUPS.size():
 		for j in Guide.GROUPS[i].size():
 			fits("가이드 항목", Guide.GROUPS[i][j], 57 if i == 2 and j < 4 else 116)
-	for row in Guide.NOTES + Guide.PIECE_NOTES:
-		for t in row: fits("가이드 설명", t, 290)
-	var src := FileAccess.get_file_as_string("res://guide_book.gd")
-	for m in RegEx.create_from_string('"([^"\\n]*[가-힣][^"\\n]*)"').search_all(src):
-		fits("가이드 글", m.get_string(1), 290)
-	for m in RegEx.create_from_string('row\\(\\d+,"[^"]*","([^"]*)"').search_all(src):
-		fits("가이드 조작 글", m.get_string(1), 194)
+	# 목록 글: "-" 표시와 이름 칸을 뺀 나머지 폭 안에 들어가는지
+	var K: Dictionary = load("res://main.gd").get_script_constant_map()
+	for locale in ["ko", "en"]:
+		TranslationServer.set_locale(locale)
+		var pages: Array = [Guide.FIRST_STEPS, Guide.ROYAL_NOTES] + Guide.NOTES + Guide.PIECE_NOTES
+		for i in Guide.GROUPS.size():
+			for j in Guide.GROUPS[i].size():
+				var words: Array = Guide.text_page(i, j, K)
+				if words: pages.append(words[1])
+		for rows in pages:
+			for entry in rows:
+				if entry is Array: fits("가이드 목록", entry[1], Guide.RIGHT - Guide.body_left(font, rows))
+				else: fits("가이드 목록", entry, Guide.RIGHT - Guide.LEFT - 13)
+		for k in K.RELIC_EFFECT:
+			fits("가이드 유물", Guide.relic_line(tr(K.RELIC_EFFECT[k]), k), Guide.RIGHT - 224)
+	for k in ["도미노를 놓은 칸, 위쪽으로 넘어질 때", "타격하는 칸"]: fits("가이드 도미노 종류", k, 230)
 	for L in Rules.LEVELS:
 		fits("판 이름(명패)", L.n, 90, 11)
 		if L.get("kind", "") != "": fits("보스 이름", L.n, 226, 20)

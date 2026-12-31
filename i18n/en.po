@@ -277,14 +277,8 @@ msgstr "Burns wood to hit nearby pieces"
 msgid "불 연쇄는 용암을 통과"
 msgstr "Fire chains can cross lava"
 
-msgid "살아남은 일반 말을 한 칸 밀고"
-msgstr "Pushes surviving pieces one tile"
-
 msgid "지나간 자리에 물길 생성"
 msgstr "Leaves a trail of water behind"
-
-msgid "이어진 전선과 젖은 칸을 따라"
-msgstr "Runs along wires and wet tiles"
 
 msgid "한 번에 여러 대상 공격"
 msgstr "Hits many targets at once"
@@ -301,18 +295,6 @@ msgstr "Fire and water make steam"
 msgid "두 속성이 사라지고 무속성으로 진행"
 msgstr "Both fade and the chain turns neutral"
 
-msgid "물 연쇄가 전기 도미노에 닿으면"
-msgstr "When a water chain hits electric,"
-
-msgid "젖은 길 주변의 말도 감전"
-msgstr "pieces along the wet path get shocked"
-
-msgid "일반 말과 같은 속성은 피해 0"
-msgstr "Same element deals 0 damage"
-
-msgid "물로 불, 전기로 물, 불로 전기 공격 시 피해 2"
-msgstr "Water > Fire > Electric > Water: 2 damage"
-
 msgid "맞은 방향으로 한 칸 타격"
 msgstr "Hits one tile in the push direction"
 
@@ -322,20 +304,11 @@ msgstr "Fixed dominoes can fall either way"
 msgid "쓰러지며 두 조각으로 분리"
 msgstr "Splits into two as it falls"
 
-msgid "맞은 방향에서 좌우 45도씩 갈라져 타격"
-msgstr "Hits 45 degrees left and right"
-
 msgid "L자 끝의 두 칸을 동시에 타격"
 msgstr "Hits both L-shaped targets at once"
 
-msgid "말을 꾹 누르고 공격이 오는 쪽으로 끌어 확인"
-msgstr "Hold and drag to preview the attack"
-
 msgid "맞은 방향으로 미끄러져 첫 대상 타격"
 msgstr "Slides and hits the first thing in its way"
-
-msgid "벽이나 구멍, 액체 앞에서 정지"
-msgstr "Stops at walls, holes and liquid"
 
 msgid "닫기"
 msgstr "Close"
@@ -358,50 +331,17 @@ msgstr "Build from the gold start tile"
 msgid "오른쪽 아래 밀기 버튼 누르기"
 msgstr "Tap PUSH at bottom right"
 
-msgid "빈칸을 누르면 선택한 도미노 배치"
-msgstr "Tap an empty tile to place a domino"
-
-msgid "누른 채 끌면 그 방향으로 배치"
-msgstr "Hold and drag to set its direction"
-
-msgid "놓은 도미노를 끌어 방향 변경"
-msgstr "Drag a placed domino to turn it"
-
-msgid "다시 누르면 보관함으로 회수"
-msgstr "Tap it again to take it back"
-
-msgid "흰 칸에서 위로 넘어질 때"
-msgstr "Falling up from the white tile"
-
-msgid "금색 칸이 타격 위치"
-msgstr "Gold tiles get hit"
-
 msgid "도미노의 등을 밀기"
 msgstr "Hit It from Behind"
-
-msgid "진행 방향 차이가 45도 이하면 연쇄"
-msgstr "Chains if the angle is 45 degrees or less"
 
 msgid "옆면을 맞으면 흔들리고 멈춤"
 msgstr "A side hit only makes it wobble"
 
 msgid "고정 도미노는 회수와 회전 불가"
-msgstr "Fixed dominoes can't be moved or turned"
+msgstr "Fixed dominoes can't be changed"
 
 msgid "빈틈을 이어 다음 도미노까지 연결"
 msgstr "Fill the gaps to reach the next domino"
-
-msgid "두 손가락으로 이동 · 확대 · 회전"
-msgstr "Two fingers: move, zoom, rotate"
-
-msgid "오른쪽 아래에서 위쪽 시점으로 전환"
-msgstr "Bottom right button: top view"
-
-msgid "초기화 버튼으로 처음 시점 복귀"
-msgstr "Reset button: back to the first view"
-
-msgid "PC  우클릭 드래그 · 휠 확대 · C 복귀"
-msgstr "PC: right-drag, wheel zoom, C to reset"
 
 msgid "스테이지 모드"
 msgstr "Stage Mode"
@@ -413,7 +353,7 @@ msgid "모든 말을 쓰러뜨리면 클리어"
 msgstr "Topple every piece to clear"
 
 msgid "테마의 마지막 보스 처치 시 다음 테마 개방"
-msgstr "Beat a theme's last boss to open the next"
+msgstr "Beat the last boss for the next theme"
 
 msgid "다시 하기 무료"
 msgstr "Retries are free"
@@ -433,12 +373,6 @@ msgstr "Stars you earned are kept on replay"
 msgid "무작위 8판 뒤 보스 등장"
 msgstr "A boss appears after 8 random stages"
 
-msgid "남은 말마다 체력 1 감소 · 보스는 3"
-msgstr "Lose 1 HP per piece left, 3 for a boss"
-
-msgid "보스가 살아남으면 같은 판에 재도전"
-msgstr "If the boss survives, fight it again"
-
 msgid "체력이 남으면 다음 도전 계속"
 msgstr "The run goes on while you have HP"
 
@@ -456,18 +390,6 @@ msgstr "Hint: %d coins, marked in teal"
 
 msgid "판을 넘기면 무료 보상 한 장 선택"
 msgstr "Pick one free reward after each stage"
-
-msgid "통과 200점 · 전멸 추가 80점"
-msgstr "Stage passed 2000, full clear +800"
-
-msgid "처치 10점 · 보스 격파 추가 150점"
-msgstr "Kill 100, boss defeated +1500"
-
-msgid "최고 연쇄 ×15 · 남은 패 ×5 (최대 10개)"
-msgstr "Best chain ×150, leftovers ×50 (max 10)"
-
-msgid "힌트 -40점 · 다시 하기 -20점"
-msgstr "Hint -400, retry -200"
 
 msgid "퀸 · 중간보스"
 msgstr "Queen · Mid-Boss"
@@ -494,7 +416,7 @@ msgid "바위에 부딪히면 연쇄 중단"
 msgstr "Rocks stop the chain"
 
 msgid "나이트도 막힌 길은 통과 불가"
-msgstr "Even knights can't pass a blocked path"
+msgstr "Knights can't pass blocked paths"
 
 msgid "물 위에는 물 연쇄만 통과"
 msgstr "Only water chains cross water"
@@ -508,23 +430,8 @@ msgstr "No placing on water or lava"
 msgid "연잎 위에는 도미노 배치 가능"
 msgstr "Lily pads can hold a domino"
 
-msgid "불이 닿으면 붙어 있는 장작으로 확산"
-msgstr "Fire spreads through connected wood"
-
-msgid "주변 말에도 불 피해"
-msgstr "It also burns nearby pieces"
-
-msgid "전선에 전기가 닿으면 연결된 길에 전파"
-msgstr "Electricity runs through linked wires"
-
-msgid "젖은 칸도 전기 전달"
-msgstr "Wet tiles carry electricity too"
-
 msgid "버튼 위에 직접 배치 불가"
 msgstr "Nothing can stand on a button"
-
-msgid "도미노로 치거나 구슬과 룩으로 누르기"
-msgstr "Press it with a domino, ball or rook"
 
 msgid "문이 열릴 때까지 잠깐의 시간 필요"
 msgstr "Doors take a moment to open"
@@ -532,26 +439,11 @@ msgstr "Doors take a moment to open"
 msgid "열린 문은 2칸 도미노나 구슬로 통과"
 msgstr "Pass with a 2-tile domino or a ball"
 
-msgid "구슬을 치면 맞은 방향으로 이동"
-msgstr "A hit ball rolls in the push direction"
-
-msgid "처음 닿은 대상을 치고 정지"
-msgstr "It stops at the first thing it hits"
-
-msgid "반사벽에 직선으로 닿으면 90도 회전"
-msgstr "Mirrors turn a straight ball 90 degrees"
-
-msgid "도미노는 반사벽에서 정지"
-msgstr "Dominoes stop at mirrors"
-
 msgid "도전 모드 유물"
 msgstr "Challenge Relics"
 
 msgid "캡슐에서 %d%% 확률로 한 장 등장"
 msgstr "%d%% chance to appear in a capsule"
-
-msgid "미보유 유물만 등장 · 최대 %d개"
-msgstr "Never repeats, hold up to %d"
 
 msgid "획득한 도전이 끝날 때까지 유지"
 msgstr "Kept until the run ends"
@@ -593,7 +485,7 @@ msgid "3판마다 1회\n힌트 무료"
 msgstr "1 free hint\nevery 3 stages"
 
 msgid "넘어진 특수 블록\n1개 회수"
-msgstr "Get back 1 fallen\nspecial domino"
+msgstr "Recover 1 fallen\nspecial domino"
 
 msgid "판 종료 시 넘어진\n도미노 1개 회수"
 msgstr "Get back 1\nfallen domino"
@@ -1908,18 +1800,6 @@ msgstr "Stuck?"
 msgid "스테이지에서 막혔을 때"
 msgstr "Stuck on a stage?"
 
-msgid "메뉴의 힌트로 정답 칸 하나씩 확인"
-msgstr "Menu > Hint shows one correct spot"
-
-msgid "첫 힌트 무료 · 다음부터 도전 별 %d개"
-msgstr "First hint free, then %d Challenge Star(s)"
-
-msgid "틀리게 놓은 힌트 칸은 빨간 테두리"
-msgstr "Red outline: wrong domino on a hint"
-
-msgid "%d번 실패하면 결과 화면에서 건너뛰기"
-msgstr "Fail %d times to unlock Skip"
-
 msgid "%d단계 보스를 처치하면 1개"
 msgstr "Beat the stage %d boss: 1"
 
@@ -2303,18 +2183,6 @@ msgstr "No playable dominoes. Take damage from the remaining pieces?"
 
 msgid "정산"
 msgstr "Settle"
-
-msgid "첫 4기는 1기당 1코인 · 이후 2기당 1코인"
-msgstr "First 4: 1 coin each, then 1 per pair"
-
-msgid "전멸 +2코인 · 다음 판 무료 보상 1장"
-msgstr "Clear all: +2. Free card on advance."
-
-msgid "판마다 캡슐 4→5→6→7→8코인"
-msgstr "Draws per board: 4, 5, 6, 7, then 8"
-
-msgid "다시 하기 %d코인  ·  힌트 %d코인"
-msgstr "Retry: %d coins  ·  Hint: %d coins"
 
 msgid " · 잔액 %d코인"
 msgstr " · %d coins left"
@@ -3094,3 +2962,192 @@ msgstr "1st of %d · %d pts"
 
 msgid "공동 1위 %d명 · %d점"
 msgstr "%d tied for 1st · %d pts"
+
+msgid "약점: 물→불, 전기→물, 불→전기 피해 2"
+msgstr "2 damage: Water>Fire>Electric>Water"
+
+msgid "맞은 방향의 좌우 45도로 갈라져 타격"
+msgstr "Hits 45 degrees left and right"
+
+msgid "말을 꾹 누른 채 끌면 타격 칸 확인"
+msgstr "Hold and drag it to preview the hit"
+
+msgid "벽, 구멍, 액체 앞에서 정지"
+msgstr "Stops at walls, holes and liquid"
+
+msgid "빈칸 누르기"
+msgstr "Tap an empty tile"
+
+msgid "방향 정하기"
+msgstr "Aim"
+
+msgid "누른 채 원하는 쪽으로 끌기"
+msgstr "Hold and drag that way"
+
+msgid "방향 바꾸기"
+msgstr "Turn"
+
+msgid "놓은 도미노 끌기"
+msgstr "Drag a placed domino"
+
+msgid "회수"
+msgstr "Take back"
+
+msgid "놓은 도미노 다시 누르기"
+msgstr "Tap a placed domino"
+
+msgid "등 쪽 45도 안에서 맞으면 넘어짐"
+msgstr "Falls if hit within 45° of its back"
+
+msgid "두 손가락으로 끌기"
+msgstr "Drag with two fingers"
+
+msgid "확대"
+msgstr "Zoom"
+
+msgid "두 손가락 벌리기"
+msgstr "Spread two fingers"
+
+msgid "회전"
+msgstr "Rotate"
+
+msgid "두 손가락 비틀기"
+msgstr "Twist two fingers"
+
+msgid "오른쪽 아래 바둑판 버튼"
+msgstr "Grid button, bottom right"
+
+msgid "처음 시점"
+msgstr "Reset"
+
+msgid "오른쪽 아래 화살표 버튼"
+msgstr "Arrow button, bottom right"
+
+msgid "우클릭 끌기, 휠, C 키"
+msgstr "Right-drag, wheel, C key"
+
+msgid "힌트 값"
+msgstr "Cost"
+
+msgid "첫 힌트 무료, 다음부터 도전 별 %d개"
+msgstr "1 free, then %d star per hint"
+
+msgid "빨간 테두리"
+msgstr "Red outline"
+
+msgid "힌트 칸에 잘못 놓은 도미노"
+msgstr "Wrong domino on a hint"
+
+msgid "%d번 실패하면 결과 화면에 등장"
+msgstr "On the result after %d fails"
+
+msgid "남은 말 하나마다 체력 1 감소"
+msgstr "Lose 1 HP for each piece left"
+
+msgid "보스가 남으면 체력 3 감소, 같은 판 재도전"
+msgstr "Boss left: lose 3 HP and replay"
+
+msgid "처치"
+msgstr "Kills"
+
+msgid "4기까지 1코인씩, 이후 2기당 1코인"
+msgstr "1 each up to 4, then 1 per 2"
+
+msgid "2코인, 다음 판 무료 보상 1장"
+msgstr "2 coins and a free card"
+
+msgid "캡슐"
+msgstr "Capsule"
+
+msgid "한 판에서 뽑을수록 4~8코인"
+msgstr "4 to 8 coins, rising per draw"
+
+msgid "%d코인"
+msgstr "%d coins"
+
+msgid "통과"
+msgstr "Passed"
+
+msgid "200점"
+msgstr "200 pts"
+
+msgid "80점 추가"
+msgstr "+80 pts"
+
+msgid "1기당 10점"
+msgstr "10 pts each"
+
+msgid "150점 추가"
+msgstr "+150 pts"
+
+msgid "1개당 15점"
+msgstr "15 pts per domino"
+
+msgid "1개당 5점, 최대 10개"
+msgstr "5 pts each, up to 10"
+
+msgid "40점 감점"
+msgstr "-40 pts"
+
+msgid "20점 감점"
+msgstr "-20 pts"
+
+msgid "불이 닿으면 이어진 장작으로 확산"
+msgstr "Fire spreads to linked wood"
+
+msgid "장작 옆 말"
+msgstr "Next to it"
+
+msgid "함께 불 피해"
+msgstr "Pieces take fire damage"
+
+msgid "전기가 이어진 길 전체에 전파"
+msgstr "Power runs the whole line"
+
+msgid "젖은 칸"
+msgstr "Wet tiles"
+
+msgid "전선처럼 전기 전달"
+msgstr "Carry power like wires"
+
+msgid "도미노, 구슬, 룩으로 버튼 누르기"
+msgstr "Press it with a domino, ball or rook"
+
+msgid "맞은 방향으로 굴러 첫 대상 타격"
+msgstr "Rolls to the first target"
+
+msgid "곧게 온 구슬을 90도 회전"
+msgstr "Turns a straight ball 90°"
+
+msgid "반사벽에 막혀 정지"
+msgstr "Stops at a mirror"
+
+msgid "미보유 유물만 등장, 최대 %d개"
+msgstr "Never repeats, hold up to %d"
+
+msgid "도미노를 놓은 칸, 위쪽으로 넘어질 때"
+msgstr "Its tile, falling upward"
+
+msgid "타격하는 칸"
+msgstr "Tiles it hits"
+
+msgid "살아남은 일반 말을 한 칸 밀기"
+msgstr "Pushes surviving pieces one tile"
+
+msgid "물 연쇄가 전기 도미노에 닿으면 발생"
+msgstr "Starts when water meets electric"
+
+msgid "젖은 길 주변의 말까지 감전"
+msgstr "Shocks pieces along the wet path"
+
+msgid "같은 속성으로 공격하면 피해 0"
+msgstr "Same element deals 0 damage"
+
+msgid "이어진 전선과 젖은 칸을 따라 이동"
+msgstr "Runs along wires and wet tiles"
+
+msgid "메뉴에서 정답 칸 하나씩 확인"
+msgstr "Shows one correct spot"
+
+msgid "이동"
+msgstr "Move"
