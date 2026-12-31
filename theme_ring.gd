@@ -36,6 +36,7 @@ var veil := ""                     # 아직 잠긴 모습으로 그릴 땅
 var shade := 0.0
 var boost := 1.0
 var tilt := 0.0
+var nope := 0.0                    # 잠긴 땅을 눌렀을 때 흔들리는 시간 (1 → 0)
 
 func setup(owner_game) -> void:
 	game = owner_game
@@ -168,11 +169,25 @@ func enter() -> void:
 	if absf(turn - goal) > .3: return
 	game.select_theme(key())
 
+func refuse() -> void:
+	nope = 1.
+	game.sfx.play("knock", -5., .8)
+	game.buzz(20)
+
+# 여는 조건: 앞 땅의 마지막 판
+func condition(k: int) -> String:
+	var before: String = Rules.THEME_ORDER[k - 1]
+	return tr("%s %d단계 클리어 시 해금") % [tr(Rules.TNAME[before]), Rules.theme_levels(before).size()]
+
 func busy() -> bool:
 	return game.gate_memory != null or game.theme_reveal != null or game.tr_t0 >= 0
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
+	if nope > 0:
+		nope = maxf(0., nope - delta * 1.6)
+		face.queue_redraw()
+		queue_redraw()
 	var was := front()
 	if drag.is_empty() and turn != goal:
 		turn = lerpf(turn, goal, 1. - exp(-delta * 11.))
@@ -180,6 +195,7 @@ func _process(delta: float) -> void:
 			turn = goal
 		queue_redraw()
 	if was != front():
+		nope = 0.
 		game.sfx.play("place", -15., 1.12)
 		update_plate()
 
@@ -307,6 +323,8 @@ func _draw() -> void:
 		var tone := Color(light, light, minf(1., light * 1.08))
 		if not open: tone = tone * Color(.62, .6, .7)
 		tone.a = 1.
+		if top and nope > .45:
+			r.position.x += roundf(sin(nope * 46.) * 5. * (nope - .45) / .55)
 		if top and (boost != 1. or tilt != 0.):
 			var mid := r.get_center()
 			draw_set_transform(mid, tilt, Vector2.ONE * boost)
@@ -323,7 +341,7 @@ func update_plate() -> void:
 	var open := is_open(k)
 	var score: Vector2i = game.theme_progress(th)
 	var words := tr("%s 완료 %d/%d" if th == "tutorial" else "%s 별 %d/%d")
-	plate.accessibility_name = words % [tr(Rules.TNAME[th]), score.x, score.y] if open else tr("%s 잠김") % tr(Rules.TNAME[th])
+	plate.accessibility_name = words % [tr(Rules.TNAME[th]), score.x, score.y] if open else tr("%s 잠김") % tr(Rules.TNAME[th]) + ", " + condition(k)
 	face.queue_redraw()
 	queue_redraw()
 
@@ -338,12 +356,17 @@ func draw_plate() -> void:
 	var score: Vector2i = game.theme_progress(th)
 	var note := "%d/%d" % [score.x, score.y] if open else ""
 	var icon: Texture2D = game.icon_tex("check" if th == "tutorial" else "star") if open else game.icon_x("lock", 2)
-	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PX).x
+	var px := NAME_PX if open else 22
+	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var tail := icon.get_width() + (4. + font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x if open else 0.)
 	var x := roundf((face.size.x - w - 10. - tail) * .5)
-	face.draw_string_outline(font, Vector2(x, 30), words, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PX, 5, Color("0b0710"))
-	face.draw_string(font, Vector2(x, 30), words, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PX, ink)
+	var y := 30. if open else 20.
+	face.draw_string_outline(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color("0b0710"))
+	face.draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
 	x += roundf(w) + 10.
-	face.draw_texture(icon, Vector2(x, roundf(21. - icon.get_height() * .5)))
+	face.draw_texture(icon, Vector2(x, roundf(y - 9. - icon.get_height() * .5)))
 	if open:
 		face.draw_string(font, Vector2(x + icon.get_width() + 4., 26), note, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("fff1cc"))
+	else:
+		var glow := Color("c9bccb").lerp(Color("ffd35a"), smoothstep(0., .5, nope))
+		face.draw_string(font, Vector2(-20, 35), condition(front()), HORIZONTAL_ALIGNMENT_CENTER, face.size.x + 40., 12, glow)

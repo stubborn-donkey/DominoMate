@@ -3242,9 +3242,7 @@ func select_theme(th: String) -> void:
 			return
 		go(func(): show_screen("levels"))
 		return
-	var prev_theme: String = Rules.THEME_ORDER[Rules.THEME_ORDER.find(th) - 1]
-	var count := Rules.theme_levels(prev_theme).size()
-	show_modal(tr("%s 잠김") % tr(Rules.TNAME[th]), tr("%s %d단계 클리어 시 해금") % [tr(Rules.TNAME[prev_theme]), count], [["확인",close_modal]], ["lock"])
+	theme_ring.refuse()   # 잠긴 땅: 창을 띄우지 않고 흔들리며 이름 아래 조건이 번쩍임
 
 func refresh_themes() -> void:
 	if theme_reveal:
