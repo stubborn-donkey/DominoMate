@@ -10,6 +10,14 @@ const DEEP := 3.0                  # 클수록 뒤쪽이 더 작고 멀어 보�
 const RADIUS := 325.0
 const HORIZON := 58.0              # 판이 아득히 멀어지면 닿는 높이
 const DROP := 122.0                # 그 높이에서 맨 앞 땅까지의 거리
+# 판 안쪽에 서 있는 적 말들: [그림 줄(폰·비숍·나이트·룩·퀸), 각도(칸), 가운데에서의 거리, 보는 방향]
+const MEN = preload("res://art/title/ring_pieces.png")
+const MAN := Vector2(20, 40)
+const MAN_FOOT := Vector2(10, 34)
+const CROWD := [
+	[0, .5, .80, 0.], [3, 1.42, .66, 2.], [2, 2.5, .72, 5.], [0, 3.45, .68, 1.], [1, 4.5, .72, 3.], [2, 5.5, .78, 1.],
+	[4, 1.0, .30, 0.], [0, 2.9, .36, 0.], [1, 4.9, .38, 6.],
+]
 const STEP_PX := 150.0             # 한 칸 돌리는 데 끄는 거리
 const TAP_PX := 7.0
 
@@ -237,13 +245,29 @@ func angle(k: int) -> float:
 	return (k - turn) * TAU / count()
 
 func near_of(k: int) -> float:   # 맨 앞 1, 뒤로 갈수록 작아짐
-	return 1. / (1. + DEEP * (1. - cos(angle(k))) * .5)
+	return near_at(cos(angle(k)))
+
+func near_at(z: float) -> float:
+	return 1. / (1. + DEEP * (1. - z) * .5)
 
 func picture(k: int) -> Rect2:
 	var s := near_of(k)
 	var foot := Vector2(size.x * .5 + spread() * sin(angle(k)) * s, lift() + HORIZON + DROP * s)
 	var z := NEAR * s
 	return Rect2((foot - FOOT * z).round(), PIC * z)
+
+func draw_man(m: Array) -> void:
+	var a := angle(0) + float(m[1]) * TAU / count()
+	var s := near_at(m[2] * cos(a))
+	var foot := Vector2(size.x * .5 + spread() * m[2] * sin(a) * s, lift() + HORIZON + DROP * s).round()
+	var z := NEAR * s * 1.25
+	for row in [[.42, 0.], [.30, 2.]]:   # 발밑 그림자
+		var w := roundf(MAN.x * z * row[0])
+		draw_rect(Rect2(foot + Vector2(-w, row[1] - 1.), Vector2(w * 2., 2.)), Color(.03, .02, .05, .45))
+	# 판이 돌면 말도 같이 돌아 보이게 여덟 방향 그림 중에서 고름
+	var view := posmod(roundi(a / TAU * 8. + m[3]), 8)
+	var light := lerpf(.5, .95, smoothstep(.25, .7, s))
+	draw_texture_rect_region(MEN, Rect2((foot - MAN_FOOT * z).round(), (MAN * z).round()), Rect2(Vector2(m[0], view) * MAN, MAN), Color(light * .72, light * .64, light * .84))
 
 func by_depth() -> Array:
 	var order := range(count())
@@ -267,7 +291,12 @@ func _draw() -> void:
 	disc.material.set_shader_parameter("radius", spread())
 	disc.material.set_shader_parameter("turn", turn / count())
 	var order := by_depth()
+	# 말들은 뒤에 선 땅보다 앞, 앞에 선 땅보다 뒤에 그려야 해서 깊이 순서로 끼워 넣음
+	var men := CROWD.map(func(m): return [m[2] * cos(angle(0) + m[1] * TAU / count()), m])
+	men.sort_custom(func(a, b): return a[0] < b[0])
 	for k in order:
+		while not men.is_empty() and men[0][0] < cos(angle(k)):
+			draw_man(men.pop_front()[1])
 		var s := near_of(k)
 		var r := picture(k)
 		var top: bool = k == order[-1]
