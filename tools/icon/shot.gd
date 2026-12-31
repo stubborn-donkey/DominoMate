@@ -1,19 +1,21 @@
 # 앱 아이콘용 도미노 촬영: 게임 도미노 줄을 낮은 곳에서 올려다보며 찍는다.
-# 실행: xvfb-run godot --rendering-driver opengl3 --path . -s res://tools/icon/shot.gd -- <저장 폴더>
+# 실행: xvfb-run godot --rendering-driver opengl3 --path . -s res://tools/icon/shot.gd -- <저장 폴더> [176|144]
 # 결과: body.png(도미노), fire.png(불꽃). 이어서 make_icon.py가 합친다.
 extends SceneTree
 
-const RES := 176
 const KINDS := ["fire", "", "water", "", "elec"]
 const LEAN := [14, 26, 34, 40, 44]
 const LIGHT := "vec3(1.0, 0.28, 0.3)"   # 앞면이 가장 밝게 보이는 빛 방향
 var b: Board
+var RES := 176   # 한 줄 제목 176, 두 줄 제목 144
 
 func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
+	if OS.get_cmdline_user_args().size() > 1:
+		RES = int(OS.get_cmdline_user_args()[1])
 	for fire in [false, true]:
 		var vp := SubViewport.new()
 		vp.size = Vector2i(RES, RES)
@@ -24,7 +26,7 @@ func run() -> void:
 		b = Board.new()
 		vp.add_child(b)
 		b.cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-		b.cam.fov = 68
+		b.cam.fov = 68 if RES == 176 else 73
 		b.cam.near = 0.05
 		b.cam.position = Vector3(2.3, 0.12, 1.7)
 		b.cam.look_at(Vector3(0.1, 0.95, 0))

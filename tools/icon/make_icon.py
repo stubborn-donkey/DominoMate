@@ -1,13 +1,14 @@
 # 앱 아이콘 만들기: shot.gd가 찍은 그림 + 시작 화면 제목 + 배경 → art/icon/
-# 실행: python3 tools/icon/make_icon.py <촬영 폴더> [ko|en]   (Pillow 필요)
+# 실행: python3 tools/icon/make_icon.py <촬영 폴더> [ko|en|en2]   (Pillow 필요)
 import math, os, sys
 from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+# ko 한글 한 줄, en 영어 한 줄, en2 영어 두 줄
 SHOT = sys.argv[1]
 LANG = sys.argv[2] if len(sys.argv) > 2 else "ko"
 INK, DARK, PURPLE, LIGHT = "#1a1020", "#120a1a", "#33245c", "#4a3480"
-N = 176   # 아이콘 한 변의 도트 수
+N = 144 if LANG == "en2" else 176   # 아이콘 한 변의 도트 수 (shot.gd 크기와 같게)
 
 
 def hard(im):
@@ -53,14 +54,23 @@ GLYPH = {
     "E": (11, [(0, 0, 4, H), (0, 0, 11, 4), (0, 8, 10, 4), (0, H-4, 11, 4)], []),
 }
 
+# 두 줄일 때 MATE 폭을 DOMINO(87)에 맞춘 넓은 글자
+WIDE = {
+    "M": (24, [(0, 0, 6, H), (18, 0, 6, H), (5, 2, 4, 6), (8, 5, 8, 6), (15, 2, 4, 6)], []),
+    "A": (20, [(0, 0, 20, H)], [(6, 4, 8, 4), (6, 12, 8, H)] + ROUND[:2]),
+    "T": (18, [(0, 0, 18, 4), (6, 0, 6, H)], []),
+    "E": (19, [(0, 0, 6, H), (0, 0, 19, 4), (0, 8, 17, 4), (0, H-4, 19, 4)], []),
+}
+
 
 def title_en():
-    im = Image.new("RGBA", (N, H + 3))
+    im = Image.new("RGBA", (200, H + 3))
     x = 0
+    lines = []
     for word, face in (("DOMINO", ("#faf0ce", "#faf0ce", "#e5cfa1", "#a3827c", "#6c473e")),
                        ("MATE", ("#fff0a0", "#facb42", "#e2a940", "#ba7124", "#5d3723"))):
         for ch in word:
-            w, add, cut = GLYPH[ch]
+            w, add, cut = WIDE[ch] if LANG == "en2" and word == "MATE" else GLYPH[ch]
             m = Image.new("1", (w, H))
             d = ImageDraw.Draw(m)
             for on, rects in ((1, add), (0, cut)):
@@ -84,6 +94,14 @@ def title_en():
                 p.line((x, 9, x + 7, 9), fill="#6c473e")
             x += w + 2
         x += 4
+        if LANG == "en2":
+            lines.append(im.crop(im.getbbox()))
+            im = Image.new("RGBA", (200, H + 3))
+            x = 0
+    if lines:   # 두 줄로 쌓기
+        im = Image.new("RGBA", (200, 2*H + 8))
+        im.alpha_composite(lines[0], (0, 0))
+        im.alpha_composite(lines[1], (0, H + 4))
     return im.crop(im.getbbox())
 
 
@@ -93,21 +111,21 @@ def front(with_title=True):   # 투명 바탕의 도미노 + 제목
     s = hard(Image.open(os.path.join(SHOT, "fire.png")).convert("RGBA"))
     s.alpha_composite(hard(Image.open(os.path.join(SHOT, "body.png")).convert("RGBA")))
     x0, y0, x1, y1 = s.getchannel("A").getbbox()
-    cy = 76 if with_title else 88
-    s = ImageChops.offset(s, round(88 - (x0+x1)/2), round(cy - (y0+y1)/2))
+    cy = (56 if LANG == "en2" else 76) if with_title else N/2
+    s = ImageChops.offset(s, round(N/2 - (x0+x1)/2), round(cy - (y0+y1)/2))
     edge = grow(s.getchannel("A"), 2)
     im.paste(flat((10, 4, 20, 110)), (0, 0), ImageChops.offset(edge, 0, 4))
     im.paste(flat(INK), (0, 0), edge)
     im.alpha_composite(s)
     if with_title:   # 제목 밑으로 삐져나온 도미노 끝과 그림자는 지운다
-        im.paste((0, 0, 0, 0), (0, 130, N, N))
+        im.paste((0, 0, 0, 0), (0, N - 46, N, N))
     if with_title:
-        t = title_en() if LANG == "en" else title_ko()
-        x, y = (N - t.width)//2, 117 + (t.height < 24)*2
+        t = title_en() if LANG != "ko" else title_ko()
+        x, y = (N - t.width)//2, {"ko": 117, "en": 119, "en2": 87}[LANG]
         q = Image.new("RGBA", (N, N))
         q.alpha_composite(t, (x, y))
         a = q.getchannel("A").point(lambda v: 255 if v > 99 else 0)
-        ImageDraw.Draw(a).rectangle((x + 6, y + (2 if LANG == "en" else 7), x + t.width - 6, y + t.height - 3), fill=255)
+        ImageDraw.Draw(a).rectangle((x + 6, y + (7 if LANG == "ko" else 2), x + t.width - 6, y + t.height - 3), fill=255)
         a = grow(a, 2)
         im.paste(flat(DARK), (0, 2), a)
         im.paste(flat(DARK), (0, 0), a)
@@ -116,7 +134,7 @@ def front(with_title=True):   # 투명 바탕의 도미노 + 제목
 
 
 def save(im, size, name, mode="RGB"):
-    k = max(1, math.ceil(size / im.width) + 1)
+    k = max(1, math.ceil(size / im.width) + 1) if mode == "RGB" else size // math.gcd(size, im.width)
     big = im.resize((im.width*k, im.height*k), 0)
     big.resize((size, size), Image.LANCZOS if mode == "RGB" else Image.BOX).convert(mode).save(os.path.join(ROOT, "art/icon", name), optimize=True)
 
@@ -128,8 +146,9 @@ for size, name in ((1024, "icon.png"), (512, "icon_512.png"), (192, "icon_192.pn
 tiny = back(N)   # 아주 작은 크기는 제목을 뺀다
 tiny.alpha_composite(front(False))
 save(tiny, 32, "icon_32.png")
-# 안드로이드 적응형: 432 중 가운데 288만 보임. 한 도트 = 1.5점으로 그려 제목 끝까지 동그라미 안에 넣는다.
-wide = Image.new("RGBA", (288, 288))
-wide.alpha_composite(front(), (56, 58))
+# 안드로이드 적응형: 432 중 가운데 동그라미(지름 288)만 보일 수 있어, 제목 끝까지 그 안에 들어가게 줄인다.
+W = 240 if LANG == "en2" else 288
+wide = Image.new("RGBA", (W, W))
+wide.alpha_composite(front(), ((W - N)//2, (W - N)//2 + (0 if LANG == "en2" else 2)))
 save(wide, 432, "android/adaptive_fore_432.png", "RGBA")
-save(back(288), 432, "android/adaptive_back_432.png")
+save(back(W), 432, "android/adaptive_back_432.png")
