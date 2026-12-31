@@ -57,8 +57,9 @@ func close():
 
 func render():
 	var q=smoothstep(26.,44.,f)
-	var pos=(g.theme_art[index].get_global_rect().position+Vector2(4,3)-art.global_position)/art.scale
-	var z=lerpf(1./art.scale.x,3.,q)
+	var from: Rect2=g.theme_ring.picture(index)
+	var pos=(from.position-art.global_position)/art.scale
+	var z=lerpf(from.size.x/136./art.scale.x,3.,q)
 	var o=pos.lerp(Vector2(36,17),q).round()
 	var tick=0 if f<132 else clampi(5+int((f-132)*.32),5,9)
 	if key!="normal": tick=floori((f-START)/3.)%24

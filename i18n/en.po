@@ -3094,3 +3094,9 @@ msgstr "1st of %d · %d pts"
 
 msgid "공동 1위 %d명 · %d점"
 msgstr "%d tied for 1st · %d pts"
+
+msgid "이전 테마"
+msgstr "Previous theme"
+
+msgid "다음 테마"
+msgstr "Next theme"
