@@ -2,9 +2,9 @@
 # turn = 앞에 온 땅의 번호(소수 가능). 여섯 칸을 넘어가도 계속 커지기만 해서 끝없이 돈다.
 extends Control
 
-const SHEET = preload("res://art/title/themes_hd.png")   # tests/theme_art.gd -- --hd=2
+const SHEET = preload("res://art/title/themes_hd.png")   # tests/theme_art.gd -- --hd=1.5
 const PIC := Vector2(136, 64)
-const CELL := Vector2(272, 128)    # 그림 한 칸. 맨 앞에서 화면의 한 점과 딱 맞음
+const CELL := Vector2(204, 96)     # 그림 한 칸
 const FOOT := Vector2(68, 44)      # 그림 속 땅의 한가운데 (판에 닿는 자리)
 const NEAR := 2.0                  # 맨 앞 땅의 크기
 const DEEP := 3.0                  # 클수록 뒤쪽이 더 작고 멀어 보임
