@@ -87,8 +87,8 @@ var modes_content := Control.new()
 var mode_cards: Array[Control] = []
 var mode_entry: Tween
 var themes_box: Control  # 테마 고르기 화면
-var themes_grid: GridContainer
-var theme_art: Array[Control] = []
+const ThemeRing = preload("res://theme_ring.gd")
+var theme_ring: ThemeRing
 var theme_frame := 0
 var theme_total: Label
 var theme_heading: Label
@@ -3201,7 +3201,7 @@ func lv_input(ev: InputEvent) -> void:
 	elif ev is InputEventScreenDrag and lv_drag.has("x"):
 		lv_drag.moved = true
 
-# 테마 고르기: 테마마다 카드 한 장 (모은 별, 잠김 표시)
+# 테마 고르기: 둥근 회전판을 돌려 한 테마씩 (theme_ring.gd)
 const THEME_COL := {tutorial = Color("#a8dbc6"), normal = Color("#faf0ce"), pond = Color("#3aa0ff"), elec = Color("#facb42"), lava = Color("#ff6b3d"), mix = Color("#a3827c")}
 
 # 제목 글자 크기: 뒤로 버튼과 별 개수 사이에 들어가는 가장 큰 크기
@@ -3224,39 +3224,12 @@ func select_theme(th: String) -> void:
 			return
 		go(func(): show_screen("levels"))
 		return
-	var prev_theme: String = Rules.THEME_ORDER[Rules.THEME_ORDER.find(th) - 1]
-	var count := Rules.theme_levels(prev_theme).size()
-	show_modal(tr("%s 잠김") % tr(Rules.TNAME[th]), tr("%s %d단계 클리어 시 해금") % [tr(Rules.TNAME[prev_theme]), count], [["확인",close_modal]], ["lock"])
+	theme_ring.refuse()   # 잠긴 땅: 창을 띄우지 않고 흔들리며 이름 아래 조건이 번쩍임
 
 func refresh_themes() -> void:
 	if theme_reveal:
 		theme_reveal.finish()
-	theme_art.clear()
-	for c in themes_grid.get_children():
-		themes_grid.remove_child(c)
-		c.queue_free()
-	var highlighted := false
-	for k in Rules.THEME_ORDER.size():
-		var th: String = Rules.THEME_ORDER[k]
-		var score := theme_progress(th)
-		var open := theme_open(th)
-		var current := open and not highlighted and not cleared(Rules.theme_levels(th)[-1])
-		highlighted = highlighted or current
-		var card := mk_btn("",select_theme.bind(th),themes_grid)
-		card.custom_minimum_size = Vector2(144,98)
-		var progress_label := tr("%s 완료 %d/%d" if th == "tutorial" else "%s 별 %d/%d")
-		card.accessibility_name = progress_label % [tr(Rules.TNAME[th]), score.x, score.y] if open else tr("%s 잠김") % tr(Rules.TNAME[th])
-		var rim := GOLD if current else (WOOD if open else STONE_D)
-		card.add_theme_stylebox_override("normal",pix_box(rim))
-		card.add_theme_stylebox_override("hover",pix_box(GOLD_H if open else STONE_H))
-		card.add_theme_stylebox_override("pressed",pix_box(GOLD_P if open else STONE_P))
-		var art := Control.new()
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		art.set_anchors_preset(Control.PRESET_FULL_RECT)
-		art.draw.connect(draw_theme.bind(art,k,open,current,score))
-		card.add_child(art)
-		theme_art.append(art)
+	theme_ring.refresh()
 	var total := collection_stars()
 	theme_total.text = "%d / %d" % [total.x, total.y]
 	if pending_theme != "" and theme_open(pending_theme):
@@ -3264,21 +3237,6 @@ func refresh_themes() -> void:
 		themes_box.add_child(theme_reveal)
 		theme_reveal.begin(self, pending_theme)
 		pending_theme = ""
-
-func draw_theme(art: Control, k: int, open: bool, current: bool, score: Vector2i) -> void:
-	var th: String = Rules.THEME_ORDER[k]
-	var tint: Color = THEME_COL[th]
-	var sky := Color("#201b29").lerp(tint,0.16 if open else 0.08)
-	art.draw_rect(Rect2(3,3,138,65),sky)
-	art.draw_texture_rect_region(preload("res://art/title/themes.png"),Rect2(4,3,136,64),Rect2(136 * theme_frame,k*64,136,64),Color.WHITE if open else Color(0.82,0.82,0.86))
-	var ink := Color("#301a0b") if current else Color("#fff1cc")
-	var name_: String = Rules.TNAME[th]
-	art.draw_string(font_bold,Vector2(12,86),tr(name_),HORIZONTAL_ALIGNMENT_LEFT,-1,12,ink)
-	if open:
-		art.draw_texture(icon_tex("check" if th == "tutorial" else "star"),Vector2(74,75))
-		art.draw_string(font_bold,Vector2(90,86),"%d/%d"%[score.x,score.y],HORIZONTAL_ALIGNMENT_RIGHT,44,12,ink)
-	else:
-		art.draw_texture(icon_x("lock",2),Vector2(112,72))
 
 # =====================================================================
 # 화면 전환 (저주받은 보드게임 컨셉), 세 가지:
@@ -4414,8 +4372,13 @@ func build_title() -> void:
 		"캡슐 %d코인부터 · 1장 선택",
 		"별이 붙은 말까지 모두 쓰러뜨리면",
 	], open_challenge, "challenge")
-	mode_card(hb, "메이트 아레나", "서로 만든\n맵에 도전", [], open_arena, "arena")
-	mode_card(hb, "위클리 메이트", "매주 새 맵\n총점 겨루기", [], open_daily, "daily")
+	mode_card(hb, "메이트 아레나", "서로 만든\n맵에 도전", Arena.GUIDE, open_arena, "arena")
+	mode_card(hb, "위클리 메이트", "매주 새 맵\n총점 겨루기", [
+		"매주 월요일 오전 9시 새 맵 공개",
+		"부순 말 하나 +10 · 전멸 +80",
+		"도미노 -2 · 2칸과 갈래 -3 · 속성 -4",
+		"못 깨도 총점이 순위에 남음",
+	], open_daily, "daily")
 	selection_header(modes_content,"모드 선택","처음 화면","menu")
 	name_plate = menu_btn("", true, open_account.bind("account"), modes_content)
 	name_plate.anchor_left = 1.0
@@ -4441,6 +4404,9 @@ func build_title() -> void:
 	themes_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.add_child(themes_box)
 	selection_backdrop(themes_box)
+	theme_ring = ThemeRing.new()
+	themes_box.add_child(theme_ring)
+	theme_ring.setup(self)
 	theme_heading = selection_header(themes_box,"테마 선택","모드 선택","modes")
 	var totals := HBoxContainer.new()
 	totals.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -4456,15 +4422,6 @@ func build_title() -> void:
 	totals.add_child(star_icon)
 	theme_total = shadow_label("",Color("#fff1cc"))
 	totals.add_child(theme_total)
-	var grid_center := CenterContainer.new()
-	grid_center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	grid_center.offset_top = 42
-	themes_box.add_child(grid_center)
-	themes_grid = GridContainer.new()
-	themes_grid.columns = 3
-	themes_grid.add_theme_constant_override("h_separation",8)
-	themes_grid.add_theme_constant_override("v_separation",8)
-	grid_center.add_child(themes_grid)
 	# --- 스테이지 고르기 ---
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4574,7 +4531,8 @@ func screen_head(parent: Node, title_t: String, back_t: String, back_cb: Callabl
 var mode_rec := {}   # 모드 칸 아래 내 기록 줄: "stage"/"challenge" → [아이콘, 글]
 class ModeHelpButton extends Button:
 	func _has_point(point: Vector2) -> bool:
-		return Rect2(-5,-4,36,36).has_point(point)
+		# 글자는 작아도 손가락으로 누르기 쉽게 36칸. 옆 카드를 침범하지 않게 카드 안쪽(왼쪽 아래)으로 넓힘
+		return Rect2(size.x-33,-3,36,36).has_point(point)
 
 func show_mode_guide(key: String, lines: Array, enter := Callable()) -> void:
 	if modal.visible or tr_t0 >= 0: return
@@ -4686,13 +4644,12 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 			select.call()
 	slot.gui_input.connect(tap)
 	pc.gui_input.connect(tap)
-	if lines.is_empty(): return   # 설명 창이 아직 없는 모드
 	# 오른쪽 위 [?]: 누르면 설명 창
 	var q := ModeHelpButton.new()
 	q.accessibility_name = tr("%s 모드 설명") % tr(name_)
 	q.text = "?"
 	q.focus_mode = Control.FOCUS_NONE
-	q.custom_minimum_size = Vector2(20, 20)
+	q.add_theme_font_size_override("font_size", 9)
 	q.pressed.connect(func(): show_mode_guide(rec,lines))
 	var qa := Control.new()   # 칸 안쪽 오른쪽 위에 겹쳐 놓기
 	qa.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4700,11 +4657,20 @@ func mode_card(parent: Node, name_: String, caption: String, lines: Array, cb: C
 	pc.add_child(qa)
 	q.anchor_left = 1.0
 	q.anchor_right = 1.0
-	q.offset_left = -32
-	q.offset_right = -5
-	q.offset_top = 5
-	q.offset_bottom = 32
+	q.offset_left = -10
+	q.offset_right = 0
+	q.offset_top = 0
+	q.offset_bottom = 11
 	qa.add_child(q)
+	# 상자 없이 글자만. 어떤 그림 위에서도 보이게 어두운 외곽선을 두름
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		q.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	q.add_theme_color_override("font_color",Color("#fff1cc"))
+	q.add_theme_color_override("font_hover_color",Color("#ffe08a"))
+	q.add_theme_color_override("font_pressed_color",Color("#facb42"))
+	q.add_theme_color_override("font_outline_color",Color("#140a1a"))
+	q.add_theme_constant_override("outline_size",3)
+	q.size = Vector2(10,11)
 
 # 나무 테두리 안에 어두운 돌판 (시작화면 그림의 돌바닥·나무 상자 느낌)
 func slab(inner: Control, pad: Vector2) -> PanelContainer:
@@ -5044,15 +5010,14 @@ func _process(delta: float) -> void:
 	update_logo()
 	welcome()
 	update_title_fx(delta)
-	if themes_grid.is_visible_in_tree() or title_sel.visible:
+	if theme_ring.is_visible_in_tree() or title_sel.visible:
 		var frame := int(clock / 100.0) % 24
 		if theme_frame != frame:
 			theme_frame = frame
 			if title_sel.visible:
 				level_note.queue_redraw()
 			else:
-				for art in theme_art:
-					art.queue_redraw()
+				theme_ring.queue_redraw()
 	if lv_board and title_sel.visible:
 		lv_board.queue_redraw()
 	# 배경음악: 로고 화면엔 없음, 메뉴 화면은 메뉴 곡, 판 위에선 게임 곡

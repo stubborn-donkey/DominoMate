@@ -69,14 +69,15 @@ func setup(g) -> void:
 	editor.setup(game, self)
 	show_page("")
 
-# main.gd 의 show_screen 이 부름
+# 설명 창의 네 줄. 모드 고르기의 물음표와 아레나 안의 물음표가 같이 씀
+const GUIDE := [
+	"모두의 맵에서 골라 도전",
+	"마음에 드는 맵은 보관함에 저장",
+	"받은 코드는 보관함에서 입력",
+	"새 맵을 만들고 완성 시험 후 공개",
+]
 func guide(enter := Callable()) -> void:
-	game.show_mode_guide("arena", [
-		"모두의 맵에서 골라 도전",
-		"마음에 드는 맵은 보관함에 저장",
-		"받은 코드는 보관함에서 입력",
-		"새 맵을 만들고 완성 시험 후 공개"
-	],enter)
+	game.show_mode_guide("arena", GUIDE, enter)
 
 func show_page(n: String, from_modes := false) -> void:
 	home.visible = n == "arena"

@@ -1,4 +1,4 @@
-# 해금 시 그리드를 다시 만들지 않고 같은 카드에서 잠금 표시만 걷어 낸다.
+# 해금 연출: 회전판이 새 땅으로 한 칸 돌아간 뒤, 그 땅의 잠금을 걷어 낸다.
 extends Control
 
 const SOUNDS := {normal = "door", pond = "water", elec = "elec", lava = "fire", mix = "door"}
@@ -11,28 +11,19 @@ const COLORS := {
 }
 var game
 var key: String
-var card: Button
-var cover := Control.new()
+var ring
 var sparks := Control.new()
 var frame := 0.0
 
 func begin(owner_game, target: String) -> void:
 	game = owner_game
 	key = target
-	var index := Rules.THEME_ORDER.find(key)
-	card = game.theme_art[index].get_parent()
+	ring = game.theme_ring
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	z_index = 10
-	card.z_index = 11
-	card.pivot_offset = card.custom_minimum_size * .5
-	card.add_child(cover)
-	cover.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	cover.mouse_filter = MOUSE_FILTER_IGNORE
-	var locked = game.pix_box(game.STONE_D)
-	cover.draw.connect(func():
-		cover.draw_style_box(locked, Rect2(Vector2.ZERO, cover.size))
-		game.draw_theme(cover, index, false, false, Vector2i.ZERO))
+	ring.veil = key
+	ring.approach(Rules.THEME_ORDER.find(key))
 	add_child(sparks)
 	sparks.z_index = 2
 	sparks.mouse_filter = MOUSE_FILTER_IGNORE
@@ -41,18 +32,18 @@ func begin(owner_game, target: String) -> void:
 func finish() -> void:
 	game.theme_reveal = null
 	game.theme_heading.show()
-	card.z_index = 0
-	card.rotation = 0
-	card.scale = Vector2.ONE
-	card.pivot_offset = Vector2.ZERO
-	cover.hide()
-	cover.queue_free()
+	ring.veil = ""
+	ring.shade = 0.
+	ring.boost = 1.
+	ring.tilt = 0.
+	ring.turn = ring.goal
+	ring.update_plate()
 	hide()
 	set_process(false)
 	queue_free()
 
 func _process(delta: float) -> void:
-	if game.tr_t0 >= 0 or card.size.x < 1:
+	if game.tr_t0 >= 0 or not ring.settled():
 		return
 	var prev := frame
 	frame += delta * 30.
@@ -62,7 +53,8 @@ func _process(delta: float) -> void:
 	if prev < 16 and frame >= 16:
 		game.sfx.play("knock", -7.)
 	if prev < 28 and frame >= 28:
-		cover.hide()
+		ring.veil = ""
+		ring.update_plate()
 		game.sfx.play(SOUNDS[key], -5.)
 	for beat in [30,36,43]:
 		if prev < beat and frame >= beat:
@@ -70,30 +62,26 @@ func _process(delta: float) -> void:
 	game.theme_heading.visible = frame < 29 or frame >= 76
 	var lift := smoothstep(9.,21.,frame) * (1.-smoothstep(66.,85.,frame))
 	var pulse := sin(PI * clampf((frame-28)/12.,0.,1.))
-	card.scale = Vector2.ONE * (1. + .085*lift + .042*pulse)
-	card.rotation = .026*sin(frame*1.8) if frame > 15 and frame < 28 else 0.
-	cover.queue_redraw()
-	queue_redraw()
+	ring.shade = smoothstep(9.,21.,frame) * (1.-smoothstep(61.,85.,frame))
+	ring.boost = 1. + .05*lift + .042*pulse
+	ring.tilt = .026*sin(frame*1.8) if frame > 15 and frame < 28 else 0.
+	ring.queue_redraw()
 	sparks.queue_redraw()
-
-func _draw() -> void:
-	var shade := smoothstep(9.,21.,frame) * (1.-smoothstep(61.,85.,frame))
-	draw_rect(Rect2(Vector2.ZERO,size),Color(.045,.025,.09,.55*shade))
 
 func draw_sparks() -> void:
 	var age := (frame-28)/30.
 	if age < 0: return
-	var center := sparks.get_global_transform().affine_inverse() * (card.get_global_transform() * card.pivot_offset)
+	var center: Vector2 = sparks.get_global_transform().affine_inverse() * (ring.get_global_transform() * ring.picture(ring.front()).get_center())
 	var tint: Color = game.THEME_COL[key]
 	if age < .36:
 		var glow := tint.lerp(Color.WHITE,.68)
 		glow.a = .22*(1.-age/.36)
-		sparks.draw_rect(Rect2(center-Vector2(76,51),Vector2(152,102)),glow)
+		sparks.draw_rect(Rect2(center-Vector2(136,64),Vector2(272,128)),glow)
 	for i in (56 if key == "mix" else 40):
 		var t := age - (i%4)*.06
 		if t < 0 or t > 1: continue
 		var side := 1 if i%2 else -1
-		var p := center + Vector2(side*(35+t*(12+(i*47)%25)),6-t*(124+i*79%95)*(1.-t))
+		var p: Vector2 = center + Vector2(side*(70+t*(24+(i*47)%50)),6-t*(124+i*79%95)*(1.-t))
 		var col := Color(COLORS[key][i%4],1.-smoothstep(.45,.98,t))
 		if key == "lava":
 			p.y = center.y + 12 - t*(40+i%7*5)

@@ -1,4 +1,4 @@
-# Linux: XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 30 --script tests/mode_entry_test.gd
+# Linux: XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 30 --script tests/mode_entry_test.gd -- --lang=ko
 extends SceneTree
 
 const ChallengePanel = preload("res://challenge_panel.gd")
@@ -43,6 +43,19 @@ func run() -> void:
 	game.show_screen("themes")
 	game.show_screen("modes")
 	assert(game.mode_entry == null)
+	# 네 모드 모두 물음표가 있고, 잠긴 모드에서도 설명만 열림 (봤다는 표시는 안 남음)
+	assert(cards.size() == 4)
+	for card in cards:
+		var marks: Array = card.find_children("*","Button",true,false).filter(func(b): return b.text == "?")
+		assert(marks.size() == 1 and marks[0].size.x <= 14 and marks[0].size.y <= 14)
+		# 글자 왼쪽 아래 20칸을 눌러도 물음표가 받고, 누르는 자리가 카드 밖으로 나가지 않음
+		var hit: Vector2 = marks[0].size + Vector2(-26,14)
+		assert(marks[0]._has_point(hit) and not marks[0]._has_point(marks[0].size + Vector2(4,0)))
+		assert(card.find_children("*","Button",true,false).size() == 2)   # 물음표와 입장 단추뿐
+		marks[0].pressed.emit()
+		assert(game.modal.visible and game.popup.lines.size() == 4 and game.popup.buttons[0].text == "확인")
+		game.popup.buttons[0].pressed.emit()
+		assert(not game.modal.visible and game.mode_briefed.is_empty() and game.screen == "modes")
 	for idx in 2:
 		game.begin_mode_entry()
 		for i in 3: await process_frame
@@ -62,7 +75,7 @@ func run() -> void:
 		var action: Button
 		for b in cards[idx].find_children("*","Button",true,false):
 			if b.text == "?": help_button = b
-			elif b.text != "": action = b
+			else: action = b
 		help_button.pressed.emit()
 		assert(game.modal.visible and game.popup.buttons[0].text == "확인")
 		var guide = game.popup

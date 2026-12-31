@@ -3,6 +3,7 @@ extends "res://popup_panel.gd"
 const KING = preload("res://art/title/cascade.png")
 var stage_mode: bool
 var arena_mode: bool
+var daily_mode: bool
 var caption_font: Font
 var rise := 10
 var hint_cost: int
@@ -10,16 +11,19 @@ var hint_cost: int
 func present(game, key_name: String, rules: Array, first: bool, confirm: Callable) -> void:
 	var stage := key_name == "stage"
 	arena_mode = key_name == "arena"
+	daily_mode = key_name == "daily"
 	stage_mode = stage
 	hint_cost = game.STAGE_HINT_STARS
 	font = game.font_bold
 	caption_font = game.caption_font
 	heading = "스테이지 모드" if stage else "도전 모드"
 	if arena_mode: heading = "메이트 아레나"
+	if daily_mode: heading = "위클리 메이트"
 	lines = PackedStringArray(rules)
-	if not stage and not arena_mode: lines[2] = tr(lines[2]) % game.COST
+	if key_name == "challenge": lines[2] = tr(lines[2]) % game.COST
 	var symbols := ["star","star","star","book"] if stage else ["king","heart","coin2","star_dare"]
 	if arena_mode: symbols = ["play","star","book","gear"]
+	if daily_mode: symbols = ["flag","star","coin2","trophy"]
 	for key in symbols:
 		icons.append(game.icon_tex(key))
 	custom_minimum_size = Vector2(376,240)
@@ -90,6 +94,9 @@ func _draw() -> void:
 	if arena_mode:
 		trim = "86eaca"
 		cloth = "21564f"
+	if daily_mode:
+		trim = "b9a8ff"
+		cloth = "3d3478"
 	bevel(15,43,346,138,"221824",3)
 	box(21,43,84,104,trim)
 	box(23,43,80,102,cloth)
@@ -98,14 +105,14 @@ func _draw() -> void:
 		box(21+i*6,146+i*2,84-i*12,3,trim)
 		box(23+i*6,144+i*2,80-i*12,3,cloth)
 	draw_guide_king()
-	if arena_mode:
+	if arena_mode or daily_mode:
 		for i in lines.size():
 			var cy := 60 + i * 34
-			if i: box(118,cy-17,232,1,"435054")
+			if i: box(118,cy-17,232,1,"435054" if arena_mode else "453f66")
 			if row == i:
 				draw_rect(Rect2(112,cy-16,244,32),Color(trim,0.13))
 				box(112,cy-13,2,26,trim)
-			bevel(118,cy-9,18,18,"70bca9" if i==1 else "263b3a",2)
+			bevel(118,cy-9,18,18,"2f2a4d" if daily_mode else ("70bca9" if i==1 else "263b3a"),2)
 			draw_texture(icons[i],(Vector2(127,cy)-icons[i].get_size()*.5).floor())
 			draw_string(caption_font,Vector2(142,cy+4),tr(lines[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff0cd"))
 		return

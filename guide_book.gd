@@ -2,7 +2,9 @@ extends "res://domino_icon.gd"
 
 const Art = preload("res://menu_art.gd")
 const TABS = ["조작","모드","속성","기물","지형","유물"]
-const FRAMES = {fire=70, water=54, elec=61, plain=64, steam=64, shock=55, weak=60, pawn=58, bishop=63, knight=63, rook=67}
+const FRAMES = {fire=71, water=56, elec=62, plain=66, steam=65, shock=57, weak=62, pawn=60, bishop=64, knight=64, rook=67}
+const LEFT := 162      # 목록 "-" 표시가 놓이는 곳
+const RIGHT := 436     # 글이 넘으면 안 되는 오른쪽 끝
 const GROUPS = [
 	["첫 연쇄","배치와 회수","도미노 종류","맞는 방향","시점 조작"],
 	["스테이지","별 세 개","막혔을 때","도전 모드","코인과 힌트","도전 별","점수 계산"],
@@ -17,19 +19,21 @@ const CLIPS = [
 ]
 const NOTES = [
 	["장작을 태워 주변 말까지 공격","불 연쇄는 용암을 통과"],
-	["살아남은 일반 말을 한 칸 밀고","지나간 자리에 물길 생성"],
-	["이어진 전선과 젖은 칸을 따라","한 번에 여러 대상 공격"],
+	["살아남은 일반 말을 한 칸 밀기","지나간 자리에 물길 생성"],
+	["이어진 전선과 젖은 칸을 따라 이동","한 번에 여러 대상 공격"],
 	["앞에서 받은 속성을 그대로 전달","불 다음에 놓으면 불 연쇄 유지"],
 	["불과 물이 만나면 증기 발생","두 속성이 사라지고 무속성으로 진행"],
-	["물 연쇄가 전기 도미노에 닿으면","젖은 길 주변의 말도 감전"],
-	["일반 말과 같은 속성은 피해 0","물로 불, 전기로 물, 불로 전기 공격 시 피해 2"]
+	["물 연쇄가 전기 도미노에 닿으면 발생","젖은 길 주변의 말까지 감전"],
+	["같은 속성으로 공격하면 피해 0","약점: 물→불, 전기→물, 불→전기 피해 2"]
 ]
 const PIECE_NOTES = [
 	["맞은 방향으로 한 칸 타격","고정 일자 도미노는 반대쪽에서도 밀기 가능"],
-	["쓰러지며 두 조각으로 분리","맞은 방향에서 좌우 45도씩 갈라져 타격"],
-	["L자 끝의 두 칸을 동시에 타격","말을 꾹 누르고 공격이 오는 쪽으로 끌어 확인"],
-	["맞은 방향으로 미끄러져 첫 대상 타격","벽이나 구멍, 액체 앞에서 정지"]
+	["쓰러지며 두 조각으로 분리","맞은 방향의 좌우 45도로 갈라져 타격"],
+	["L자 끝의 두 칸을 동시에 타격","말을 꾹 누른 채 끌면 타격 칸 확인"],
+	["맞은 방향으로 미끄러져 첫 대상 타격","벽, 구멍, 액체 앞에서 정지"]
 ]
+const ROYAL_NOTES = ["보스의 색은 약점 속성","쓰러져도 추가 타격 없음","말을 꾹 눌러 약점과 면역 확인"]
+const FIRST_STEPS = [["고르기","아래 보관함에서 도미노 선택"],["놓기","금색 시작 칸부터 빈칸 잇기"],["밀기","오른쪽 아래 밀기 버튼 누르기"]]
 const SETS = [["fire","pearl","shock"],["feather","shield","twin"],["coin","gear","bounty"],["hourglass","book","lucky"]]
 var game
 var tab := 0
@@ -148,25 +152,60 @@ func _draw():
 		bevel(172,52,246,126,"945039",3)
 		draw_texture_rect_region(clip,Rect2(175,55,240,120),Rect2(frame%8*240,frame/8*120,240,120))
 		var notes:Array=NOTES[page] if tab==2 else PIECE_NOTES[page]
-		txt(295,202,notes[0],"ffda87",12)
-		txt(295,224,notes[1],"fff0d3",12)
+		for i in notes.size(): item(202+i*22,notes[i])
+		return
+	var words:=text_page(tab,page,game.get_script().get_script_constant_map())
+	if words: lines(words[0],words[1])
 	elif tab==0: controls()
-	elif tab==1: modes()
+	elif tab==1: stars()
 	elif tab==3: royalty()
-	elif tab==4: terrain()
-	elif tab==5: relics()
+	else: relics()
+
+# 목록 한 줄: 금색 "-" 다음에 글. 글이 [이름, 설명]이면 이름을 금색으로 앞에 세움
+func item(y:int,entry,body_x:=0):
+	box(LEFT,y-5,6,2,"ffca51")
+	if entry is Array:
+		draw_string(font,Vector2(LEFT+13,y),tr(entry[0]),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffcf6b"))
+		draw_string(font,Vector2(body_x,y),tr(entry[1]),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
+	else:
+		draw_string(font,Vector2(LEFT+13,y),tr(entry),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
+
+# 이름 칸은 가장 긴 이름에 맞춰서 설명 시작점을 한 줄로 맞춤
+static func body_left(face:Font,rows:Array) -> int:
+	var wide:=0.0
+	for entry in rows:
+		if entry is Array: wide=maxf(wide,face.get_string_size(Rules.tl(entry[0]),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x)
+	return LEFT+13+ceili(wide)+12
+
+func bullets(rows:Array,top:int,step:int):
+	var x:=body_left(font,rows)
+	for i in rows.size(): item(top+i*step,rows[i],x)
 
 func lines(title:String,rows:Array):
-	txt(295,73,title,"ffda87",14)
-	box(162,87,267,1,"674031")
-	for i in rows.size():
-		var y:=110+i*33
-		if i: box(162,y-18,267,1,"49303a")
-		txt(295,y,rows[i],"fff0d3",12)
+	txt(295,69,title,"ffda87",14)
+	box(LEFT,80,RIGHT-LEFT,1,"674031")
+	var step:=mini(32,int(148/rows.size()))
+	bullets(rows,86+int(step/2)+4,step)
 
-func row(y:int,label:String,body:String):
-	txt(200,y,label,"ffcf6b",12)
-	draw_string(font,Vector2(248,y),tr(body),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
+# 글로만 된 쪽의 제목과 목록. K = main.gd 상수 (값이 바뀌면 글도 따라감)
+static func text_page(t:int,p:int,K:Dictionary) -> Array:
+	match [t,p]:
+		[0,1]: return ["배치와 회수",[["놓기","빈칸 누르기"],["방향 정하기","누른 채 원하는 쪽으로 끌기"],["방향 바꾸기","놓은 도미노 끌기"],["회수","놓은 도미노 다시 누르기"]]]
+		[0,3]: return ["도미노의 등을 밀기",["등 쪽 45도 안에서 맞으면 넘어짐","옆면을 맞으면 흔들리고 멈춤","고정 도미노는 회수와 회전 불가","빈틈을 이어 다음 도미노까지 연결"]]
+		[0,4]: return ["시점 조작",[["이동","두 손가락으로 끌기"],["확대","두 손가락 벌리기"],["회전","두 손가락 비틀기"],["위에서 보기","오른쪽 아래 바둑판 버튼"],["처음 시점","오른쪽 아래 화살표 버튼"],["PC","우클릭 끌기, 휠, C 키"]]]
+		[1,0]: return ["스테이지 모드",["튜토리얼부터 테마별 퍼즐 진행","모든 말을 쓰러뜨리면 클리어","테마의 마지막 보스 처치 시 다음 테마 개방","다시 하기 무료"]]
+		[1,2]: return ["스테이지에서 막혔을 때",[["힌트","메뉴에서 정답 칸 하나씩 확인"],["힌트 값",Rules.tl("첫 힌트 무료, 다음부터 도전 별 %d개") %K.STAGE_HINT_STARS],["빨간 테두리","힌트 칸에 잘못 놓은 도미노"],["건너뛰기",Rules.tl("%d번 실패하면 결과 화면에 등장") %K.STAGE_SKIP_FAILS]]]
+		[1,3]: return ["도전 모드",["무작위 8판 뒤 보스 등장","남은 말 하나마다 체력 1 감소","보스가 남으면 체력 3 감소, 같은 판 재도전","체력이 남으면 다음 도전 계속"]]
+		[1,4]: return ["코인 사용",[["처치","4기까지 1코인씩, 이후 2기당 1코인"],["전멸","2코인, 다음 판 무료 보상 1장"],["캡슐","한 판에서 뽑을수록 4~8코인"],["다시 하기",Rules.tl("%d코인") %K.RETRY_COST],["힌트",Rules.tl("%d코인") %K.HINT_COST]]]
+		[1,5]: return ["도전 별",[Rules.tl("%d단계 보스를 처치하면 1개") %K.BOSS_STAR_STAGE,"별이 붙은 말을 포함해 모두 처치하면 1개","한 도전에서 최대 2개","스테이지 힌트와 도미노 꾸미기에 사용"]]
+		[1,6]: return ["도전 점수",[["통과","200점"],["전멸","80점 추가"],["처치","1기당 10점"],["보스 격파","150점 추가"],["최고 연쇄","1개당 15점"],["남은 도미노","1개당 5점, 최대 10개"],["힌트","40점 감점"],["다시 하기","20점 감점"]]]
+		[4,0]: return ["구멍과 바위",["구멍 위에는 배치 불가","2칸 도미노로 구멍 건너기","바위에 부딪히면 연쇄 중단","나이트도 막힌 길은 통과 불가"]]
+		[4,1]: return ["물과 용암",["물 위에는 물 연쇄만 통과","용암 위에는 불 연쇄만 통과","물과 용암에 직접 배치 불가","연잎 위에는 도미노 배치 가능"]]
+		[4,2]: return ["장작과 전선",[["장작","불이 닿으면 이어진 장작으로 확산"],["장작 옆 말","함께 불 피해"],["전선","전기가 이어진 길 전체에 전파"],["젖은 칸","전선처럼 전기 전달"]]]
+		[4,3]: return ["버튼과 문",["버튼 위에 직접 배치 불가","도미노, 구슬, 룩으로 버튼 누르기","문이 열릴 때까지 잠깐의 시간 필요","열린 문은 2칸 도미노나 구슬로 통과"]]
+		[4,4]: return ["구슬과 반사벽",[["구슬","맞은 방향으로 굴러 첫 대상 타격"],["반사벽","곧게 온 구슬을 90도 회전"],["도미노","반사벽에 막혀 정지"]]]
+		[5,0]: return ["도전 모드 유물",[Rules.tl("캡슐에서 %d%% 확률로 한 장 등장") %K.RELIC_PERCENT,Rules.tl("미보유 유물만 등장, 최대 %d개") %K.RelicRules.LIMIT,"획득한 도전이 끝날 때까지 유지","메뉴에서 보유 유물을 눌러 효과 확인"]]
+	return []
 
 func controls():
 	if page==0:
@@ -184,12 +223,8 @@ func controls():
 			var x:=204+i*43
 			box(x-3,103,9,2,"ffdf84")
 			for j in 4:box(x+j,100+j,2,8-2*j,"ffdf84")
-		row(157,"고르기","아래 보관함에서 도미노 선택")
-		row(188,"놓기","금색 시작 칸부터 빈칸 잇기")
-		row(219,"밀기","오른쪽 아래 밀기 버튼 누르기")
-	elif page==1:
-		lines("배치와 회수",["빈칸을 누르면 선택한 도미노 배치","누른 채 끌면 그 방향으로 배치","놓은 도미노를 끌어 방향 변경","다시 누르면 보관함으로 회수"])
-	elif page==2:
+		bullets(FIRST_STEPS,159,30)
+	else:
 		for i in 3:
 			var x:=200+i*95
 			var kind:String=["n","big","split"][i]
@@ -199,56 +234,37 @@ func controls():
 				for k in 3:
 					var on:bool=[j==1 and k==1,j==1 and k==0,j!=1 and k==1][i]
 					box(x-22+j*15,136+15*k,13,13,"ffce54" if on else ("fff1d3" if k==2 and j==1 else "514554"))
-		txt(295,205,"흰 칸에서 위로 넘어질 때","fff0d3",12)
-		txt(295,225,"금색 칸이 타격 위치","ffda87",12)
-	elif page==3:
-		lines("도미노의 등을 밀기",["진행 방향 차이가 45도 이하면 연쇄","옆면을 맞으면 흔들리고 멈춤","고정 도미노는 회수와 회전 불가","빈틈을 이어 다음 도미노까지 연결"])
-	else:
-		lines("시점 조작",["두 손가락으로 이동 · 확대 · 회전","오른쪽 아래에서 위쪽 시점으로 전환","초기화 버튼으로 처음 시점 복귀","PC  우클릭 드래그 · 휠 확대 · C 복귀"])
+		for i in 2:
+			box(LEFT+22,196+i*21,12,12,["fff1d3","ffce54"][i])
+			draw_string(font,Vector2(LEFT+44,206+i*21),tr(["도미노를 놓은 칸, 위쪽으로 넘어질 때","타격하는 칸"][i]),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
 
-func modes():
-	match page:
-		0: lines("스테이지 모드",["튜토리얼부터 테마별 퍼즐 진행","모든 말을 쓰러뜨리면 클리어","테마의 마지막 보스 처치 시 다음 테마 개방","다시 하기 무료"])
-		1:
-			for i in 3:
-				var y:=80+i*49
-				icon("star",180,y-4)
-				draw_string(font,Vector2(207,y),tr(["모든 말 처치","첫 시도에 클리어","목표 개수 이내로 클리어"][i]),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0ce"))
-			txt(295,222,"다시 도전해도 획득한 별은 유지","ffda87",12)
-		2: lines("스테이지에서 막혔을 때",["메뉴의 힌트로 정답 칸 하나씩 확인",tr("첫 힌트 무료 · 다음부터 도전 별 %d개") %game.STAGE_HINT_STARS,"틀리게 놓은 힌트 칸은 빨간 테두리",tr("%d번 실패하면 결과 화면에서 건너뛰기") %game.STAGE_SKIP_FAILS])
-		3: lines("도전 모드",["무작위 8판 뒤 보스 등장","남은 말마다 체력 1 감소 · 보스는 3","보스가 살아남으면 같은 판에 재도전","체력이 남으면 다음 도전 계속"])
-		4: lines("코인 사용",["첫 4기는 1기당 1코인 · 이후 2기당 1코인","전멸 +2코인 · 다음 판 무료 보상 1장","판마다 캡슐 4→5→6→7→8코인",tr("다시 하기 %d코인  ·  힌트 %d코인") %[game.RETRY_COST,game.HINT_COST]])
-		5: lines("도전 별",[tr("%d단계 보스를 처치하면 1개") %game.BOSS_STAR_STAGE,"별이 붙은 말을 포함해 모두 처치하면 1개","한 도전에서 최대 2개","스테이지 힌트와 도미노 꾸미기에 사용"])
-		6: lines("도전 점수",["통과 200점 · 전멸 추가 80점","처치 10점 · 보스 격파 추가 150점","최고 연쇄 ×15 · 남은 패 ×5 (최대 10개)","힌트 -40점 · 다시 하기 -20점"])
+func stars():
+	txt(295,69,"별 세 개","ffda87",14)
+	box(LEFT,80,RIGHT-LEFT,1,"674031")
+	for i in 3:
+		var y:=108+i*36
+		icon("star",178,y-4)
+		draw_string(font,Vector2(200,y),tr(["모든 말 처치","첫 시도에 클리어","목표 개수 이내로 클리어"][i]),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0ce"))
+	item(222,"다시 도전해도 획득한 별은 유지")
 
 func royalty():
 	for i in 2:
 		var x:=229+i*132
+		bevel(x-34,53,68,78,"80708a",3)   # 킹의 검은 십자가가 어두운 바탕에 묻히지 않게
 		picture("queen_none" if i==0 else "king_none",x,128,70)
 		txt(x,151,"퀸 · 중간보스" if i==0 else "킹 · 최종보스","ffda87",12)
-	txt(295,181,"보스의 색은 약점 속성","fff0d3",12)
-	txt(295,202,"쓰러져도 추가 타격 없음","fff0d3",12)
-	txt(295,224,"말을 꾹 눌러 약점과 면역 확인","99dfcf",12)
+	bullets(ROYAL_NOTES,180,22)
 
-func terrain():
-	var entries:Array=[
-		["구멍과 바위","구멍 위에는 배치 불가","2칸 도미노로 구멍 건너기","바위에 부딪히면 연쇄 중단","나이트도 막힌 길은 통과 불가"],
-		["물과 용암","물 위에는 물 연쇄만 통과","용암 위에는 불 연쇄만 통과","물과 용암에 직접 배치 불가","연잎 위에는 도미노 배치 가능"],
-		["장작과 전선","불이 닿으면 붙어 있는 장작으로 확산","주변 말에도 불 피해","전선에 전기가 닿으면 연결된 길에 전파","젖은 칸도 전기 전달"],
-		["버튼과 문","버튼 위에 직접 배치 불가","도미노로 치거나 구슬과 룩으로 누르기","문이 열릴 때까지 잠깐의 시간 필요","열린 문은 2칸 도미노나 구슬로 통과"],
-		["구슬과 반사벽","구슬을 치면 맞은 방향으로 이동","처음 닿은 대상을 치고 정지","반사벽에 직선으로 닿으면 90도 회전","도미노는 반사벽에서 정지"]][page]
-	lines(entries[0],entries.slice(1))
+# 두 줄짜리 유물 설명을 한 줄로. 조건과 효과가 따로인 것은 쉼표로 나눔
+static func relic_line(effect:String,key:String) -> String:
+	return effect.replace("\n",", " if key in ["pearl","feather","shield","gear","bounty"] else " ")
 
 func relics():
-	if not page:
-		lines("도전 모드 유물",[tr("캡슐에서 %d%% 확률로 한 장 등장") %game.RELIC_PERCENT,tr("미보유 유물만 등장 · 최대 %d개") %game.RelicRules.LIMIT,"획득한 도전이 끝날 때까지 유지","메뉴에서 보유 유물을 눌러 효과 확인"])
-		return
 	for i in 3:
 		var key:String=SETS[page-1][i]
 		var y:=53+i*61
 		if i: box(158,y-5,275,1,"60393a")
 		draw_texture_rect(game.charm(key),Rect2(162,y+8,36,36),false)
-		draw_string(font,Vector2(211,y+14),tr(Rules.RELICS[key].n),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffda87"))
-		var parts:PackedStringArray=tr(game.RELIC_EFFECT[key]).split("\n")
-		for j in parts.size():
-			draw_string(font,Vector2(211,y+31+15*j),parts[j],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
+		draw_string(font,Vector2(211,y+20),tr(Rules.RELICS[key].n),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffda87"))
+		box(211,y+33,6,2,"ffca51")
+		draw_string(font,Vector2(224,y+38),relic_line(tr(game.RELIC_EFFECT[key]),key),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff0d3"))
