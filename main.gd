@@ -2745,6 +2745,12 @@ var note_pic: Control      # 안내 칸 위쪽의 땅 그림 (회전판과 같�
 var map_frame: Control
 var map_slot: Control
 var note_frame: Control
+# 테마에 들어갈 때 스테이지 칸이 1번부터 도미노처럼 차례로 눕는 연출
+const TILE_GAP := 32.0     # 다음 칸이 넘어지기까지 (밀리초)
+const TILE_FALL := 170.0   # 칸 하나가 넘어지는 시간
+var tiles_t := INF         # 흐른 시간. INF = 다 누움(평소), 0 = 아직 시작 전
+var tiles_go := false
+var tile_parts: Array = [] # [칸 번호, 그림, 판 위 자리, 부모 자리]
 func draw_note_pic() -> void:
 	var k := Rules.THEME_ORDER.find(cur_theme)
 	if k >= 0: note_pic.draw_texture_rect_region(ThemeRing.SHEET,Rect2(Vector2.ZERO,note_pic.size),ThemeRing.cell(k,theme_frame))
@@ -2758,7 +2764,48 @@ func grow_map(q: float) -> void:
 # 땅을 고르면 화면을 덮지 않고 그 땅으로 다가가 지도가 나타남
 func enter_levels(from: Rect2, gate: Control = null) -> void:
 	show_screen("levels")
+	tiles_t = 0.
+	pose_tiles()
 	start_theme_entry(from, false, gate)
+
+# k번 칸의 지금 모양. 앞 칸 쪽 모서리를 축으로 섰다가 가는 방향으로 눕는다
+func tile_shape(k: int) -> Transform2D:
+	var u := clampf((tiles_t - k * TILE_GAP) / TILE_FALL, 0., 1.)
+	if u >= 1.: return Transform2D.IDENTITY
+	var way: Vector2 = lv_pos[k] - lv_pos[k - 1] if k > 0 else Vector2.RIGHT
+	var side := absf(way.x) >= absf(way.y)
+	var dir := Vector2(signf(way.x), 0) if side else Vector2(0, signf(way.y))
+	var flat := lerpf(.1, 1., pow(u / .7, 2.)) if u < .7 else 1. + .07 * sin((u - .7) / .3 * PI)
+	var tall := lerpf(1.14, 1., minf(u / .7, 1.))
+	var grow := Vector2(flat, tall) if side else Vector2(tall, flat)
+	var hinge: Vector2 = lv_pos[k] - dir * 26.
+	return Transform2D(0., grow, 0., hinge - hinge * grow)
+
+func tile_shown(k: int) -> bool:
+	return tiles_t > k * TILE_GAP
+
+func pose_tiles() -> void:
+	for part in tile_parts:
+		if not is_instance_valid(part[1]): continue
+		var shape := tile_shape(part[0])
+		part[1].visible = tile_shown(part[0])
+		part[1].scale = shape.get_scale()
+		part[1].position = shape * part[2] - part[3]
+	lv_board.queue_redraw()
+
+func drop_tiles(delta: float) -> void:
+	var before := ceili(tiles_t / TILE_GAP)
+	tiles_t += minf(delta, .05) * 1000.
+	for k in range(before, mini(ceili(tiles_t / TILE_GAP), lv_pos.size())):
+		if k % 2 == 0: sfx.play("domino", -17., 1.15 + k * .02)
+	if tiles_t >= (lv_pos.size() - 1) * TILE_GAP + TILE_FALL: settle_tiles()
+	else: pose_tiles()
+
+# 연출을 끝내고 모든 칸을 제자리에
+func settle_tiles() -> void:
+	tiles_t = INF
+	tiles_go = false
+	pose_tiles()
 
 func start_theme_entry(from: Rect2, back: bool, gate: Control = null) -> void:
 	theme_entry = ThemeEntry.new()
@@ -2783,6 +2830,9 @@ func draw_level_note() -> void:
 		card.draw_string(font,Vector2(0,105+17*j),tr(LEVEL_TIPS[k][j]),HORIZONTAL_ALIGNMENT_CENTER,136,12,Color("fff1cc"))
 
 func refresh_levels() -> void:
+	tile_parts.clear()
+	tiles_t = INF
+	tiles_go = false
 	level_note.queue_redraw()
 	note_pic.queue_redraw()
 	for c in lv_board.get_children():
@@ -2848,6 +2898,7 @@ func refresh_levels() -> void:
 			num.size = b.size
 			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(num)
+		tile_parts.append([k, b.get_child(0), b.position + b.get_child(0).position, b.position])
 		if ok and m!=0:   # 칸 아래 별 세 개: 얻은 별은 금색, 아직 못 얻은 별은 빈 별
 			var bits := [1, 4, 2]
 			for j in 3:
@@ -2856,6 +2907,7 @@ func refresh_levels() -> void:
 				st.position = lv_pos[k] + Vector2(-23 + j * 16, 24)
 				st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				lv_board.add_child(st)
+				tile_parts.append([k, st, st.position, Vector2.ZERO])
 		var idx := i
 		var kk := k
 		b.pressed.connect(func():
@@ -3133,6 +3185,7 @@ func pond_scene():
 func roads():
 	var colors=REGIONS[cur_theme]
 	for k in range(1,lv_pos.size()):
+		if not tile_shown(k): break
 		var a:Vector2=lv_pos[k-1]
 		var b:Vector2=lv_pos[k]
 		var cleared_path = k<=lv_cur or lv_cur<0
@@ -3167,6 +3220,8 @@ func roads():
 				px(p.x-2,p.y-2,4,4,"ffda61" if cleared_path else "192931")
 			elif cur_theme=="pond": px(p.x-1,p.y-h/2+3,2,2,"543848")
 	for k in lv_pos.size():
+		if not tile_shown(k): break
+		lv_board.draw_set_transform_matrix(tile_shape(k))
 		var p:Vector2=lv_pos[k]
 		var done=k<lv_cur or lv_cur<0
 		var focus=k==lv_cur
@@ -3207,6 +3262,8 @@ func lv_draw() -> void:
 	if cur_theme=="pond": pond_scene()
 	else: landscape()
 	roads()
+	lv_board.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if tiles_t < INF: return   # 칸이 다 누운 뒤에 다음 판 화살표
 	if lv_cur >= lv_pos.size()-2 and cur_theme != "tutorial":
 		var p:Vector2 = lv_pos[lv_cur]
 		var py:float = p.y- (44 if lv_cur==lv_pos.size()-1 else 39) + roundf(sin(clock/270.0))
@@ -5074,6 +5131,7 @@ func rays_tex(c: Color) -> ImageTexture:
 func _process(delta: float) -> void:
 	stall_watch.tick(self)
 	clock += delta * 1000.0
+	if tiles_go: drop_tiles(delta)
 	tick_play_clock(delta)
 	if draft_due >= 0.0 and clock >= draft_due:
 		flush_drafts()

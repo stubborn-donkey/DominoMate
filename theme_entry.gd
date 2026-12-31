@@ -49,6 +49,8 @@ func finish() -> void:
 	game.levels_head.visible = game.screen == "levels"
 	game.title_sel.visible = game.screen == "levels"
 	game.grow_map(1.)
+	if back or game.screen != "levels": game.settle_tiles()
+	else: game.tiles_go = game.tiles_t < INF
 	if ready_frames >= 3: game.note_frame.position.x = note_x
 	if is_instance_valid(gate): gate.queue_free()
 	hide()
@@ -60,6 +62,7 @@ func _process(delta: float) -> void:
 	if ready_frames < 3: return   # 스테이지 화면의 칸 자리가 잡힌 뒤 시작
 	if ready_frames == 3: note_x = game.note_frame.position.x
 	t += minf(delta, .05) / (OUT if back else IN)
+	if not back and t >= .56: game.tiles_go = game.tiles_t < INF
 	if t >= 1.:
 		finish()
 		return
