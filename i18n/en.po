@@ -3343,3 +3343,21 @@ msgstr "Beyond the barriers: Fallen Palace"
 
 msgid "왕궁이 눈앞에 보였다."
 msgstr "The palace was in sight."
+
+msgid "스토리"
+msgstr "Story"
+
+msgid "첫 이야기"
+msgstr "The Beginning"
+
+msgid "엔딩"
+msgstr "The Ending"
+
+msgid "화면을 누르면 다시보기"
+msgstr "Tap the picture to replay"
+
+msgid "이전 테마 클리어 시 공개"
+msgstr "Clear the previous theme to unlock"
+
+msgid "마지막 스테이지 클리어 시 공개"
+msgstr "Clear the final stage to unlock"

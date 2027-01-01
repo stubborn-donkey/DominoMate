@@ -96,7 +96,8 @@ func check_slots() -> void:
 
 func check_widths() -> void:
 	var Guide = load("res://guide_book.gd")
-	for t in Guide.TABS: fits("가이드 탭", t, 60)
+	for t in Guide.TABS: fits("가이드 탭", t, Guide.TAB_W - 3, Guide.tab_px(font))
+	for t in ["화면을 누르면 다시보기", "이전 테마 클리어 시 공개", "마지막 스테이지 클리어 시 공개"]: fits("가이드 스토리", t, 280)
 	for i in Guide.GROUPS.size():
 		for j in Guide.GROUPS[i].size():
 			fits("가이드 항목", Guide.GROUPS[i][j], 57 if i == 2 and j < 4 else 116)

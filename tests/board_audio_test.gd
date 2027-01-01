@@ -74,9 +74,11 @@ func run():
 			await process_frame
 			if g.stage_result: break
 		assert(g.stage_result and g.stage_result.boss)
-		for frame in 60: await process_frame
+		for frame in 60:
+			await process_frame
+			if g.story: g.story.finish()   # 첫 클리어 영상은 건너뛰고 결과 소리 확인
 		assert(sound._last.has("boss_impact"))
-		assert(sound._last.has("crown_resolve") == (g.cur_theme != "mix"))
+		assert(sound._last.has("crown_resolve"))
 	g.queue_free()
 	await process_frame
 	print("PASS tutorial, chain, themes, mute, focus, menu, queen, king, palace")

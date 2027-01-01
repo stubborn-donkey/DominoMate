@@ -1018,6 +1018,15 @@ func play_story(key: String, after := Callable()) -> void:
 	ui_root.add_child(story)
 	story.begin(self,key,after)
 
+# 가이드의 스토리 갈래에서 다시 봄. 끝나면 보던 가이드가 그대로 보임
+func replay_story(key: String) -> void:
+	if story == null and story_open(key): play_story(key)
+
+func story_open(key: String) -> bool:
+	if key == "first": return true
+	if key == "ending": return cleared(Rules.LEVELS.size()-1)
+	return memories_seen.has(key)
+
 func play_gate(key: String) -> void:
 	gate_memory = StoryFilm.new()
 	ui_root.add_child(gate_memory)

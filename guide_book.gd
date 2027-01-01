@@ -1,7 +1,11 @@
 extends "res://domino_icon.gd"
 
 const Art = preload("res://menu_art.gd")
-const TABS = ["조작","모드","속성","기물","지형","유물"]
+const TABS = ["조작","모드","속성","기물","지형","유물","스토리"]
+const TAB_W := 54      # 윗줄 갈래 하나의 폭
+# 스토리 갈래의 영상 이름(intro/films, 장면 그림은 art/story). GROUPS 마지막 줄과 순서가 같음
+const STORIES := ["first","normal","pond","elec","lava","mix","ending"]
+const SCENES := [preload("res://art/story/first.png"),preload("res://art/story/normal.png"),preload("res://art/story/pond.png"),preload("res://art/story/elec.png"),preload("res://art/story/lava.png"),preload("res://art/story/mix.png"),preload("res://art/story/ending.png")]
 const FRAMES = {fire=71, water=56, elec=62, plain=66, steam=65, shock=57, weak=62, pawn=60, bishop=64, knight=64, rook=67}
 const LEFT := 162      # 목록 "-" 표시가 놓이는 곳
 const RIGHT := 436     # 글이 넘으면 안 되는 오른쪽 끝
@@ -11,7 +15,8 @@ const GROUPS = [
 	["불","물","전기","무속성","증기","감전","약점과 면역"],
 	["폰","비숍","나이트","룩","퀸과 킹"],
 	["구멍과 바위","물과 용암","석탄과 낙뢰 자국","버튼과 문","구슬과 반사벽"],
-	["획득과 보관","속성 강화","체력과 생존","코인 보너스","도전 지원"]
+	["획득과 보관","속성 강화","체력과 생존","코인 보너스","도전 지원"],
+	["첫 이야기","봉쇄된 성문","침수된 정원","낙뢰의 능선","불타는 협곡","빼앗긴 왕궁","엔딩"]
 ]
 const CLIPS = [
 	["fire","water","elec","plain","steam","shock","weak"],
@@ -40,6 +45,7 @@ var tab := 0
 var page := 0
 var tabs: Array[Button] = []
 var topics: Array[Button] = []
+var play_btn: Button
 var clip: Texture2D
 var frame := 0
 var clip_key := ""
@@ -53,8 +59,9 @@ func setup(owner_game):
 	custom_minimum_size=Vector2(460,254)
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	for i in TABS.size():
-		tabs.append(hit(TABS[i],Rect2(12+i*63,2,62,36),select.bind(i)))
+		tabs.append(hit(TABS[i],Rect2(12+i*TAB_W,2,TAB_W-1,36),select.bind(i)))
 	hit("닫기",Rect2(397,2,53,36),game.help.hide)
+	play_btn=hit("다시보기",Rect2(175,55,240,102),func(): game.replay_story(STORIES[page]))
 	for i in 7:
 		topics.append(hit("",Rect2(),select_page.bind(i)))
 	select(0)
@@ -96,6 +103,7 @@ func select_page(index:int):
 	clip=load("res://art/guide/"+clip_key+".png") if clip_key!="" else null
 	frame=0
 	elapsed=0
+	play_btn.visible=tab==6 and game.story_open(STORIES[page])
 	set_process(clip!=null)
 	queue_redraw()
 
@@ -112,6 +120,12 @@ func _process(delta):
 		frame=next
 		queue_redraw()
 
+# 윗줄 글자 크기: 영어는 길어서 한 단계 작게, 모두 같은 크기로
+static func tab_px(face:Font) -> int:
+	for t in TABS:
+		if face.get_string_size(Rules.tl(t),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x>TAB_W-6: return 10
+	return 12
+
 func picture(key:String,x:int,y:int,h:int):
 	if not art.has(key):
 		art[key]=load("res://art/pieces/"+key+".png")
@@ -126,11 +140,11 @@ func icon(key:String,x:int,y:int):
 func _draw():
 	Art.frame(self)
 	for i in tabs.size():
-		var x:=13+i*63
+		var x:=13+i*TAB_W
 		if tab==i:
-			bevel(x,8,60,25,"e4a435",2)
-			box(x+2,9,56,2,"ffe090")
-		txt(x+30,25,TABS[i],"311922" if tab==i else "ffe9c1",12)
+			bevel(x,8,TAB_W-3,25,"e4a435",2)
+			box(x+2,9,TAB_W-7,2,"ffe090")
+		txt(x+(TAB_W-3)/2,25,TABS[i],"311922" if tab==i else "ffe9c1",tab_px(font))
 	box(394,11,1,19,"aa6241")
 	txt(422,25,"닫기","fff0d3",12)
 	bevel(13,44,124,199,"281923",3)
@@ -159,7 +173,8 @@ func _draw():
 	elif tab==0: controls()
 	elif tab==1: stars()
 	elif tab==3: royalty()
-	else: relics()
+	elif tab==5: relics()
+	else: story()
 
 # 목록 한 줄: 금색 "-" 다음에 글. 글이 [이름, 설명]이면 이름을 금색으로 앞에 세움
 func item(y:int,entry,body_x:=0):
@@ -254,6 +269,17 @@ func royalty():
 		picture("queen_none" if i==0 else "king_none",x,128,70)
 		txt(x,151,"퀸 · 중간보스" if i==0 else "킹 · 최종보스","ffda87",12)
 	bullets(ROYAL_NOTES,180,22)
+
+func story():
+	var open:bool=play_btn.visible
+	bevel(172,52,246,108,"945039",3)
+	draw_texture_rect(SCENES[page],Rect2(175,55,240,102),false,Color.WHITE if open else Color(.16,.13,.2))
+	if open:
+		draw_circle(Vector2(295,106),19,Color(.1,.06,.12,.72))
+		for j in 9: box(289+j*2,97+j,2,19-j*2,"ffda76")
+	else: icon("lock",295,106)
+	txt(295,186,GROUPS[6][page],"ffda87" if open else "b7a3a5",14)
+	txt(295,212,"화면을 누르면 다시보기" if open else ("마지막 스테이지 클리어 시 공개" if page==6 else "이전 테마 클리어 시 공개"),"fff0d3",12)
 
 # 두 줄짜리 유물 설명을 한 줄로. 조건과 효과가 따로인 것은 쉼표로 나눔
 static func relic_line(effect:String,key:String) -> String:
