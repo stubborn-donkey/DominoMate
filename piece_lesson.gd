@@ -76,5 +76,5 @@ static func draw(g, prediction: Dictionary) -> void:
 			var tip := end + delta*.96
 			g.arrow(tail,tip,Color("24172e"),4.)
 			g.arrow(tail,tip,Color("85eedb"),2.)
-	g.guide_caption(step.text)
+	g.guide_caption(step.text,[p]+step.routes.map(func(route): return route.cell))
 	if step.ready: g.guide_push()

@@ -120,7 +120,7 @@ func render():
 			if f<258:
 				box(202,198,76,6,"1d1224")
 				mate(Vector2(240,202+3*smoothstep(218.,241.,f)),2.25,40 if f>227 and f<249 else 0)
-				line("저주를 피한 건 작은 메이트 하나뿐.",250,16,1.-smoothstep(246.,258.,f))
+				line("저주를 피한 건 미노킹뿐이었다.",250,16,1.-smoothstep(246.,258.,f))
 			else:
 				box(0,0,480,150,"120e208c")
 				floor_tiles(149)

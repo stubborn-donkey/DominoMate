@@ -102,7 +102,7 @@ var memories_seen := {}
 var cur_theme := "normal"  # 스테이지 고르기에서 보고 있는 테마
 var title_head: Label
 var flash_rect: ColorRect
-var flash_t := -1.0      # 하얗게 밝아지기 시작한 때
+var flash_t := -1.0      # 화면 전환 시작한 때
 var menu_yaw := 0.0
 var title_grid: HBoxContainer
 var lv_strip: Control
@@ -1017,6 +1017,7 @@ func open_first_level() -> void:
 
 
 func enter_stage(i: int, icon: Control = null) -> void:
+	mate_caption.message = ""
 	if boss_entry != null or story != null: return
 	if i == 0 and not story_seen and not cleared(i):
 		if icon: go(open_first_level, "piece")
@@ -1397,6 +1398,7 @@ func settle_board() -> void:
 	overlay.queue_redraw()
 
 func reset_stage() -> void:
+	mate_caption.message = ""
 	drop_draft()
 	hint_burst = null
 	finish_arrival()
@@ -2542,25 +2544,28 @@ func menu_camera(delta: float) -> void:
 	var bx := Vector3(cos(menu_yaw), 0, -sin(menu_yaw))
 	cam_man = {focus = Vector3(map.W / 2.0, 0.3, map.H / 2.0) - bx * shift, size = sz, yaw = menu_yaw, pitch = 38.0}
 
-func intro_done() -> void:
+func intro_done(natural := false) -> void:
 	if screen != "intro" or flash_t >= 0:
 		return
-	flash_t = clock
+	flash_rect.color = Color("#faf0ce00") if natural or intro_player.stream_position >= 3.55 else Color("#07040900")
+	flash_t = clock - (120.0 if natural else 0.0)
 
-# 하얗게 밝아졌다가(0.25초) 모드 고르기 화면이 나타나며 다시 맑아짐(0.6초)
+# 마지막 빛을 모드 선택 화면 위에서 걷어낸다.
 func update_flash() -> void:
+	if screen == "intro":
+		intro_box.get_node("SkipPrompt").modulate.a = 1.0 - smoothstep(2.88, 3.32, intro_player.stream_position)
 	if flash_t < 0:
 		flash_rect.visible = false
 		return
 	var q := clock - flash_t
 	flash_rect.visible = true
-	if q < 250.0:
-		flash_rect.color.a = q / 250.0
+	if q < 120.0:
+		flash_rect.color.a = q / 120.0
 	else:
 		if screen == "intro":
 			show_screen("modes")
-		flash_rect.color.a = maxf(0.0, 1.0 - (q - 250.0) / 600.0)
-		if q > 850.0:
+		flash_rect.color.a = maxf(0.0, 1.0 - (q - 120.0) / 600.0)
+		if q > 720.0:
 			flash_t = -1.0
 
 # 개발자 버튼: 게임 주인의 구글 계정으로 로그인했을 때만 처음 화면에 보임 (account.gd OWNER)
@@ -4419,7 +4424,7 @@ func build_title() -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	intro_box.add_child(frame)
 	intro_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	intro_player.finished.connect(intro_done)
+	intro_player.finished.connect(intro_done.bind(true))
 	# 상자 뚜껑이 열리는 동안 영상은 멈춰 있어 까맣게 비어 보였음 → 첫 장면 그림을 뒤에 깔아 둠
 	var first := TextureRect.new()
 	first.texture = preload("res://intro/first.png")
@@ -4433,6 +4438,7 @@ func build_title() -> void:
 		if (ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed:
 			intro_done())
 	var skip := shadow_label("탭하여 건너뛰기", Color("#fff1cc"))
+	skip.name = "SkipPrompt"
 	skip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	skip.add_theme_constant_override("outline_size", 3)
 	skip.add_theme_color_override("font_outline_color", Color("#18101d"))
@@ -4596,9 +4602,9 @@ func build_title() -> void:
 	foot.add_child(title_info)
 	lv_dots = shadow_label("", Color("#facb42"))
 	foot.add_child(lv_dots)
-	# 하얗게 밝아지는 막 (맨 위)
+	# 인트로 전환용 막 (맨 위)
 	flash_rect = ColorRect.new()
-	flash_rect.color = Color(1, 1, 1, 0)
+	flash_rect.color = Color("#07040900")
 	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash_rect.visible = false
@@ -5511,24 +5517,10 @@ func first_step() -> Dictionary:
 			return {cell=Vector2i(x,1), text=tr("도미노를 다음 칸 쪽으로 끌어 줘")}
 	return {cell=Vector2i(-1,-1), text=tr("이제 밀어 봐!")}
 
-func guide_caption(txt: String) -> void:
-	var w := ceilf(font_bold.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
-	var x := roundf((overlay.size.x-w)*.5+13)
-	# 위쪽 적의 체력과 안내 띠가 겹치면 여유가 큰 쪽으로 이동한다.
-	if map.has("mechanic"):
-		for e in map.enemies:
-			var top := board.to_screen(Vector3(e.x+.5,board.actor_height(e)+.08,e.y+.55))
-			if top.y > 42 or top.x < x-50 or top.x > x+w+24: continue
-			var left := floorf(top.x-w-26)
-			var right := ceilf(top.x+54)
-			if left>=78+edge_insets.x and (x-left<=right-x or right+w+12>overlay.size.x-edge_insets.y):
-				x=left
-			elif right+w+12<=overlay.size.x-edge_insets.y:
-				x=right
-	overlay.draw_rect(Rect2(x-38,4,w+49,30),Color("211729"))
-	overlay.draw_rect(Rect2(x-37,4,w+47,1),Color("d79c51"))
-	overlay.draw_texture_rect_region(preload("res://art/title/cascade.png"),Rect2(x-34,6,29,27),Rect2(152,25,29,27))
-	overlay.draw_string(font_bold,Vector2(x,25),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("fff2ce"))
+var mate_caption = preload("res://mate_caption.gd").new()
+
+func guide_caption(txt: String, cells: Array = []) -> void:
+	mate_caption.draw(self,txt,cells)
 
 func guide_push() -> void:
 	push_focus_frame = Engine.get_process_frames()   # 그림은 push_hint 가 PUSH 위에 그림 (아래 줄보다 위에 보이게)
@@ -5536,7 +5528,7 @@ func guide_push() -> void:
 func draw_first_guide() -> void:
 	var step := first_step()
 	var cell: Vector2i = step.cell
-	guide_caption(step.text)
+	guide_caption(step.text,[cell] if cell.x >= 0 else [])
 	if cell.x < 0:
 		guide_push()
 		return

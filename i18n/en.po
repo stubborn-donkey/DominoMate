@@ -2629,8 +2629,8 @@ msgstr "A curse fell upon the king."
 msgid "깨어난 말들이 판을 모두 차지했다."
 msgstr "The pieces awoke and took the whole board."
 
-msgid "저주를 피한 건 작은 메이트 하나뿐."
-msgstr "Only little Mate escaped the curse."
+msgid "저주를 피한 건 미노킹뿐이었다."
+msgstr "Only Mino King escaped the curse."
 
 msgid "「%s, 도미노로 체크메이트하자.」"
 msgstr "\"%s, let's checkmate with dominoes.\""
@@ -3166,3 +3166,102 @@ msgstr "Shows one correct spot"
 
 msgid "이동"
 msgstr "Move"
+
+msgid "한 왕국에 두 개의 왕관이 있었다."
+msgstr "Two crowns ruled one kingdom."
+
+msgid "「어째서 왕인 내가, 명령을 받아야 하지?」"
+msgstr "“Why must I, a king, take orders?”"
+
+msgid "그날 밤, 왕국은 주인을 잃었다."
+msgstr "That night, the kingdom lost its ruler."
+
+msgid "도미노 하나로는 꿈쩍도 하지 않았다."
+msgstr "One domino could not make it budge."
+
+msgid "하지만 그 힘이 이어지자…"
+msgstr "But when their strength combined…"
+
+msgid "왕관은 둘이었지만, 왕좌는 미노킹의 것이었다."
+msgstr "There were two crowns, but the throne belonged to Mino King."
+
+msgid "미노킹의 명령에 지친 킹은 체스 군단에 저주를 걸었다."
+msgstr "Tired of taking orders from Mino King, the King cursed the chess army."
+
+msgid "그날 밤, 킹은 군단을 이끌고 왕좌를 빼앗았다."
+msgstr "That night, the King led the army and seized the throne."
+
+msgid "미노킹에게 남은 건 흩어진 도미노뿐이었다."
+msgstr "All Mino King had left were scattered dominoes."
+
+msgid "「도미노를 네게 맡길게. 저 폰부터 쓰러뜨리자.」"
+msgstr "“The dominoes are yours. Let's take down that pawn first.”"
+
+msgid "A   군주"
+msgstr "A   Sovereign"
+
+msgid "B   고대의 도미노"
+msgstr "B   Ancient Domino"
+
+msgid "C   몰락한 군주"
+msgstr "C   Fallen Sovereign"
+
+msgid "두 종족은 하나의 왕국을 이루었다."
+msgstr "Two peoples formed one kingdom."
+
+msgid "두 왕관은 오랜 세월 그 균형을 지켜왔다."
+msgstr "For generations, two crowns kept the balance."
+
+msgid "「하나의 왕국에…」"
+msgstr "“One kingdom…”"
+
+msgid "「두 왕은 필요 없다.」"
+msgstr "“Needs no second king.”"
+
+msgid "체스킹은 체스 군단에 저주를 걸었다."
+msgstr "The Chess King cursed the chess army."
+
+msgid "그날 밤, 오랜 동맹은 무너졌다."
+msgstr "That night, an ancient alliance fell."
+
+msgid "「%s, 도미노를 네게 맡길게.」"
+msgstr "“%s, I'm trusting you with the dominoes.”"
+
+msgid "왕국에 다시 아침이 찾아왔다."
+msgstr "Morning returned to the kingdom."
+
+msgid "「이 왕국은 도미노와 체스 말 모두의 것이야.」"
+msgstr "“This kingdom belongs to dominoes and chess pieces alike.”"
+
+msgid "미노킹과 체스킹은 한 왕국을 함께 다스렸다."
+msgstr "Mino King and the Chess King ruled together."
+
+msgid "도미노와 체스 말은 오랫동안 이웃으로 살았다."
+msgstr "Dominoes and chess pieces lived side by side."
+
+msgid "그러나 체스킹은 왕좌를 독차지하고 싶었다."
+msgstr "But the Chess King wanted the throne for himself."
+
+msgid "미노킹  「첫 도미노는 네가 밀어 줘.」"
+msgstr "Mino King  “Give the first domino a push.”"
+
+msgid "체스킹이 쓰러지자 저주가 풀렸다."
+msgstr "The King fell, and the curse was broken."
+
+msgid "도미노와 체스 말은 다시 나란히 섰다."
+msgstr "Dominoes and chess pieces stood together again."
+
+msgid "미노킹  「모두 돌아왔구나.」"
+msgstr "Mino King  “You’re all home.”"
+
+msgid "왕좌를 되찾기 위해, 미노킹은 도미노를 불러 모았다."
+msgstr "Mino King rallied the dominoes to reclaim the throne."
+
+msgid "「이 전쟁의 첫 도미노는 네가 밀어 줘.」"
+msgstr "“Push the first domino of this war.”"
+
+msgid "「%s, 이 전쟁의 첫 도미노는 네가 밀어 줘.」"
+msgstr "“%s, push the first domino of this war.”"
+
+msgid "「이제야 한 판에 다 모였네.」"
+msgstr "“At last, we’re all on the same board.”"

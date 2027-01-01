@@ -98,7 +98,7 @@ static func draw(g, o: Dictionary) -> void:
 	var s := describe(g.map,o)
 	if s.text=="": return
 	var canvas: Control = g.overlay
-	g.guide_caption(s.text)
+	g.guide_caption(s.text,s.marks.keys()+s.track)
 	if s.ready: g.guide_push()
 	var pulse := sin(g.clock*.005)
 	for c in s.marks:
