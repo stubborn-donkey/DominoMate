@@ -128,7 +128,9 @@ func check_widths() -> void:
 	for t in ["통과한 판", "전멸 보너스", "적 처치", "보스 격파", "최고 연쇄", "남은 도미노", "힌트 사용", "다시 하기"]: fits("배점 줄", t, 80)
 	for t in ["스테이지 통과", "적 처치", "보너스", "힌트·재시도"]: fits("점수 줄", t, 96, 14)
 	for t in ["도달 단계", "최고 연쇄", "처치한 적", "모은 코인", "보스 격파", "다시 하기", "힌트 사용"]: fits("기록 줄", t, 78)
-	for k in Rules.TNAME: fits("테마 이름", Rules.TNAME[k], 60)
+	for k in Rules.TNAME:
+		fits("테마 이름", Rules.TNAME[k], 136)
+		fits("테마 약칭", Rules.TSHORT[k], 60)
 	var Editor = load("res://arena_editor.gd")
 	for t in Editor.TABS + ["되돌리기", "지우개"]: fits("맵 만들기 단추", t, 48 if t == "지우개" else 56)
 	fits("맵 만들기 단추", "나가기", 54)
@@ -144,7 +146,8 @@ func check_widths() -> void:
 	for t in ["퍼즐을 풀고\n별 모으기", "무작위 8판\n뒤 보스전", "서로 만든\n맵에 도전", "하루 한 판\n새로운 퍼즐"]:
 		for one in tr(t).split("\n"): fits("모드 소개", one, 94, 11)
 	for t in ["가로", "세로", "체력"]: fits("맵 만들기 숫자", t, 34, 11)
-	for t in ["노말", "연못", "공장", "용암", "왕궁"]: fits_icon("맵 만들기 테마", t, 47 if t == "공장" else 39)
+	for th in ["normal","pond","elec","lava","mix"]:
+		fits_icon("맵 만들기 테마", Rules.TSHORT[th], 47 if th == "elec" else 39)
 	fits("편집기 밀기", "밀어 보기", 86, 13)
 	fits("아레나 관리", "관리", 58)
 	fits("아레나 수량", tr("도미노 %d개 · 제작자 %d개로 성공") % [16,16], 178, 11)

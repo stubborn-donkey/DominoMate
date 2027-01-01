@@ -30,7 +30,7 @@ func run() -> void:
 	game.select_theme("normal")
 	assert(game.gate_memory and game.memories_seen.has("normal"))
 	assert(game.read_save().get_value("story","normal_gate",false))
-	for j in 180: await process_frame
+	for j in 210: await process_frame
 	assert(game.gate_memory==null and game.screen=="levels" and game.tr_t0<0)
 	game.show_screen("themes")
 	game.select_theme("normal")

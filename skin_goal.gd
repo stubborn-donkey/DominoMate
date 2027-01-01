@@ -20,7 +20,7 @@ func setup(stand, region, count, needed, collected, defeated, wallet, price, can
 	font = stand.font
 	title = stand.title
 	tint = stand.tint
-	theme_name = Rules.TNAME[region]
+	theme_name = Rules.TSHORT[region]
 	boss_name = Rules.LEVELS[Rules.theme_levels(region)[-1]].n
 	var element: String = stand.info.p.el
 	kill_label = tr("%s 처치") % tr(Rules.EL[element].n)

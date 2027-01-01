@@ -52,7 +52,7 @@ func run() -> void:
 	game.show_screen("levels")
 	game.stars.clear()
 	game.enter_stage(0,game.title)
-	for i in 450: await process_frame
+	for i in 1170: await process_frame
 	assert(game.story == null and game.phase == "place" and game.map.doms.is_empty())
 	assert(game.try_ms < 1800)
 	print("PASS story, skip, first steps, retry, re-entry, clock")

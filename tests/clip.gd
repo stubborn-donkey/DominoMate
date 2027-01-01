@@ -1,7 +1,7 @@
 # 가이드용 짧은 장면 찍기: 작은 맵을 만들어 정답대로 놓고 밀어요.
 # 실행: tests/make_guide_clips.sh fire  (240x120 장면을 8열로 이어 붙인 그림 한 장을 저장)
 # 판 전체와 말 머리까지 장면 안에 들어오게 카메라를 고정함
-# 맵 글자는 Rules.parse_level 과 같고, 지형은 ter 줄에 따로:  w 물  l 연잎  ~ 전선  u 물웅덩이  t 나무더미  v 용암
+# 맵 글자는 Rules.parse_level 과 같고, 지형은 ter 줄에 따로:  w 물  l 디딤돌  ~ 낙뢰 자국  u 물웅덩이  t 석탄 더미  v 용암
 # foes 로 말의 종류를 바꿀 수 있어요 (x,y 순서로 적힌 말 차례대로)
 extends Node
 

@@ -282,10 +282,7 @@ func _ready() -> void:
 				open_first_level.call_deferred()
 			if a.begins_with("--gate="):   # 시험용: 땅 입구 장면 틀기
 				cur_theme = a.substr(7)
-				var gm = preload("res://gate_memory.gd").new()
-				gate_memory = gm
-				ui_root.add_child(gm)
-				gm.begin.call_deferred(self)
+				play_gate.call_deferred(cur_theme)
 			if a.begins_with("--card="):   # 시험용: 새 도미노·보석 카드 띄우기
 				show_new_card.call_deferred(a.substr(7))
 			if a.begins_with("--theme="):   # 시험용: --screen=levels 앞에 두면 그 테마의 스테이지 고르기
@@ -1009,12 +1006,28 @@ var story: Control
 var story_seen := false
 var mode_briefed := {}
 
+const StoryFilm = preload("res://story_film.gd")
+
 func open_first_level() -> void:
 	story_seen = true
-	story = preload("res://last_move.gd").new()
-	ui_root.add_child(story)
-	story.begin(self)
+	if write_save() != OK: push_warning("Failed to persist prologue")
+	play_story("first", start_level.bind(0))
 
+func play_story(key: String, after := Callable()) -> void:
+	story = StoryFilm.new()
+	ui_root.add_child(story)
+	story.begin(self,key,after)
+
+func play_gate(key: String) -> void:
+	gate_memory = StoryFilm.new()
+	ui_root.add_child(gate_memory)
+	gate_memory.begin(self,key,func(): enter_levels(theme_ring.picture(theme_ring.front())))
+
+func clear_film(i: int) -> String:
+	if i == Rules.LEVELS.size()-1: return "ending"
+	var following := Rules.group_of(i+1)
+	if following == Rules.group_of(i) or memories_seen.has(following): return ""
+	return following
 
 func enter_stage(i: int, icon: Control = null) -> void:
 	mate_caption.message = ""
@@ -1546,9 +1559,9 @@ func click_cell(x: int, y: int, dir) -> void:
 	match c.t:
 		"hole": return deny(x, y, "구멍엔 세우기 불가, 2칸 도미노로 넘기")
 		"rock": return deny(x, y, "바위 위엔 세우기 불가")
-		"water": return deny(x, y, "물칸엔 세우기 불가, 연잎 위는 가능")
+		"water": return deny(x, y, "물칸엔 세우기 불가, 디딤돌 위는 가능")
 		"lava": return deny(x, y, "용암칸엔 세우기 불가, 불 연쇄만 건넘")
-		"wood": return deny(x, y, "나무더미엔 세우기 불가, 불이 닿으면 번짐")
+		"wood": return deny(x, y, "석탄 더미엔 세우기 불가, 불이 닿으면 번짐")
 		"mir": return deny(x, y, "반사벽엔 세우기 불가, 구슬만 튕김")
 		"door": return deny(x, y, "닫힌 문, 버튼이 눌리면 열림")
 		"sw": return deny(x, y, "버튼 위엔 세우기 불가, 쳐서 누르기")
@@ -1563,7 +1576,7 @@ func click_cell(x: int, y: int, dir) -> void:
 		return say("보관함에 남은 도미노 없음")
 	# 노말 테마: 속성 없는 1칸·2칸만 (2칸은 열린 문을 넘을 때 써요)
 	if mode != "arena" and map.get("theme", "") == "normal" and (p.k == "split" or p.el != ""):
-		return say("노말 테마는 흰색 도미노만 사용")
+		return say("봉쇄된 성문에서는 흰색 도미노만 사용")
 	if dir == null:
 		var ad = auto_dir(x, y)
 		if ad != null:
@@ -1835,6 +1848,9 @@ func coin_burst(now: float) -> void:
 			i += 1
 
 func end_stage() -> void:
+	if no_final and test_session:  # 가이드 촬영은 결과창과 기록이 필요 없다.
+		phase = "result"
+		return
 	stall_watch.mark(self,"settle")
 	if mode == "arena":
 		return arena.finish()
@@ -1970,12 +1986,15 @@ func open_stage_result(alive: Array, used: int, earned: int, first_clear := fals
 	stage_result = preload("res://stage_result.gd").new()
 	ui_root.add_child(stage_result)
 	stage_result.begin(self, alive, used, earned, result_beat)
-	if alive.is_empty() and level == Rules.theme_levels("mix")[-1]:
-		stage_result.start_ending(first_clear)
+	if alive.is_empty() and first_clear:
+		stage_result.film = clear_film(level)
+	elif alive.is_empty() and level == Rules.theme_levels("mix")[-1]:
+		stage_result.start_ending(false)
 
 func close_stage_result() -> void:
 	if stage_result == null:
 		return
+	if story is StoryFilm and story.key != "first": story.close()
 	stage_result.hide()
 	stage_result.queue_free()
 	stage_result = null
@@ -2106,6 +2125,9 @@ const NoticePanel = preload("res://popup_panel.gd")
 var popup: NoticePanel
 
 func back_pressed() -> void:
+	if story:
+		story.finish()
+		return
 	if popup is HintPrompt:
 		close_modal()
 		return
@@ -2271,6 +2293,7 @@ func load_save() -> void:
 	cards_seen.clear()
 	if cf.has_section("cards"):
 		for k in cf.get_section_keys("cards"): cards_seen[k] = true
+	story_seen = cf.get_value("story","prologue",false)
 	memories_seen.clear()
 	for th in Rules.THEME_ORDER:
 		if th == "tutorial": continue
@@ -2334,6 +2357,7 @@ func write_save() -> Error:
 		cf.set_value("best", k, best[k])
 	for k in lv_stats:
 		cf.set_value("stage_stats", Rules.level_id(k), lv_stats[k])
+	if story_seen: cf.set_value("story","prologue",true)
 	for th in memories_seen: cf.set_value("story", th + "_gate", true)
 	for k in cards_seen: cf.set_value("cards", k, true)
 	cf.set_value("meta", "layout", Cloud.LAYOUT)
@@ -2640,7 +2664,7 @@ func open_dev() -> void:
 		lv_stats.clear()
 		write_save()
 		dev_refresh_screen()
-		say("스테이지 기록 초기화, 튜토리얼 1부터"), r2)
+		say("스테이지 기록 초기화, 왕실 훈련장 1부터"), r2)
 	add_text("도미노 꾸미기", true)
 	var r3 := HBoxContainer.new()
 	modal_box.add_child(r3)
@@ -2726,7 +2750,7 @@ const LEVEL_TIPS := [
 	["먼저 밀 도미노를", "고르고 길을 이어 봐"],
 	["말이 쓰러질 방향도", "길의 일부야"],
 	["물 위를 건너려면", "물 연쇄가 필요해"],
-	["전선이 이어진 곳엔", "전기도 함께 흘러"],
+	["낙뢰 자국이 이어진 곳엔", "전기도 함께 흘러"],
 	["용암을 건널 땐", "불 연쇄를 이어 가"],
 	["왕에게 닿으려면", "세 속성을 활용해"],
 ]
@@ -2835,7 +2859,7 @@ func refresh_levels() -> void:
 	title_head.text = Rules.TNAME[cur_theme]
 	# 뱀 모양 길: 윗줄 왼→오, 아랫줄 오→왼 (끝 칸이 보스)
 	var n := ls.size()
-	# 칸 수: 튜토리얼 8, 노말·연못·공장·용암 13, 왕궁 11 (끝 두 칸은 중간보스·보스)
+	# 칸 수: 튜토리얼 8, 노말·연못·능선·용암 13, 왕궁 11 (끝 두 칸은 중간보스·보스)
 	match n:
 		8: lv_pos=[Vector2(62,44),Vector2(162,56),Vector2(262,42),Vector2(372,52),Vector2(380,142),Vector2(272,134),Vector2(165,146),Vector2(60,140)]
 		11: lv_pos=[Vector2(52,33),Vector2(118,48),Vector2(184,56),Vector2(250,48),Vector2(316,56),Vector2(386,36),Vector2(386,146),Vector2(305,138),Vector2(225,146),Vector2(135,147),Vector2(55,147)]
@@ -3005,15 +3029,6 @@ func evergreen(x,y):
 			px(x-w,y-9-j*7-i*2,w*2,3,"203e39")
 			px(x-w,y-10-j*7-i*2,w+3,2,"72a548" if j<2 else "94b949")
 
-func cog(x,y,r):
-	for j in 8:
-		var a=clock*.0006+j*PI/4
-		px(x+cos(a)*r-3,y+sin(a)*r-3,6,6,"918075")
-	for i in [1.0,.84,.55,.24]:
-		var c= "323345" if i==1.0 or i==.55 else "ba894e"
-		lv_board.draw_circle(Vector2(x,y),r*i,Color(c))
-	px(x-2,y-2,4,4,"f6ca6b")
-
 func torch_at(x,y):
 	px(x-2,y-11,5,12,"402331")
 	px(x-5,y-14,10,5,"c28649")
@@ -3025,7 +3040,14 @@ func torch_at(x,y):
 func arch():
 	var palace=cur_theme=="mix"
 	var forge=cur_theme=="lava"
-	var metal=cur_theme=="elec"
+	if cur_theme=="elec":
+		for x in [19,91]:
+			for i in 19:
+				var w=3+i/2
+				px(x-w,77+i*4,w*2,4,"201d34")
+				px(x-w,77+i*4,w,4,"57516d")
+				px(x-w,77+i*4,2,4,"9097bd")
+		return
 	var stone="463141" if forge else ("645686" if palace else "66617a")
 	var trim="efbc62" if palace else ("c66232" if forge else "b7a797")
 	for x in [19,91]:
@@ -3035,10 +3057,7 @@ func arch():
 		for y in [90,135,145]:
 			px(x-11,y,22,5,"372434")
 			px(x-11,y,22,3,trim)
-		if metal:
-			px(x-6,80,12,9,"ffc031")
-			px(x-4,77,8,6,"a4fcff")
-		elif palace:
+		if palace:
 			for j in 5: px(x-10+j*2,85-j*3,20-j*4,3,trim)
 		elif forge: torch_at(x,90)
 		else:
@@ -3047,7 +3066,7 @@ func arch():
 	px(9,85,92,10,stone)
 	px(9,85,92,3,trim)
 	for x in [30,72]:
-		px(x,95,8,21,"b63243" if not metal else "d59732")
+		px(x,95,8,21,"b63243")
 		px(x,111,8,2,"ffd26b")
 	slab_px(55,89,22,16,"392038")
 	px(49,89,12,4,"ffc248")
@@ -3085,17 +3104,16 @@ func landscape():
 				pillar(x,106,20)
 				torch_at(x,84)
 		"elec":
-			for x in range(0,440,44):
-				for y in range(0,196,40):
-					px(x,y,42,38,pal[1])
-					px(x+3,y+3,2,2,"59637a")
-			for y in [9,99,189]:
-				px(0,y-4,440,9,"101827")
-				px(0,y-2,440,2,"a76537")
-				px(0,y+2,440,1,"ba8758")
-				for i in 5: px(fmod(i*93+clock*.075,440),y,11,2,"77e4f0")
-			for p in [[18,48,10],[161,107,10],[190,104,15],[333,92,12],[422,49,12],[266,178,8]]:
-				cog(p[0],p[1],p[2])
+			for layer in 2:
+				for i in 110:
+					var y=roundi((56+layer*32+sin(i*.19+layer)*23+cos(i*.37)*12+sin(i*1.8)*4)/3)*3
+					px(i*4,y,4,196-y,["45435f","28263e"][layer])
+					px(i*4,y,4,3,["676980","4b4c68"][layer])
+			for x in [85,273,398]:
+				for i in 18:
+					var bx=x-i*2+(14 if i>8 else 0)
+					px(bx,i*3,4,3,"ababd9")
+					if i==8: px(bx,i*3,16,3,"dbe2ff")
 		"lava":
 			for i in 85:
 				var x=(i*53)%440
@@ -3314,10 +3332,10 @@ const THEME_COL := {tutorial = Color("#a8dbc6"), normal = Color("#faf0ce"), pond
 
 # 제목 글자 크기: 뒤로 버튼과 별 개수 사이에 들어가는 가장 큰 크기
 func head_size(t: String) -> int:
-	for px in [23, 19]:
+	for px in [23, 19, 16, 14]:
 		if font_bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= 240:
 			return px
-	return 16
+	return 12
 
 func select_theme(th: String) -> void:
 	if gate_memory or theme_reveal or theme_entry or tr_t0 >= 0: return
@@ -3326,9 +3344,7 @@ func select_theme(th: String) -> void:
 		if th != "tutorial" and not memories_seen.has(th) and screen == "themes":
 			memories_seen[th] = true
 			if write_save() != OK: push_warning("Failed to persist gate memory")
-			gate_memory = preload("res://gate_memory.gd").new()
-			ui_root.add_child(gate_memory)
-			gate_memory.begin(self)
+			play_gate(th)
 			return
 		enter_levels(theme_ring.picture(theme_ring.front()))
 		sfx.play("domino", -8.)
@@ -5135,7 +5151,7 @@ func _process(delta: float) -> void:
 		lv_board.queue_redraw()
 	# 배경음악: 로고 화면엔 없음, 메뉴 화면은 메뉴 곡, 판 위에선 게임 곡
 	var ending: bool = stage_result != null and stage_result.in_ending()
-	sfx.music("" if story != null or ending or (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
+	sfx.music("" if story != null or gate_memory != null or ending or (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
 	var on_board := not title.visible and not play_away and not paused and story == null and boss_entry == null and not map.is_empty() and phase in ["place","anim"]
 	sfx.board_audio(map.get("decor",map.get("theme","")) if on_board else "", phase == "anim", delta)
 	if board.ambience:
@@ -5145,6 +5161,7 @@ func _process(delta: float) -> void:
 		if phase == "place" and map.doms.is_empty(): sfx.play("guide_light",-14.)
 	if map.is_empty():
 		return
+	if story != null: return
 	if stage_result != null:
 		stage_result.advance(delta)
 		return

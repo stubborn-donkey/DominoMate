@@ -103,7 +103,7 @@ func probe(placed: Array) -> Array:
 			if stand_ok(c.x, c.y, occ):
 				var dv := Vector2i(signi(c.x - e.x), signi(c.y - e.y))
 				fr.append([c.x, c.y, Rules.D8.find(dv)])
-	# 연쇄가 그은 선의 끝 칸 (물·용암 건너편, 전선, 물에 밀린 적 등)
+	# 연쇄가 그은 선의 끝 칸 (물·용암 건너편, 낙뢰 자국, 물에 밀린 적 등)
 	for ln in out.lines:
 		if ln.k != "go":
 			continue
@@ -118,7 +118,7 @@ func probe(placed: Array) -> Array:
 			var c := Vector2i(k % m.W + a.x, k / m.W + a.y)
 			if stand_ok(c.x, c.y, occ):
 				fr.append([c.x, c.y, Rules.D8.find(a)])
-	# 전기가 흐른 전선 칸 (위에 세운 도미노는 어느 방향이든 넘어짐)
+	# 전기가 흐른 낙뢰 자국 칸 (위에 세운 도미노는 어느 방향이든 넘어짐)
 	for k in s.zapped:
 		if stand_ok(k % m.W, k / m.W, occ):
 			fr.append([k % m.W, k / m.W, -1])

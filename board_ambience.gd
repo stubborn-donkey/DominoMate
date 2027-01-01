@@ -76,6 +76,11 @@ func advance(delta: float, idle: bool):
 		var p := stones[int(t/1.9)%stones.size()]
 		var u := fmod(t,1.9)/1.9
 		match theme:
+			"elec":
+				for j in 4:
+					var gust:=fmod(u+.071*j,1.)
+					var w:=.042*sin(gust*PI)
+					dot(p+Vector3(gust*1.38-.69,.17+.087*sin(5*gust+j),.38+.045*j),Vector3(w*1.35,w,w),Color("bdb2a2"))
 			"mix":
 				var h := .18*sin(PI*u)
 				if h>.02:
@@ -83,12 +88,7 @@ func advance(delta: float, idle: bool):
 						var a := TAU*j/8
 						var radius := h if j%2==0 else h*.71
 						dot(p+Vector3(radius*cos(a),.753,radius*sin(a)),Vector3(.066,.025,.066),Color("ffc34c") if j%2==0 else Color("fff2ae"))
-			"elec":
-				for j in 3:
-					var phase := fmod(u*2+j*.2,1.)
-					if phase < .46:
-						dot(p+Vector3((j-1)*.19,.708,0),Vector3(.072,.02,.36),Color("ffd05d"))
-			"tutorial","normal":
+			"tutorial":
 				for j in 3:
 					var a := fmod(u+j*.3,1.)
 					var w := .066*sin(a*PI)

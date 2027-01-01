@@ -36,6 +36,7 @@ var skip_btn: Button   # 여러 번 실패했을 때만 나옴
 var has_list := false
 const PalaceEnding = preload("res://palace_ending.gd")
 var ending: PalaceEnding
+var film := ""
 
 func start_ending(first_clear: bool) -> void:
 	if failed or not boss or target.is_empty():
@@ -192,6 +193,15 @@ static func star_time(i: int) -> float:
 	return 1.15 + i * 0.17
 
 func advance(delta: float) -> void:
+	if film != "" and t+delta >= .68:
+		var key := film
+		film = ""
+		t = .68
+		if key != "ending":
+			game.memories_seen[key] = true
+			if game.write_save() != OK: push_warning("Failed to persist transition")
+		game.play_story(key)
+		return
 	if ending != null:
 		ending.tick(delta)
 		if in_ending():
@@ -266,7 +276,7 @@ func advance(delta: float) -> void:
 		var move := smoothstep(0.,.64,t) if failed else slide
 		board.off.x = 110.0 * board.size / size.y * move
 	board.apply_camera(size)
-	# 연출이 끝나면 기본 판과 같은 최종 시각으로 문·스위치·탄 장작 상태를 유지한다.
+	# 연출이 끝나면 기본 판과 같은 최종 시각으로 문·스위치·탄 석탄 상태를 유지한다.
 	board.update_frame(beat if t < 3.5 else 1e9, t < 3.5, game.clock / 1000.0)
 	if failed and not inspecting:
 		counterattack(prev)

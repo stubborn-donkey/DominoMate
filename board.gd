@@ -33,8 +33,8 @@ var en_nodes := []       # m.enemies와 같은 순서의 적 그림
 var ball_nodes := []
 var terrain_pulses := {}
 var trail_nodes := []    # 속성 효과 (칸마다): 바닥 자국 + 움직이는 조각들
-var wood_nodes := {}     # 장작더미: 칸 → {parts, embers}
-var wood_burn := {}      # 장작더미: 칸 → 불붙은 때
+var wood_nodes := {}     # 검은 탄층: 칸 → {parts, embers}
+var wood_burn := {}      # 검은 탄층: 칸 → 불붙은 때
 var lava_bits := []      # 용암 칸에서 튀어 오르는 불똥
 var liquid_strips := []  # 물·용암 위에서 흘러가는 밝은 줄 (예전 방식, 지금은 안 씀)
 var start_surf := []     # 시작 칸 금판 윗면 (빛이 천천히 숨 쉼)
@@ -45,7 +45,7 @@ var sw_nodes := []       # 스위치 버튼: [누름돌, 원래 높이]
 var rune_nodes := []     # 버튼·문의 열쇠 구멍 빛 (눌리면 금빛)
 var _rune_m := {}
 var skin_eq := {}        # 속성별로 끼운 꾸밈 단계 (main 이 넣어 줌)
-var deco_v2 := false     # 시안: 새 구조물 모양 (바위·버튼·문·나무·전선·용암·물웅덩이·구멍)
+var deco_v2 := false     # 시안: 새 구조물 모양 (바위·버튼·문·나무·낙뢰 자국·용암·물웅덩이·구멍)
 var ghost: Node3D = null
 var sol_nodes := []
 var hint_nodes := {}
@@ -338,6 +338,55 @@ static func clear(n: Node) -> void:
 		c.queue_free()
 
 # ----- 바닥과 지형 (판이 바뀔 때마다 새로 만듦) -----
+func build_verge(region:String,w:int,h:int,stone:Color) -> void:
+	for side in [-1,1]:
+		var x:float=-.68 if side<0 else w+.68
+		match region:
+			"tutorial":
+				for y in [-.08,-.38]:
+					sbox(terrain,Vector3(.14,.14,h+.5),Vector3(x,y,h*.5),Color("805234"))
+				for j in range(0,h+1,2):
+					sbox(terrain,Vector3(.28,.91,.28),Vector3(x,-.27,j),stone)
+					sbox(terrain,Vector3(.31,.09,.31),Vector3(x,.2,j),Color("b6814b"))
+			"normal":
+				sbox(terrain,Vector3(.63,.47,h+.4),Vector3(x,-.48,h*.5),stone.darkened(.3))
+				# Gatehouse towers, iron bands and the Chess King's crest.
+				for z in [1.08,h-1.08]:
+					var post:=Vector3(x+.23*side,.02,z)
+					sbox(terrain,Vector3(.99,.94,1.24),post,Color("433b50"))
+					sbox(terrain,Vector3(1.06,.11,1.32),post+Vector3.UP*.46,Color("857984"))
+					for offset in [-.44,.44]:
+						sbox(terrain,Vector3(.98,.23,.32),post+Vector3(0,.62,offset),Color("655969"))
+					sbox(terrain,Vector3(.62,.04,.65),post+Vector3(0,.55,0),Color("892c40"))
+					box(terrain,Vector3(.29,.026,.29),post+Vector3(0,.58,.045),Color("d5a464"))
+					box(terrain,Vector3(.43,.026,.08),post+Vector3(0,.58,.207),Color("d5a464"))
+					for tooth in [-.17,0,.17]:
+						box(terrain,Vector3(.10,.026,.16),post+Vector3(tooth,.58,-.15),Color("d5a464"))
+				for j in h:
+					var chipped:bool=((j*7+side)%5)<2
+					sbox(terrain,Vector3(.57,.4,.91),Vector3(x,-.12,j+.5),stone)
+					if not chipped:
+						sbox(terrain,Vector3(.54,.36,.48),Vector3(x,.23,j+.5),Color("777083"))
+					else:
+						sbox(terrain,Vector3(.4,.27,.49),Vector3(x+side*.67,-.58,j+.35),stone.darkened(.27),j*.8)
+			"pond":
+				for j in h:
+					if (j+side)%4!=0:
+						sbox(terrain,Vector3(.18,.17,1.),Vector3(x,-.08,j+.5),Color("68807c"))
+					else:
+						sbox(terrain,Vector3(.49,.22,.87),Vector3(x+side*.65,-.69,j+.5),stone,.34*side)
+				for j in range(0,h+1,2):
+					sbox(terrain,Vector3(.39,.81,.39),Vector3(x,-.3,j),stone)
+					sbox(terrain,Vector3(.49,.11,.49),Vector3(x,.13,j),Color("819582"))
+					sbox(terrain,Vector3(.23,.04,.24),Vector3(x+.07,.2,j-.06),Color("516637"))
+			"mix":
+				for y in [-.21,.035]:
+					sbox(terrain,Vector3(.11,.105,h+.52),Vector3(x,y,h*.5),Color("bd8743"))
+				for j in [0,h*.5,h]:
+					sbox(terrain,Vector3(.47,.93,.47),Vector3(x,-.23,j),stone)
+					sbox(terrain,Vector3(.53,.12,.53),Vector3(x,.23,j),Color("cf994c"))
+					sbox(terrain,Vector3(.26,.15,.26),Vector3(x,.36,j),Color("8b3146"),PI/4)
+
 func build_terrain(map: Dictionary) -> void:
 	m = map
 	arrival_props.clear()
@@ -361,19 +410,57 @@ func build_terrain(map: Dictionary) -> void:
 	gp.size = Vector2(160, 160)
 	gm.mesh = gp
 	gm.position = Vector3(W / 2.0, -0.72, H / 2.0)
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_texture = stone_tex(stone_base(fl, true).darkened(0.45), 1, false, 3)
-	gmat.uv1_scale = Vector3(120, 120, 1)
-	gmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	gmat.roughness = 1.0
-	gm.material_override = gmat
+	var region:String=m.get("decor",m.get("theme","normal"))
+	if region in Rules.THEME_ORDER:
+		var depth_mat:=ShaderMaterial.new()
+		depth_mat.shader=preload("res://cliff_depth.gdshader")
+		depth_mat.set_shader_parameter("region",Rules.THEME_ORDER.find(region))
+		depth_mat.set_shader_parameter("half_board",Vector2(W,H)*.5)
+		gm.material_override=depth_mat
+	else:
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_texture = stone_tex(stone_base(fl, true).darkened(0.45), 1, false, 3)
+		gmat.uv1_scale = Vector3(120, 120, 1)
+		gmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		gmat.roughness = 1.0
+		gm.material_override = gmat
 	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	terrain.add_child(gm)
 	# 판 몸통 (돌 받침)
 	box(terrain, Vector3(W + 0.3, 0.6, H + 0.3), Vector3(W / 2.0, -0.42, H / 2.0), stone_base(fl, true).darkened(0.5))
 	box(terrain, Vector3(W + 0.5, 0.12, H + 0.5), Vector3(W / 2.0, -0.66, H / 2.0), stone_base(fl, true).darkened(0.65))
 	# 판 둘레 낮은 돌담: 칸마다 같은 크기 돌덩이를 가지런히, 네 모서리엔 조금 큰 기둥돌
+	if m.get("decor",m.get("theme",""))=="elec":
+		for side in [-1,1]:
+			var edge:float=-.76 if side<0 else W+.76
+			for row in H:
+				var depth:float=.32+.09*((row*7+side+3)%4)
+				sbox(terrain,Vector3(.74,depth,1.01),Vector3(edge,-.72+depth*.5,row+.5),Color("363347"),.08*sin(row*3.))
+			for row in [.58,H-.64]:
+				var post:=Vector3(edge,-.36,row)
+				sbox(terrain,Vector3(.57,.23,.58),post,Color("524c61"))
+				sbox(terrain,Vector3(.39,.81,.43),post+Vector3.UP*.46,Color("68647b")).rotation.z=.085*side
+				sbox(terrain,Vector3(.47,.075,.49),post+Vector3.UP*.72,Color("a28962"))
+				sbox(terrain,Vector3(.37,.12,.41),post+Vector3(.04,.9,0),Color("888095")).rotation.z=-.17*side
+	if m.get("decor",m.get("theme",""))=="lava":
+		for side in [-1,1]:
+			var edge:float=-.77 if side<0 else W+.77
+			box(terrain,Vector3(.55,.025,H+.44),Vector3(edge,-.34,H*.5),Color("b33b25"),true)
+			for j in range(H*2+1):
+				var v:=sin(j*32.7+side*4.2)
+				var h:=.39+.14*v
+				sbox(terrain,Vector3(.71+.17*v,h,.446),Vector3(edge+side*.08*v,-.56+h*.5,j*.5),Color("49343f") if j%3 else Color("362c3a"),.19*v)
+				if j%3==0:
+					sbox(terrain,Vector3(.36,.27,.4),Vector3(edge+side*.28,h-.52,j*.5),Color("302633"),v*.46)
 	var wall_c := stone_base(fl, false).darkened(0.1)
+	if region=="elec": wall_c=Color("555369")
+	elif region=="lava": wall_c=Color("53333b")
+	elif region=="tutorial": wall_c=Color("684436")
+	elif region=="normal": wall_c=Color("57526a")
+	elif region=="pond": wall_c=Color("456166")
+	elif region=="mix": wall_c=Color("503349")
+	if region in ["tutorial","normal","pond","mix"]:
+		build_verge(region,W,H,wall_c)
 	var wm := block_mat(wall_c)
 	for i in W:
 		for zz in [-0.2, H + 0.2]:
@@ -512,27 +599,9 @@ func prop_v2(t: String, p: Vector3, x: int, y: int) -> void:
 			glow_box(g, Vector3(0.12, 0.12, 0.2), Vector3(0, 0.45, 0), Color("#86aecd"))
 			door_nodes.append(dn)
 		"wire":
-			# 전선: 검은 피복 굵은 줄 + 위에 구리 심 / 칸 가운데 이음 상자(노란 번개 판)
-			var isw := func(i, j): return i >= 0 and j >= 0 and i < W and j < m.H and m.cells[j * W + i].t == "wire"
-			for dv in Rules.DIRS:
-				if isw.call(x + dv.x, y + dv.y):
-					var hz: bool = dv.x != 0
-					sbox(terrain, Vector3(0.5 if hz else 0.18, 0.09, 0.5 if not hz else 0.18), p + Vector3(dv.x * 0.25, 0.045, dv.y * 0.25), Color("#2b252f"))
-					box(terrain, Vector3(0.5 if hz else 0.06, 0.012, 0.5 if not hz else 0.06), p + Vector3(dv.x * 0.25, 0.096, dv.y * 0.25), Color("#ea8c2c"))
-					# 피복 고정쇠 (칸 경계 쪽)
-					sbox(terrain, Vector3(0.05 if hz else 0.24, 0.11, 0.24 if hz else 0.05), p + Vector3(dv.x * 0.4, 0.055, dv.y * 0.4), Color("#5c5560"))
-			sbox(terrain, Vector3(0.3, 0.16, 0.3), p + Vector3(0, 0.08, 0), Color("#6c473e"))
-			sbox(terrain, Vector3(0.22, 0.02, 0.22), p + Vector3(0, 0.17, 0), Color("#e2a940"))
-			box(terrain, Vector3(0.05, 0.012, 0.14), p + Vector3(0.01, 0.185, 0), Color("#301a0b"))
-			box(terrain, Vector3(0.12, 0.012, 0.04), p + Vector3(0, 0.185, 0.0), Color("#301a0b"))
+			make_wire(p,x,y)
 		"wood":
-			# 장작더미: 원래 통나무 3개 + 양끝 말뚝 두 개
 			make_woodpile(terrain, p, Vector2i(x, y))
-			# 장작더미: 통나무 3개 + 바닥에 흩어진 잔가지·나뭇조각 (불이 번지는 칸임을 더 알기 쉽게)
-			box(terrain, Vector3(0.9, 0.006, 0.9), p + Vector3(0, 0.003, 0), Color(0.16, 0.1, 0.05, 0.55))
-			for k in 3:
-				var tw := sbox(terrain, Vector3(0.34, 0.035, 0.05), p + Vector3(-0.28 + k * 0.28, 0.02, 0.4 - (k % 2) * 0.82), Color("#6c473e"), 0.5 - k * 0.45)
-				tw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func hole_v2(p: Vector3, x: int, y: int, fl: Array) -> void:
 	# 구멍: 안쪽 벽이 보이게 (위는 바닥 돌색, 아래로 갈수록 어둡게) → 깊이가 느껴짐
@@ -621,7 +690,7 @@ func liquid_cell(p: Vector3, x: int, y: int, t: String) -> void:
 			fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			lava_bits.append([fb, fposmod(x * 0.61 + y * 0.37 + j * 0.5, 1.0), p + Vector3(-0.25 + j * 0.5, -0.06, 0.15 - j * 0.3)])
 	if t == "lily":
-		overlay(p + Vector3(0, -0.07, 0), lily_tex(hs % 4), false)
+		stepping_stone(p, hs)
 
 # ----- 버튼과 문 (12-15 다시) -----
 # 둘을 잇는 표시 = 푸른 룬 빛. 버튼이 눌리면 룬이 금빛으로 바뀌고 문이 바닥으로 가라앉음
@@ -694,33 +763,37 @@ func make_rock(p: Vector3, x: int, y: int) -> void:
 	box(rk, Vector3(0.3, 0.06, 0.02), Vector3(-0.18 * f, 0.03, 0.38), Color("#5c5560"))
 	box(rk, Vector3(0.02, 0.06, 0.24), Vector3(0.4 * f, 0.03, 0.12), Color("#5c5560"))
 
-# 전선 (12-15 다시): 바닥에 판 홈 + 검은 피복 굵은 줄 + 위에 구리 심, 칸 경계엔 쇠 고정쇠,
-# 칸 가운데엔 낮은 놋쇠 이음판(번개 무늬). 말·도미노가 올라서도 되게 낮게(0.06 이하)
+# Keep wire IDs for saved boards. A lightning scar meets the next tile at its midpoint.
+var vein_tiles := {}
 func make_wire(p: Vector3, x: int, y: int) -> void:
-	var isw := func(i: int, j: int) -> bool:
-		return i >= 0 and j >= 0 and i < m.W and j < m.H and m.cells[j * m.W + i].t == "wire"
-	var n := 0
-	for dv in Rules.DIRS:
-		if absi(dv.x) + absi(dv.y) != 1 or not isw.call(x + dv.x, y + dv.y):
-			continue
-		n += 1
-		var hz: bool = dv.x != 0
-		var a := Vector3(0.5 if hz else 0.2, 0.004, 0.5 if not hz else 0.2)
-		box(terrain, a, p + Vector3(dv.x * 0.25, 0.002, dv.y * 0.25), Color("#201b23"))   # 바닥 홈
-		var cb := box(terrain, Vector3(0.5 if hz else 0.12, 0.04, 0.5 if not hz else 0.12), p + Vector3(dv.x * 0.25, 0.02, dv.y * 0.25), Color("#2b252f"))
-		cb.material_override = block_mat(Color("#2b252f"))
-		box(terrain, Vector3(0.5 if hz else 0.04, 0.008, 0.5 if not hz else 0.04), p + Vector3(dv.x * 0.25, 0.044, dv.y * 0.25), Color("#ea8c2c"))
-		var cl := box(terrain, Vector3(0.05 if hz else 0.18, 0.055, 0.18 if hz else 0.05), p + Vector3(dv.x * 0.42, 0.027, dv.y * 0.42), Color("#5c5560"))
-		cl.material_override = block_mat(Color("#5c5560"))
-	# 이음판: 이어진 줄이 없거나 꺾이는 곳·끝에도 늘 있음
-	var pl := box(terrain, Vector3(0.3, 0.05, 0.3), p + Vector3(0, 0.025, 0), Color("#a2642f"))
-	pl.material_override = block_mat(Color("#a2642f"))
-	box(terrain, Vector3(0.22, 0.008, 0.22), p + Vector3(0, 0.053, 0), Color("#2b252f"))
-	# 번개 무늬 (위에서 보는 ㄱ자 두 개)
-	var bolt := Color("#facb42")
-	box(terrain, Vector3(0.05, 0.006, 0.09), p + Vector3(0.03, 0.06, -0.045), bolt, true)
-	box(terrain, Vector3(0.1, 0.006, 0.04), p + Vector3(0.0, 0.06, 0.0), bolt, true)
-	box(terrain, Vector3(0.05, 0.006, 0.09), p + Vector3(-0.03, 0.06, 0.045), bolt, true)
+	var mask := 0
+	for i in 4:
+		var c := Vector2i(x,y)+[Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP][i] as Vector2i
+		if Rect2i(0,0,m.W,m.H).has_point(c) and m.cells[c.y*m.W+c.x].t=="wire":
+			mask |= 1<<i
+	var variant := (x+3*y)%3
+	var key := mask+16*variant
+	if not vein_tiles.has(key):
+		var img := Image.create(32,32,false,Image.FORMAT_RGBA8)
+		var bounds := Rect2i(0,0,32,32)
+		for layer in 3:
+			var r := 2-layer
+			for i in 4:
+				var linked := (mask & (1<<i))!=0
+				var v:Vector2i = [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP][i]
+				var side := Vector2i(-v.y,v.x)
+				for j in range(17 if linked else 3+(variant+i)%3):
+					var bend:int = [0,0,0,0,1,1,1,1,2,2,2,1,1,0,0,0,0][j]
+					var at := Vector2i(16,16)+v*j+side*bend*(1 if (variant+i)%2 else -1)
+					var radius := r if linked or j<4 else maxi(0,r-1)
+					var tone := Color(["292131","986439","f2c762"][layer])
+					img.fill_rect(Rect2i(at-Vector2i.ONE*radius,Vector2i.ONE*(2*radius+1)).intersection(bounds),tone)
+					if j==7 and linked and (variant+i)%2==0:
+						for k in 6:
+							var point := at+side*(k+1)+v*(k/2)
+							img.set_pixelv(point,Color("e6b152"))
+		vein_tiles[key]=ImageTexture.create_from_image(img)
+	overlay(p+Vector3.UP*.014,vein_tiles[key],true)
 
 # 열쇠 구멍 무늬 (위에서 보는 바닥 무늬): 둥근 머리 + 아래로 벌어진 꼬리. 버튼·문 짝 표시
 func keyhole(parent: Node3D, at: Vector3, sc: float) -> void:
@@ -923,33 +996,24 @@ func lava_tex(mask: int, frame: int, v: int) -> ImageTexture:
 				img.set_pixel(x, y, hot)
 	return ImageTexture.create_from_image(img)
 
-# 연잎: 가장자리 어두운 초록 + 잎맥 + 갈라진 틈 (rot: 90도 단위로 돌림)
-func lily_tex(rot: int) -> ImageTexture:
-	var n := 24
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var c0 := Vector2(11.5, 12.5)
-	for y in n:
-		for x in n:
-			var d := Vector2(x, y).distance_to(c0)
-			if d > 9.6:
-				continue
-			var ang := atan2(y - c0.y, x - c0.x)
-			if ang > -0.35 and ang < 0.25 and d > 1.5:
-				continue   # 갈라진 틈
-			var c := Color("#817783")
-			if d > 8.4:
-				c = Color("#2b252f")
-			elif d > 7.2:
-				c = Color("#5c5560")
-			elif (x - y) % 7 == 0 and d > 2:
-				c = Color("#5c5560")   # 잎맥
-			elif x < c0.x - 3 and y < c0.y - 3 and d > 4 and d < 6:
-				c = Color("#a49b98")   # 빛 받는 곳
-			img.set_pixel(x, y, c)
-	for i in rot:
-		img.rotate_90(CLOCKWISE)
-	return ImageTexture.create_from_image(img)
+# 기존 맵의 lily 키를 유지한다. 디딤돌의 윗면은 일반 바닥과 같은 높이.
+func stepping_stone(p: Vector3, seed_index: int) -> void:
+	var base := box(terrain,Vector3(.74,.12,.74),p-Vector3.UP*.084,Color("5c5560"),true)
+	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var img := Image.create(24,24,false,Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	for y in range(2,22):
+		for x in range(2,22):
+			var edge := mini(mini(x,23-x),mini(y,23-y))
+			if mini(x,23-x)+mini(y,23-y)<6: continue
+			var c := Color("c5bba9")
+			if edge==2: c=Color("5c5560")
+			elif x==3 or y==3: c=Color("fff1cc")
+			elif x==20 or y==20: c=Color("a49b98")
+			elif edge==5 and (x<9 or x>14) and (y<9 or y>14): c=Color("817783")
+			elif x==7+(seed_index%3)*4+(y/2)%2 and y<7: c=Color("817783")
+			img.set_pixel(x,y,c)
+	overlay(p,ImageTexture.create_from_image(img),true)
 
 # 물웅덩이: 바닥 돌 위에 고인 얕은 물 (젖은 테두리 + 비친 하늘 반짝임)
 var puddles := {}
@@ -1750,7 +1814,7 @@ func _update_el_fx(at: float, animating: bool, now: float) -> void:
 					b.position = Vector3(jx + (bolt - 0.5) * 0.36, hgt, jz)
 					b.scale = Vector3(1.4, 2.2, 1.4)
 					(b.material_override as StandardMaterial3D).albedo_color = Color("#faf0ce") if j % 2 == 0 else Color("#facb42")
-	# 탄 장작: 불이 닿은 뒤 0.8박자에 걸쳐 숯으로 바뀌고 잉걸불이 깜빡임
+	# 석탄은 불이 닿은 뒤 0.8박자에 걸쳐 달아오른다.
 	for k in wood_nodes:
 		var wn: Dictionary = wood_nodes[k]
 		var b := 0.0
@@ -1778,59 +1842,42 @@ func _update_el_fx(at: float, animating: bool, now: float) -> void:
 		c2.a = 1.0 - ph
 		(mi2.material_override as StandardMaterial3D).albedo_color = c2
 
-# 장작더미 (12-15 다시): 굵은 통나무를 아래 3개·위 2개로 가지런히 쌓음 (자른 면이 화면 쪽).
-# 마구리(자른 면)는 밝은 나무색 + 나이테, 껍질은 어두운 갈색. 불이 붙으면 숯이 되고 마구리에 잉걸불
+# Preserve the wood terrain key for map codes and existing simulations.
 func make_woodpile(parent: Node3D, p: Vector3, k: Vector2i) -> void:
 	var pile := Node3D.new()
-	pile.position = p
-	pile.rotation.y = PI / 2   # 자른 면(나이테)이 화면 쪽을 보게: 쌓인 장작으로 한눈에 보임
 	parent.add_child(pile)
-	var parts := []
-	var embers := []
-	var barks := [Color("#5d3723"), Color("#6c473e"), Color("#422a13")]
-	var ring := Color("#e2a940")
-	var ring2 := Color("#a2642f")
-	var r := 0.13
-	var logs := [[-0.27, 0], [0.0, 0], [0.27, 0], [-0.135, 1], [0.135, 1]]
-	var len_ := 0.62
-	for i in logs.size():
-		var L: Array = logs[i]
-		var yy: float = r + L[1] * r * 1.72
-		var lg := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = r
-		cm.bottom_radius = r
-		cm.height = len_ - (0.04 if i % 2 == 1 else 0.0)
-		cm.radial_segments = 6      # 각진 장작 (도트 느낌)
-		cm.rings = 1
-		lg.mesh = cm
-		lg.rotation = Vector3(0, 0, PI / 2)
-		lg.position = Vector3(0.0 if i % 2 == 0 else 0.02, yy, L[0])
-		var bc: Color = barks[i % 3]
-		lg.material_override = block_mat(bc)
-		pile.add_child(lg)
-		parts.append([lg, bc, true])
-		for sx in [-1, 1]:
-			var hx: float = sx * (cm.height / 2.0 + 0.006) + lg.position.x
-			var cap := MeshInstance3D.new()
-			var cc := CylinderMesh.new()
-			cc.top_radius = r * 0.86
-			cc.bottom_radius = r * 0.86
-			cc.height = 0.012
-			cc.radial_segments = 6
-			cap.mesh = cc
-			cap.rotation = Vector3(0, 0, PI / 2)
-			cap.position = Vector3(hx, yy, L[0])
-			cap.material_override = mat(ring)
-			pile.add_child(cap)
-			parts.append([cap, ring, false])
-			var core := box(pile, Vector3(0.016, 0.1, 0.1), Vector3(hx + sx * 0.002, yy, L[0]), ring2)
-			parts.append([core, ring2, false])
-			var em := box(pile, Vector3(0.02, 0.05, 0.05), Vector3(hx + sx * 0.006, yy + 0.02, L[0] - 0.02), Color.WHITE, true)
-			em.material_override = _fx_mat(Color("#ff6b3d"))
-			em.visible = false
-			embers.append(em)
-	wood_nodes[k] = {parts = parts, embers = embers}
+	pile.position=p
+	pile.rotation.y=.23*sin(k.x*2.1+k.y*4.1)
+	var parts: Array=[]
+	var embers: Array=[]
+	# Angular coal with cool fracture planes. Only ignited seams glow.
+	var lumps := [
+		[-.24,.109,.13,.285,.204,.29,.42],
+		[.035,.103,.24,.238,.197,.205,-.17],
+		[.242,.13,.073,.25,.235,.29,-.38],
+		[-.17,.135,-.18,.32,.258,.244,-.27],
+		[.165,.11,-.208,.28,.22,.227,.31],
+		[-.016,.305,-.04,.357,.222,.292,.16]]
+	for i in lumps.size():
+		var lump:Array=lumps[i]
+		var pivot:=Node3D.new()
+		pile.add_child(pivot)
+		pivot.position=Vector3(lump[0],lump[1],lump[2])
+		pivot.rotation=Vector3(.15+.13*sin(i*3.),lump[6],.21*cos(i*4.))
+		var tone:=Color("191921") if i%2 else Color("24242b")
+		var size:=Vector3(lump[3],lump[4],lump[5])
+		parts.append([sbox(pivot,size,Vector3.ZERO,tone),tone,true])
+		var face:=Color("50515a") if i%3 else Color("393942")
+		var chip:=box(pivot,Vector3(size.x*.79,.035,size.z*.55),Vector3(-.015,size.y*.49,-.035),face)
+		chip.rotation.x=.27
+		parts.append([chip,face,false])
+		if i in [0,2,5]:
+			var gleam:=Color("95959a")
+			parts.append([box(pivot,Vector3(.13,.018,.036),Vector3(-.038,size.y*.5+.033,-.073),gleam),gleam,false])
+		var ember:=glow_box(pivot,Vector3(size.x*.68,.03,.054),Vector3(.015,size.y*.5,.047),Color("ff7433"))
+		ember.visible=false
+		embers.append(ember)
+	wood_nodes[k]={parts=parts,embers=embers}
 
 func play_placement(index: int) -> void:
 	var node: Node3D = dom_nodes[index]
@@ -2285,6 +2332,41 @@ func to_screen(p: Vector3) -> Vector2:
 func theme_rock(p: Vector3, th: String) -> void:
 	if th not in Rules.THEME_ORDER:
 		th = "normal"
+	if th=="lava":
+		var basalt:=Node3D.new()
+		basalt.position=p
+		basalt.rotation.y=.48*sin(p.x*5+p.z*3)
+		terrain.add_child(basalt)
+		for j in 5:
+			var h:float=[.63,.43,.36,.25,.31][j]
+			var at:Vector3=Vector3(-.08,0,-.085) if j==0 else Vector3(.265*cos(j*1.59),0,.263*sin(j*1.59))
+			var column:=MeshInstance3D.new()
+			var shape:=CylinderMesh.new()
+			shape.radial_segments=6
+			shape.rings=1
+			shape.top_radius=.22 if j==0 else .158
+			shape.bottom_radius=shape.top_radius+.045
+			shape.height=h
+			column.mesh=shape
+			column.position=at+Vector3.UP*h*.5
+			column.material_override=block_mat(Color(["51404a","382d3a","413542","61404a","47333d"][j]))
+			basalt.add_child(column)
+		for j in 3:
+			box(basalt,Vector3(.032,.016,.104),Vector3(-.078+.036*(j%2),.636,-.17+j*.087),Color("ec6632"),true).rotation.y=.43 if j%2==0 else -.43
+		return
+	if th=="elec":
+		var rock:=Node3D.new()
+		terrain.add_child(rock)
+		rock.position=p
+		rock.rotation.y=.32*sin(p.x*4+p.z*7)
+		sbox(rock,Vector3(.76,.33,.67),Vector3(0,.17,0),Color("38394f"))
+		sbox(rock,Vector3(.56,.27,.54),Vector3(-.06,.44,-.025),Color("505774"),.13)
+		sbox(rock,Vector3(.23,.21,.27),Vector3(.272,.33,.19),Color("42445b"),-.26)
+		for j in 6:
+			var pos:=Vector3(.055*sin(j*1.4),.582,-.25+.096*j).rotated(Vector3.UP,.13)
+			sbox(rock,Vector3(.036,.018,.13),pos+Vector3(-.06,0,-.025),Color("efbe61"),.13+.62*cos(j*1.4))
+		sbox(rock,Vector3(.043,.24,.026),Vector3(-.006,.46,.249),Color("db9b4a")).rotation.z=.2
+		return
 	var root := Node3D.new()
 	root.position = p
 	terrain.add_child(root)
@@ -2319,25 +2401,6 @@ func theme_rock(p: Vector3, th: String) -> void:
 			part.call(-.11,.65,-.1,.125,.05,.13,"#9fb65e").rotation=stone.rotation
 			for j in 3:
 				part.call(.235+.053*j,.37,-.19,.052,[.33,.44,.28][j],.06,["#658842","#a9bf60","#82a448"][j]).rotation.z=.31-j*.36
-		"elec":
-			part.call(0,.40,0,.64,.43,.64,"#384052")
-			for y in [.25,.56]: part.call(0,y,0,.69,.065,.69,"#b77840")
-			part.call(0,.64,0,.71,.09,.71,"#8c9ba3")
-			for sx in [-.28,.28]:
-				for sz in [-.28,.28]:
-					part.call(sx,.698,sz,.062,.035,.062,"#cbd1c8")
-			for x in [-.19,0,.19]:
-				part.call(x,.692,0,.095,.02,.43,"#222639")
-				part.call(x,.4,.322,.095,.16,.02,"#181426")
-		"lava":
-			for i in 4:
-				var x := (i%2-.5)*.35
-				var z := (i/2-.5)*.35
-				var h:float = [.44,.32,.23,.39][i]
-				part.call(x,.19+h/2,z,.30,h,.30,"#4e3542")
-				part.call(x,.19+h,z,.30,.035,.30,"#87514d")
-			glow_box(root,Vector3(.055,.24,.655),Vector3(0,.38,0),Color("#ff7632"))
-			glow_box(root,Vector3(.65,.08,.055),Vector3(0,.46,0),Color("#ffaf40"))
 		"mix":
 			part.call(0,.38,0,.61,.4,.61,"#693552")
 			part.call(0,.57,0,.69,.07,.69,"#c18436")

@@ -9,15 +9,15 @@ const INTRO := {
 	ball="구슬은 처음 부딪힌 걸 쳐",
 	gate="비숍으로 버튼을 치면 문이 열려",
 	key="구슬을 버튼까지 굴려 봐",
-	water="물 도미노로 연못을 건너 봐",
-	elec="전기 도미노로 전선을 쳐 봐",
+	water="물 도미노로 물길을 건너 봐",
+	elec="전기 도미노로 낙뢰 자국을 쳐 봐",
 	fire="불 도미노로 용암을 건너 봐",
 }
 const BLOCKED := {
-	water="연못엔 물 도미노",
-	wire="전선엔 전기 도미노",
+	water="물길엔 물 도미노",
+	wire="낙뢰 자국엔 전기 도미노",
 	lava="용암엔 불 도미노",
-	wood="장작엔 불 도미노",
+	wood="석탄엔 불 도미노",
 }
 
 static func tile(m: Dictionary, c: Vector2i) -> String:
@@ -86,12 +86,12 @@ static func describe(m: Dictionary, o: Dictionary) -> Dictionary:
 		elif kind=="water":
 			s.text=Rules.tl("건너편에서 불 나이트까지 이어 봐")
 		elif kind=="fire":
-			s.text=Rules.tl("건너편 장작까지 불을 이어 봐")
+			s.text=Rules.tl("건너편 석탄까지 불을 이어 봐")
 	if s.ready:
 		s.key=""
 		s.text=Rules.tl("이제 밀어 봐!")
 		if kind=="elec": s.text=Rules.tl("세 말에 전기가 통해!")
-		if kind=="fire": s.text=Rules.tl("장작에 불이 번져. 밀어 봐!")
+		if kind=="fire": s.text=Rules.tl("석탄에 불이 번져. 밀어 봐!")
 	return s
 
 static func draw(g, o: Dictionary) -> void:

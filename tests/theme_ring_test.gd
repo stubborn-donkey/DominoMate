@@ -75,7 +75,7 @@ func run() -> void:
 	var mid: Vector2 = ring.picture(ring.front()).get_center()
 	await tap(ring.next.get_global_rect().get_center())
 	await frames(35)
-	check("오른쪽 화살표 → 공장", ring.key() == "elec" and ring.settled())
+	check("오른쪽 화살표 → 능선", ring.key() == "elec" and ring.settled())
 	await swipe(mid, -60, 4)
 	await frames(35)
 	check("짧게 휙 넘겨도 다음 땅 → 용암", ring.key() == "lava" and ring.settled())
@@ -124,7 +124,7 @@ func run() -> void:
 	game.show_screen("themes")
 	check("열리기 전 모습", game.theme_reveal != null and not ring.is_open(3))
 	await frames(150)
-	check("해금 뒤 공장이 앞에 열려 있음", game.theme_reveal == null and ring.key() == "elec" and ring.is_open(3) and ring.boost == 1.)
+	check("해금 뒤 능선이 앞에 열려 있음", game.theme_reveal == null and ring.key() == "elec" and ring.is_open(3) and ring.boost == 1.)
 	game.pending_theme = "elec"
 	game.show_screen("themes")
 	await frames(4)

@@ -23,7 +23,12 @@ func render() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var sheet := Image.create(pic.x*cols, pic.y*rows*Rules.THEME_ORDER.size(),false,Image.FORMAT_RGBA8)
+	var only := "elec" if "--ridge" in OS.get_cmdline_user_args() else ("pond" if "--garden" in OS.get_cmdline_user_args() else "")
+	if "--coal" in OS.get_cmdline_user_args(): only="lava"
+	if only!="":
+		sheet = Image.load_from_file("res://art/title/themes.png" if hd==1. else "res://art/title/themes_hd.png")
 	for i in Rules.THEME_ORDER.size():
+		if only!="" and Rules.THEME_ORDER[i]!=only: continue
 		b = Board.new()
 		vp.add_child(b)
 		b.outline_pp.hide()
@@ -104,21 +109,19 @@ func build(th:String) -> void:
 			box(Vector3(0.68,1.41,0.23),Vector3(0.24,0.27,0.09),"#ffc43d")
 			b.make_rock(Vector3(-1.41,0,-0.51),0,0)
 		"pond":
-			for x in [-1.38,-0.29,1.01]:
-				b.overlay(Vector3(x,0.03,0.38 if x<0 else -0.28),b.lily_tex(0),true)
-			piece("drop","water",Vector3(1.01,0.04,-0.28))
-			for x in [-1.56,-1.32,-1.12]:
-				box(Vector3(x,0.34,-0.58),Vector3(0.09,0.68,0.09),"#82cc79")
-				box(Vector3(x,0.75,-0.58),Vector3(0.14,0.29,0.14),"#ffb446")
+			garden()
 		"elec":
 			b.m = Rules.parse_level({th="elec",map=["====","===="]},[])
 			for x in 4:
 				b.make_wire(Vector3(x-1.5,0,0.5),x,1)
-			for x in [-1.4,1.4]:
-				box(Vector3(x,0.62,-0.42),Vector3(0.48,1.24,0.48),"#716483")
-				for y in [0.18,0.85,1.2]:
-					box(Vector3(x,y,-0.42),Vector3(0.56,0.12,0.56),"#ffc539")
-				b.glow_box(b.terrain,Vector3(0.3,0.2,0.3),Vector3(x,1.34,-0.42),Color("#adfcff"))
+			for j in 9:
+				var h:float=[.48,.88,.52,.28,.57,.78,1.17,.79,.44][j]
+				box(Vector3((j-4)*.41,h/2,-.52),Vector3(.43,h,.53),"#48435e" if j%2 else "#35314a")
+				box(Vector3((j-4)*.41,h,-.52),Vector3(.43,.06,.53),"#8581a1")
+				box(Vector3((j-4)*.4,1.81+.09*sin(j*2.),-.71),Vector3(.64,.22,.42),"#45415c")
+			for j in 10:
+				var bolt=b.glow_box(b.terrain,Vector3(.12 if j!=4 else .33,.13,.09),Vector3(-.92-.064*j+(.24 if j>4 else .11 if j==4 else 0.),1.87-j*.116,-.17),Color("#e4faff"))
+				bolt.set_meta("bolt",true)
 			tile(0,0,"elec")
 			for j in 3:
 				var spark := b.glow_box(b.terrain,Vector3(.24,.08,.105),Vector3(0,.115,.5),Color("#ffea78" if j else "#efffff"))
@@ -136,8 +139,52 @@ func build(th:String) -> void:
 				piece("ice","",Vector3(x,0,-0.34))
 
 # 한 주기 안에 순서대로 움직인다. 게임판의 스위치와 기물에는 영향을 주지 않는다.
+func garden() -> void:
+	for j in 3:
+		b.stepping_stone(Vector3(-1.42+j*1.15,.10,.48-j*.16),j)
+	piece("drop","water",Vector3(.88,.11,.16))
+	# 아치와 물에 잠긴 화단
+	for side in [-1,1]:
+		var x:float = -.92+.66*side
+		box(Vector3(x,.4,-.57),Vector3(.23,.8,.28),"#a49b98")
+		for h in [.14,.78]:
+			box(Vector3(x,h,-.57),Vector3(.36,.13,.39),"#d9c9a9")
+	for j in 9:
+		var a := (j+.5)*PI/9
+		var brick := b.box(b.terrain,Vector3(.25,.234,.31),Vector3(-.92+.66*cos(a),.82+.66*sin(a),-.57),Color.WHITE)
+		brick.rotation.z=a
+		brick.material_override=b.block_mat(Color("d9c9a9") if j%2==0 else Color("a49b98"))
+	for j in 5:
+		box(Vector3(-1.65+.116*j,1.02+.109*j,-.4),Vector3(.18,.17,.14),"#6c9874")
+	for j in 3:
+		box(Vector3(-1.75+.1*j,.97-.13*j,-.36),Vector3(.12,.15,.12),"#82cc79")
+	# 테두리가 깨진 분수대
+	var hub := Vector3(-.79,0,-.16)
+	for part in [[.46,.14,.11,"817783"],[.396,.03,.19,"82d5ff"],[.11,.48,.4,"a49b98"],[.22,.11,.62,"817783"],[.31,.08,.71,"d9c9a9"],[.24,.04,.76,"82d5ff"]]:
+		var m:=b.disc(b.terrain,part[0],part[1],hub+Vector3.UP*part[2],Color(part[3]))
+		m.material_override=b.block_mat(Color(part[3]))
+	for j in 12:
+		if j in [2,3]: continue
+		var a:=j*PI/6.
+		var rim:=b.box(b.terrain,Vector3(.11,.15,.23),hub+Vector3(.43*cos(a),.21,.43*sin(a)),Color.WHITE)
+		rim.rotation.y=-a
+		rim.material_override=b.block_mat(Color("c5bba9"))
+	for j in 4:
+		var water:=b.glow_box(b.terrain,Vector3(.055,.115,.06),hub,Color("a2e7ff"))
+		water.set_meta("spill",j)
+	for j in 3:
+		box(Vector3(1.53,.13,-.55+.24*j),Vector3(.43,.26,.22),"#817783")
+		box(Vector3(1.53,.31,-.55+.24*j),Vector3(.32,.13,.26),"#6c9874")
+		if j!=1: box(Vector3(1.51,.42,-.55+.24*j),Vector3(.11,.12,.12),"#ffd35a")
+
 func animate(th: String, tick: int) -> void:
 	match th:
+		"pond":
+			for n in b.terrain.get_children():
+				if n.has_meta("spill"):
+					var j:int=n.get_meta("spill")
+					var t:=fposmod(tick/8.+j*.5,1.)
+					n.position=Vector3(-.79+(.27+.13*t)*(-1 if j<2 else 1),.73-.49*t*t,-.07)
 		"tutorial":
 			var delay := 0
 			for node in b.terrain.get_children():
@@ -151,6 +198,7 @@ func animate(th: String, tick: int) -> void:
 			b.door_nodes[0].position.y = -.45 * press
 		"elec":
 			for node in b.terrain.get_children():
+				if node.has_meta("bolt"): node.visible=tick in [0,1,9,11,12,13,14]
 				if node.has_meta("spark"):
 					var step := float(tick - 11) - .52 * float(node.get_meta("spark"))
 					node.visible = step >= 0 and step <= 7

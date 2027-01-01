@@ -8,7 +8,7 @@ const FLOOR := {normal = ["8d8794", "7b7583"], pond = ["6f8f8a", "5f7f7b"], elec
 	lava = ["7d5f5b", "6d504e"], boss = ["6f6286", "5f5375"]}
 # 지형마다 [바탕색, 무늬색]
 const TILE := {rock = ["57505c", "8b8391"], hole = ["0b070e", "1d1524"], water = ["2a6fc4", "6cc0f5"],
-	lily = ["2a6fc4", "5fbf59"], lava = ["c43d1c", "ffb03a"], wood = ["6b4428", "b07a45"],
+	lily = ["2a6fc4", "c5bba9"], lava = ["c43d1c", "ffb03a"], wood = ["252331", "707891"],
 	wire = ["3c3a46", "f2b83c"], puddle = ["7b7583", "79b4dc"], sw = ["4b4452", "e4523c"], door = ["6b4428", "d8a24c"]}
 
 static func box(c: CanvasItem, x: float, y: float, w: float, h: float, col: String) -> void:
@@ -39,13 +39,16 @@ static func tile(c: CanvasItem, x: float, y: float, s: int, id: int, theme: Stri
 			box(c, x + s - u - s / 2, y + s - 2 * u, s / 2, u, hi)
 		"lily":
 			box(c, x + u, y + u, s - 2 * u, s - 2 * u, hi)
-			box(c, x + s / 2, y + u, maxi(1, u / 2), s / 2 - u, TILE[t][0])
+			box(c, x + u, y + s - 2 * u, s - 2 * u, u, "5c5560")
+			box(c, x + u, y + u, s - 2 * u, maxi(1,u/2), "fff1cc")
 		"wood":
-			for i in 3:
-				box(c, x + u, y + u + i * 2 * u - (u if s < 12 else 0), s - 2 * u, u, hi)
+			for pt in [[1,4],[4,4],[2,1]]:
+				box(c,x+pt[0]*u,y+pt[1]*u,2*u,u,hi)
+				box(c,x+pt[0]*u,y+(pt[1]+1)*u,2*u,u,"10101c")
 		"wire":
-			box(c, x, y + s / 2 - u / 2, s, u, hi)
-			box(c, x + s / 2 - u / 2, y, u, s, hi)
+			for j in 5:
+				box(c,x+s*j/5,y+s/2+([0,-1,0,1,0][j]*u),maxi(u,s/5+1),u,hi)
+			box(c,x+s/2-u,y+s/2-u,2*u,2*u,"ffea80")
 		"puddle":
 			box(c, x, y, s, s, FLOOR[theme][1 if odd else 0])
 			box(c, x + u, y + 2 * u, s - 2 * u, s - 4 * u, hi)

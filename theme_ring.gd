@@ -351,6 +351,9 @@ func draw_plate() -> void:
 	var px := NAME_PX if open else 22
 	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var tail := icon.get_width() + (4. + font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x if open else 0.)
+	while px > 12 and w + 10. + tail > face.size.x:
+		px -= 1
+		w = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var x := roundf((face.size.x - w - 10. - tail) * .5)
 	var y := 30. if open else 20.
 	face.draw_string_outline(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color("0b0710"))

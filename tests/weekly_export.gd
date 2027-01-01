@@ -4,7 +4,7 @@ extends "res://tests/weekly_big.gd"
 
 func main() -> void:
 	var out := "# 주간 대결 맵 목록 (tests/weekly_export.gd 가 만든 파일. 이미 열린 주의 줄은 바꾸거나 옮기지 말고, 새 맵은 맨 뒤에 더하기)\n"
-	out += "# P 시작 칸, O 구슬, s 버튼, D 문, p 폰, b 비숍, n 나이트, r 룩, k 체력 2 나이트, i 체력 2 룩, o 구멍, # 바위, = 전선, ~ 물, ^ 용암, % 장작\n"
+	out += "# P 시작 칸, O 구슬, s 버튼, D 문, p 폰, b 비숍, n 나이트, r 룩, k 체력 2 나이트, i 체력 2 룩, o 구멍, # 바위, = 낙뢰 자국, ~ 물, ^ 용암, % 석탄\n"
 	out += "# par = 컴퓨터가 찾은 가장 높은 총점(증명된 최고는 아님), count = 그때 도미노 수, under = 말이 선 칸의 지형, elements = 말의 속성\nconst MAPS := [\n"
 	for arg in OS.get_cmdline_user_args():
 		var d = null

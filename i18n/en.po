@@ -247,8 +247,8 @@ msgstr "Holes & Rocks"
 msgid "물과 용암"
 msgstr "Water & Lava"
 
-msgid "장작과 전선"
-msgstr "Wood & Wires"
+msgid "석탄과 낙뢰 자국"
+msgstr "Coal & Scars"
 
 msgid "버튼과 문"
 msgstr "Buttons & Doors"
@@ -271,8 +271,8 @@ msgstr "Coin Bonuses"
 msgid "도전 지원"
 msgstr "Run Support"
 
-msgid "장작을 태워 주변 말까지 공격"
-msgstr "Burns wood to hit nearby pieces"
+msgid "석탄을 태워 주변 말까지 공격"
+msgstr "Burns coal to hit nearby pieces"
 
 msgid "불 연쇄는 용암을 통과"
 msgstr "Fire chains can cross lava"
@@ -427,8 +427,8 @@ msgstr "Only fire chains cross lava"
 msgid "물과 용암에 직접 배치 불가"
 msgstr "No placing on water or lava"
 
-msgid "연잎 위에는 도미노 배치 가능"
-msgstr "Lily pads can hold a domino"
+msgid "디딤돌 위에는 도미노 배치 가능"
+msgstr "Place dominoes on stepping stones"
 
 msgid "버튼 위에 직접 배치 불가"
 msgstr "Nothing can stand on a button"
@@ -565,14 +565,14 @@ msgstr "Can't place on a hole, use a 2-tile domino"
 msgid "바위 위엔 세우기 불가"
 msgstr "Can't place on a rock"
 
-msgid "물칸엔 세우기 불가, 연잎 위는 가능"
-msgstr "Can't place on water, only on lily pads"
+msgid "물칸엔 세우기 불가, 디딤돌 위는 가능"
+msgstr "Can't place on water, use stepping stones"
 
 msgid "용암칸엔 세우기 불가, 불 연쇄만 건넘"
 msgstr "Can't place on lava, only fire crosses it"
 
-msgid "나무더미엔 세우기 불가, 불이 닿으면 번짐"
-msgstr "Can't place on wood, it spreads fire"
+msgid "석탄 더미엔 세우기 불가, 불이 닿으면 번짐"
+msgstr "Can't place on coal, it spreads fire"
 
 msgid "반사벽엔 세우기 불가, 구슬만 튕김"
 msgstr "Can't place on a mirror, it bounces balls"
@@ -1271,17 +1271,17 @@ msgstr "Pond Keeper"
 msgid "연못의 왕"
 msgstr "Pond King"
 
-msgid "첫 전선"
-msgstr "First Wire"
+msgid "첫 낙뢰 자국"
+msgstr "First Scar"
 
 msgid "단단한 나이트"
 msgstr "Tough Knight"
 
-msgid "넓은 공장"
-msgstr "Wide Factory"
+msgid "바람길"
+msgstr "Wind Pass"
 
-msgid "끊긴 전선"
-msgstr "Broken Wire"
+msgid "끊긴 낙뢰 자국"
+msgstr "Broken Scar"
 
 msgid "물 나이트 무리"
 msgstr "Water Knights"
@@ -1289,8 +1289,8 @@ msgstr "Water Knights"
 msgid "합선"
 msgstr "Short Circuit"
 
-msgid "공장 깊은 곳"
-msgstr "Deep Factory"
+msgid "벼락바위"
+msgstr "Bolt Rock"
 
 msgid "번개지기"
 msgstr "Volt Keeper"
@@ -1301,8 +1301,8 @@ msgstr "Volt Lord"
 msgid "뜨거운 땅"
 msgstr "Hot Ground"
 
-msgid "장작더미"
-msgstr "Woodpile"
+msgid "검은 탄층"
+msgstr "Coal Pile"
 
 msgid "용암 건너기"
 msgstr "Lava Crossing"
@@ -1340,8 +1340,8 @@ msgstr "Tangled Arts"
 msgid "원소의 길"
 msgstr "Element Road"
 
-msgid "젖은 전선"
-msgstr "Wet Wires"
+msgid "젖은 낙뢰 자국"
+msgstr "Wet Scars"
 
 msgid "폭풍 전야"
 msgstr "Stormy Eve"
@@ -1364,8 +1364,8 @@ msgstr "Normal"
 msgid "연못"
 msgstr "Pond"
 
-msgid "공장"
-msgstr "Factory"
+msgid "능선"
+msgstr "Ridge"
 
 msgid "용암"
 msgstr "Lava"
@@ -1494,11 +1494,11 @@ msgstr "First Fire"
 msgid "물 도미노만 물을 건넘, 불 말은 물에 약함"
 msgstr "Only water crosses water; fire pieces are weak to it"
 
-msgid "전기는 전선을 타고 이어진 말을 모두 침"
-msgstr "Electricity runs along wires and hits every linked piece"
+msgid "전기는 낙뢰 자국을 타고 이어진 말을 모두 침"
+msgstr "Electricity runs along lightning scars and hits every linked piece"
 
-msgid "불 도미노는 용암을 건너고 장작을 태움"
-msgstr "Fire dominoes cross lava and burn firewood"
+msgid "불 도미노는 용암을 건너고 석탄을 태움"
+msgstr "Fire dominoes cross lava and burn coal"
 
 msgid "만든 사람들"
 msgstr "Credits"
@@ -1524,8 +1524,8 @@ msgstr "Engine Components"
 msgid "첫 종합"
 msgstr "First Mix"
 
-msgid "물, 전선, 용암마다 맞는 도미노 고르기"
-msgstr "Pick the right domino for water, wires and lava"
+msgid "물, 낙뢰 자국, 용암마다 맞는 도미노 고르기"
+msgstr "Pick the right domino for water, lightning scars and lava"
 
 msgid "도전 별"
 msgstr "Challenge Stars"
@@ -1662,8 +1662,8 @@ msgstr "Roll the ball over the switch."
 msgid "물 도미노로 연못을 건너 봐"
 msgstr "Cross the pond with water."
 
-msgid "전기 도미노로 전선을 쳐 봐"
-msgstr "Hit the wire with electricity."
+msgid "전기 도미노로 낙뢰 자국을 쳐 봐"
+msgstr "Hit the lightning scar with electricity."
 
 msgid "불 도미노로 용암을 건너 봐"
 msgstr "Cross the lava with fire."
@@ -1671,14 +1671,14 @@ msgstr "Cross the lava with fire."
 msgid "연못엔 물 도미노"
 msgstr "Water for ponds"
 
-msgid "전선엔 전기 도미노"
-msgstr "Power the wire"
+msgid "낙뢰 자국엔 전기 도미노"
+msgstr "Power the lightning scar"
 
 msgid "용암엔 불 도미노"
 msgstr "Fire for lava"
 
-msgid "장작엔 불 도미노"
-msgstr "Fire for logs"
+msgid "석탄엔 불 도미노"
+msgstr "Fire for coal"
 
 msgid "폰 뒤로 연쇄를 이어 봐"
 msgstr "Continue behind the pawn."
@@ -1695,14 +1695,14 @@ msgstr "Catch the ball beyond the door."
 msgid "건너편에서 불 나이트까지 이어 봐"
 msgstr "Reach the fire knight across the pond."
 
-msgid "건너편 장작까지 불을 이어 봐"
-msgstr "Carry the fire to the logs beyond."
+msgid "건너편 석탄까지 불을 이어 봐"
+msgstr "Carry the fire to the coal beyond."
 
 msgid "세 말에 전기가 통해!"
 msgstr "All three are connected!"
 
-msgid "장작에 불이 번져. 밀어 봐!"
-msgstr "Fire spreads through the logs. Push!"
+msgid "석탄에 불이 번져. 밀어 봐!"
+msgstr "Fire spreads through the coal. Push!"
 
 msgid "비숍의 다른 갈래를 문까지 이어 봐"
 msgstr "Lead the other branch to the door."
@@ -1830,11 +1830,11 @@ msgstr "Only water chains"
 msgid "물 연쇄가 필요해"
 msgstr "can cross water."
 
-msgid "전선이 이어진 곳엔"
+msgid "낙뢰 자국이 이어진 곳엔"
 msgstr "Current travels"
 
 msgid "전기도 함께 흘러"
-msgstr "along linked wires."
+msgstr "along linked lightning scars."
 
 msgid "용암을 건널 땐"
 msgstr "Only fire chains"
@@ -2025,14 +2025,14 @@ msgstr "Rock"
 msgid "구멍"
 msgstr "Hole"
 
-msgid "연잎"
-msgstr "Lily"
+msgid "디딤돌"
+msgstr "Stone"
 
-msgid "나무더미"
-msgstr "Woodpile"
+msgid "석탄 더미"
+msgstr "Coal Pile"
 
-msgid "전선"
-msgstr "Wire"
+msgid "낙뢰 자국"
+msgstr "Scar"
 
 msgid "물웅덩이"
 msgstr "Puddle"
@@ -2166,8 +2166,8 @@ msgstr " · %d coins left"
 msgid "웅덩이"
 msgstr "Puddle"
 
-msgid "장작"
-msgstr "Wood"
+msgid "석탄"
+msgstr "Coal"
 
 msgid "반사벽"
 msgstr "Mirror"
@@ -2175,8 +2175,8 @@ msgstr "Mirror"
 msgid "반사벽 · 구슬을 튕겨 방향을 바꿈"
 msgstr "Mirror · bounces a ball to a new direction"
 
-msgid "전선 · 전기가 이어져 흐름"
-msgstr "Wire · carries electricity"
+msgid "낙뢰 자국 · 전기가 이어져 흐름"
+msgstr "Scar · carries electricity"
 
 msgctxt "icon"
 msgid "구슬"
@@ -2587,8 +2587,8 @@ msgstr "Bridge it with a 2-tile domino."
 msgid "물 도미노만 물을 건넘"
 msgstr "Only water dominoes cross water."
 
-msgid "전기는 전선 끝까지 한 번에"
-msgstr "Current runs the whole wire at once."
+msgid "전기는 낙뢰 자국 끝까지 한 번에"
+msgstr "Current runs the whole lightning scar at once."
 
 msgid "불 도미노만 용암을 건넘"
 msgstr "Only fire dominoes cross lava."
@@ -2608,8 +2608,8 @@ msgstr "Shallows"
 msgid "작은 웅덩이"
 msgstr "Little Puddles"
 
-msgid "작은 전선"
-msgstr "Little Wire"
+msgid "작은 낙뢰 자국"
+msgstr "Little Scar"
 
 msgid "번쩍이는 길"
 msgstr "Flashing Path"
@@ -2638,8 +2638,8 @@ msgstr "\"%s, let's checkmate with dominoes.\""
 msgid "첫 번째 방벽: 물에 잠긴 연못"
 msgstr "First barrier: the flooded pond"
 
-msgid "두 번째 방벽: 불 꺼진 공장"
-msgstr "Second barrier: the dark factory"
+msgid "두 번째 방벽: 불 꺼진 능선"
+msgstr "Second barrier: Lightning Ridge"
 
 msgid "세 번째 방벽: 끓어오르는 용암"
 msgstr "Third barrier: the boiling lava"
@@ -2656,11 +2656,11 @@ msgstr "Plain dominoes can't cross water."
 msgid "연못 물을 머금은 도미노로 첫 방벽 넘기"
 msgstr "Soak one in pond water to pass the first barrier."
 
-msgid "죽은 전선이 길을 막음"
-msgstr "Dead wires block the way."
+msgid "바닥에 새겨진 낙뢰 자국"
+msgstr "Lightning scars mark the ground."
 
-msgid "전류가 흐르는 쇠 도미노로 전선 깨우기"
-msgstr "Wake them with a charged iron domino."
+msgid "전기 도미노로 자국을 치면"
+msgstr "Charge them with an electric domino."
 
 msgid "보통 도미노는 용암에 녹음"
 msgstr "Plain dominoes melt in lava."
@@ -3107,10 +3107,10 @@ msgstr "-40 pts"
 msgid "20점 감점"
 msgstr "-20 pts"
 
-msgid "불이 닿으면 이어진 장작으로 확산"
-msgstr "Fire spreads to linked wood"
+msgid "불이 닿으면 이어진 석탄으로 확산"
+msgstr "Fire spreads to linked coal"
 
-msgid "장작 옆 말"
+msgid "석탄 옆 말"
 msgstr "Next to it"
 
 msgid "함께 불 피해"
@@ -3122,8 +3122,8 @@ msgstr "Power runs the whole line"
 msgid "젖은 칸"
 msgstr "Wet tiles"
 
-msgid "전선처럼 전기 전달"
-msgstr "Carry power like wires"
+msgid "낙뢰 자국처럼 전기 전달"
+msgstr "Conducts like a scar"
 
 msgid "도미노, 구슬, 룩으로 버튼 누르기"
 msgstr "Press it with a domino, ball or rook"
@@ -3158,8 +3158,8 @@ msgstr "Shocks pieces along the wet path"
 msgid "같은 속성으로 공격하면 피해 0"
 msgstr "Same element deals 0 damage"
 
-msgid "이어진 전선과 젖은 칸을 따라 이동"
-msgstr "Runs along wires and wet tiles"
+msgid "이어진 낙뢰 자국과 젖은 칸을 따라 이동"
+msgstr "Follows scars and wet tiles"
 
 msgid "메뉴에서 정답 칸 하나씩 확인"
 msgstr "Shows one correct spot"
@@ -3265,3 +3265,81 @@ msgstr "“%s, push the first domino of this war.”"
 
 msgid "「이제야 한 판에 다 모였네.」"
 msgstr "“At last, we’re all on the same board.”"
+
+msgid "체스킹  「성문을 닫아라.」"
+msgstr "Chess King  “Seal the gates.”"
+
+msgid "성문이 무너지자 물이 밀려들었다."
+msgstr "Water surged through the fallen gate."
+
+msgid "물에 잠겼던 돌길은 능선까지 이어졌다."
+msgstr "The flooded path led up to the ridge."
+
+msgid "체스킹은 마지막 길마저 끊어 버렸다."
+msgstr "The Chess King cut off the last road."
+
+msgid "마지막 방벽 너머, 체스킹이 기다리고 있었다."
+msgstr "Beyond the last barrier, the Chess King waited."
+
+msgid "왕실 훈련장"
+msgstr "Royal Yard"
+
+msgid "봉쇄된 성문"
+msgstr "Sealed Gate"
+
+msgid "침수된 정원"
+msgstr "Flooded Garden"
+
+msgid "낙뢰의 능선"
+msgstr "Lightning Ridge"
+
+msgid "불타는 협곡"
+msgstr "Burning Gorge"
+
+msgid "빼앗긴 왕궁"
+msgstr "Fallen Palace"
+
+msgid "훈련장"
+msgstr "Yard"
+
+msgid "성문"
+msgstr "Gate"
+
+msgid "정원"
+msgstr "Garden"
+
+msgid "협곡"
+msgstr "Gorge"
+
+msgid "봉쇄된 성문에서는 흰색 도미노만 사용"
+msgstr "Sealed Gate uses white dominoes only"
+
+msgid "스테이지 기록 초기화, 왕실 훈련장 1부터"
+msgstr "Progress reset to Royal Yard 1"
+
+msgid "왕실 훈련장부터 테마별 퍼즐 진행"
+msgstr "Start in the Royal Yard"
+
+msgid "물 도미노로 물길을 건너 봐"
+msgstr "Cross the water with a water domino."
+
+msgid "물길엔 물 도미노"
+msgstr "Water for waterways"
+
+msgid "물 도미노로 침수된 정원 건너기"
+msgstr "Cross the Flooded Garden with water dominoes."
+
+msgid "첫 번째 방벽: 침수된 정원"
+msgstr "First barrier: Flooded Garden"
+
+msgid "두 번째 방벽: 낙뢰의 능선"
+msgstr "Second barrier: Lightning Ridge"
+
+msgid "세 번째 방벽: 불타는 협곡"
+msgstr "Third barrier: Burning Gorge"
+
+msgid "방벽 너머, 빼앗긴 왕궁"
+msgstr "Beyond the barriers: Fallen Palace"
+
+msgid "왕궁이 눈앞에 보였다."
+msgstr "The palace was in sight."

@@ -2,7 +2,7 @@
 #  mine2.gd 처럼 정답 연쇄를 먼저 무작위로 깔고 → 맵으로 만들고 → 컴퓨터가 풀어서
 #  "최소 개수 + 정답이 하나뿐"인 맵만 골라요. 여기에 테마별 지형을 섞어요.
 #   pond(연못): 물 건너기(물 연쇄만), 물 비숍(물 면역)
-#   elec(전기): 전선(이어진 전선 끝 도미노까지 한 번에), 불 나이트(체력2, 전기 약점), 전기 폰(전기 면역)
+#   elec(전기): 낙뢰 자국(이어진 낙뢰 자국 끝 도미노까지 한 번에), 불 나이트(체력2, 전기 약점), 전기 폰(전기 면역)
 #   lava(용암): 용암 건너기(불 연쇄만), 나무더미(불이 번져 옆 칸을 침), 물 룩(체력2, 불 약점), 불 폰 폰(불 면역)
 #   mix: 셋 다 조금씩
 # 실행: godot --headless -s tests/mine3.gd -- 씨앗시작 개수 W H 테마 최대도미노 최소적 문(0/1) 보스체력
@@ -110,7 +110,7 @@ func good_dir(c: Vector2i, v: int) -> int:
 		f = (v + [0, 1, 7][randi() % 3]) % 8
 	return f
 
-# 전선이나 나무 덩어리 (상하좌우로 이어진 칸들), start부터 n칸
+# 낙뢰 자국이나 나무 덩어리 (상하좌우로 이어진 칸들), start부터 n칸
 func blob_walk(start: Vector2i, n: int) -> Array:
 	var path := [start]
 	var cur := start
@@ -199,7 +199,7 @@ func build() -> bool:
 					q.append([c + D8[f] * (L + 1), f, el2])
 					continue
 			elif th == "elec":
-				# 전선: 이 도미노가 전선 첫 칸을 치면, 이어진 전선 끝에 세운 도미노가 넘어짐
+				# 낙뢰 자국: 이 도미노가 낙뢰 자국 첫 칸을 치면, 이어진 낙뢰 자국 끝에 세운 도미노가 넘어짐
 				var f: int = v if v % 2 == 0 else (v + 1) % 8
 				var w0: Vector2i = c + D8[f]
 				if isfree(w0):
@@ -218,7 +218,7 @@ func build() -> bool:
 								break
 							g = randi() % 8
 						sol.append({x = we.x, y = we.y, dir = g, k = "n", el = ""})
-						# 전선 가운데 칸에 적을 올려 두면 같이 감전
+						# 낙뢰 자국 가운데 칸에 적을 올려 두면 같이 감전
 						if randf() < 0.5 and path.size() >= 3:
 							var mid: Vector2i = path[1 + randi() % (path.size() - 2)] if path.size() > 3 else path[1]
 							if randf() < 0.3:

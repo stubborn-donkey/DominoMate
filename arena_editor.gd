@@ -13,14 +13,14 @@ enum Tab {BOARD, GROUND, GEAR, PIECE, MINE}
 const TAB_W := 60
 const TOP := 32          # 위 줄 높이
 const BAR := 50          # 아래 도구 줄 높이
-const TILE_NAMES := {f = "바닥", rock = "바위", hole = "구멍", water = "물", lily = "연잎", lava = "용암", wood = "나무더미", puddle = "물웅덩이"}
+const TILE_NAMES := {f = "바닥", rock = "바위", hole = "구멍", water = "물", lily = "디딤돌", lava = "용암", wood = "석탄 더미", puddle = "물웅덩이"}
 const PIECE_NAMES := {pawn = "폰", bishop = "비숍", knight = "나이트", rook = "룩", queen = "퀸", king = "킹"}
 const EL_NAMES := {"": "무속성", "fire": "불", "water": "물", "elec": "전기"}
 const GROUND := ["f", "rock", "hole", "water", "lily", "puddle", "lava", "wood"]
 const GEAR := ["ball", "mir0", "mir1", "sw", "door", "wire", "n", "big", "split"]
 # 단추 그림 아래에 적는 짧은 이름
-const SHORT := {f = "바닥", rock = "바위", hole = "구멍", water = "물", lily = "연잎", puddle = "웅덩이", lava = "용암", wood = "장작",
-	ball = "구슬", mir0 = "반사벽", mir1 = "반사벽", sw = "버튼", door = "문", wire = "전선", push = "시작"}
+const SHORT := {f = "바닥", rock = "바위", hole = "구멍", water = "물", lily = "디딤돌", puddle = "웅덩이", lava = "용암", wood = "석탄",
+	ball = "구슬", mir0 = "반사벽", mir1 = "반사벽", sw = "버튼", door = "문", wire = "낙뢰 자국", push = "시작"}
 const UNDO_MAX := 40
 # 아이콘은 실제 게임 판을 찍은 그림 (tests/arena_icons.gd 가 만듦). 한 장에 ICON 크기로 이어 붙어 있음
 const ICON := Art.ICON
@@ -586,7 +586,7 @@ func hint() -> String:
 		Tab.GEAR:
 			if gear in Code.DOMS:
 				return tr("중립 %s · 끌면 방향") % Rules.pname({k = gear, el = gear_el})
-			return tr({mir0 = "반사벽 · 구슬을 튕겨 방향을 바꿈", mir1 = "반사벽 · 구슬을 튕겨 방향을 바꿈", wire = "전선 · 전기가 이어져 흐름", ball = "구슬 · 맞은 방향으로 굴러감",
+			return tr({mir0 = "반사벽 · 구슬을 튕겨 방향을 바꿈", mir1 = "반사벽 · 구슬을 튕겨 방향을 바꿈", wire = "낙뢰 자국 · 전기가 이어져 흐름", ball = "구슬 · 맞은 방향으로 굴러감",
 				sw = "버튼 · 눌리면 모든 문이 열림", door = "문 · 버튼이 눌리면 열림"}[gear])
 		Tab.MINE:
 			if starting:
@@ -732,10 +732,10 @@ func draw_spot(s: Dictionary, down: bool) -> void:
 				draw_texture(tex,Vector2(mid-floorf(tex.get_width()/2.0),y+4))
 			txt(mid,y+29,TABS[s.v],"fff2bc" if s.on else "ecd7bc",11)
 		"theme":
-			var names := {normal = "노말", pond = "연못", elec = "공장", lava = "용암", boss = "왕궁"}
+			var theme_key: String = "mix" if s.v == "boss" else s.v
 			box(x + 5, y + 5, r.size.x - 10, 14, Art.FLOOR[s.v][0])
 			box(x + 5, y + 5, floorf(r.size.x / 2) - 5, 14, Art.FLOOR[s.v][1])
-			icon_caption(mid, y + 36, names[s.v], s.on, r.size.x)
+			icon_caption(mid, y + 36, Rules.TSHORT[theme_key], s.on, r.size.x)
 		"tile", "gear":
 			icon(s.v, mid, y, r.size.x)
 			icon_caption(mid, y + 41, tr(SHORT[s.v], "icon") if s.v == "ball" else SHORT[s.v],   # 영어 "구슬"은 판 이름으로도 쓰여 따로 옮김

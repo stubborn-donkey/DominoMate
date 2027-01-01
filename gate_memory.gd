@@ -4,10 +4,10 @@ extends "res://story_scene.gd"
 const RING = preload("res://theme_ring.gd")
 const START := 26
 const CAPTIONS := {
-	"pond": "첫 번째 방벽: 물에 잠긴 연못",
-	"elec": "두 번째 방벽: 불 꺼진 공장",
-	"lava": "세 번째 방벽: 끓어오르는 용암",
-	"mix": "방벽 너머, 킹의 왕궁",
+	"pond": "첫 번째 방벽: 침수된 정원",
+	"elec": "두 번째 방벽: 낙뢰의 능선",
+	"lava": "세 번째 방벽: 불타는 협곡",
+	"mix": "방벽 너머, 빼앗긴 왕궁",
 }
 const CUES := {"normal":[52],"pond":[],"elec":[75,113],"lava":[75],"mix":[86,124]}
 var key: String
