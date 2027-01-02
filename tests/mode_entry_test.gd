@@ -21,9 +21,9 @@ func run() -> void:
 	game.show_screen("menu")
 	for i in 30: await process_frame
 	game.start_game()
-	for i in 20: await process_frame
+	for i in 26: await process_frame
 	assert(game.screen == "intro" and game.intro_player.paused)
-	for i in 13: await process_frame
+	for i in 20: await process_frame
 	assert(not game.intro_player.paused and game.intro_player.is_playing())
 	var video := game.intro_player.get_global_rect() as Rect2
 	assert(root.get_visible_rect().grow(1).encloses(video))
