@@ -2,7 +2,7 @@
 extends RefCounted
 
 const FORMAT := 2
-const GENERATOR := 1
+const GENERATOR := 2   # 2 = 도전 모드에 두 방 맵이 섞임
 const MAX_MAP_BYTES := 1048576
 const MAX_ATTEMPTS := 1024
 
