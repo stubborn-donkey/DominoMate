@@ -941,6 +941,11 @@ class Gen:
 	var ground := {}    # 칸 번호 → 지형
 	var starts := []    # 밀기 칸 번호
 	var mirrors := {}   # 반사벽 칸 번호 → 기울기
+	# 두 방 맵: 세로 벽 한 줄(wall_x)로 판을 왼쪽 방(0)과 오른쪽 방(1)으로 나눔. -1이면 보통 맵
+	var wall_x := -1
+	var room := -1      # 지금 줄이 머물러야 하는 방 (-1 = 아무 데나)
+	var home := 0       # 첫 줄이 시작하는 방
+	var press_i := 0    # 버튼 줄이 몇째 도미노에서 버튼을 누르는지
 
 	func key(x: int, y: int) -> int:
 		return y * W + x
@@ -949,7 +954,44 @@ class Gen:
 		return x >= 0 and y >= 0 and x < W and y < H
 
 	func is_free(p: Vector2i) -> bool:
-		return inb(p.x, p.y) and not res.has(key(p.x, p.y))
+		return inb(p.x, p.y) and not res.has(key(p.x, p.y)) and (room < 0 or side(p) == room)
+
+	func side(p: Vector2i) -> int:
+		return 0 if p.x < wall_x else 1
+
+	# 잠긴 방으로 들어가기: 벽 한가운데의 문을 넘어 다음 도미노 자리(c)를 정함. e = 벽 쪽 방향(0 또는 4)
+	#  벽에 붙어 있으면 2칸 도미노로 넘고, 떨어져 있으면 구슬이나 룩이 열린 문을 지나가게 함. 안 되면 null
+	func cross_step(c: Vector2i, e: int, avail: Array, can_fix: bool, cel: String):
+		var f: Vector2i = D8[e]
+		var gap := absi(wall_x - c.x)
+		var want := "big" if gap == 1 else "n"
+		var pi := -1
+		for j in range(avail.size() - 1, -1, -1):
+			if hand[avail[j]].k == want:
+				pi = j
+				break
+		if gap > 5 or (pi < 0 and not can_fix):
+			return null
+		var z := Vector2i(wall_x, c.y) + f * (1 if want == "big" else 1 + Rules.R(3))
+		var t := c + f
+		var n := absi(z.x - c.x)
+		for j in range(1, n + 1):
+			var p := c + f * j
+			if p.x != wall_x and (not inb(p.x, p.y) or res.has(key(p.x, p.y))):
+				return null
+		if want == "n":
+			var lvl: int = cfg.get("lv", st + 1)
+			if cel == "fire" and lvl >= FOES.ice.lv and randf() < 0.5:
+				ph(t)
+				link_pc[key(t.x, t.y)] = "rook"
+			else:
+				balls.append({x = t.x, y = t.y})
+				n_ball += 1
+		for j in range(1, n + 1):
+			rs(c + f * j)
+		setc(Vector2i(wall_x, c.y), "door")
+		n_door += 1
+		return {c = z, pi = avail.pop_at(pi) if pi >= 0 else -1, p = FIXB if want == "big" else FIXP}
 
 	func isb(p: Vector2i) -> bool:
 		return boss != null and p == boss
@@ -1078,6 +1120,12 @@ class Gen:
 			rs(t + f * j)
 		return true
 
+	func put_button(p: Vector2i, ti: int, i: int) -> void:
+		setc(p, "sw")
+		rs(p)
+		sw_line = ti
+		press_i = i
+
 	# 물웅덩이: 줄 끝에 웅덩이를 깔고 그 위에 적 여럿
 	func puddle(t: Vector2i) -> void:
 		setc(t, "puddle")
@@ -1129,6 +1177,15 @@ class Gen:
 		var aim = goal                         # 지금 보스 쪽으로 가는 중인지
 		# 도전 보스판: 보스로 가는 줄도 처음 몇 칸은 돌아다니며 졸개를 침
 		var roam: int = Rules.R(4) if exact and goal != null else 0
+		# 두 방 맵: 줄마다 머물 방을 정함. gate(잠긴 방)는 모든 줄이 한 방에서 시작하고,
+		#  첫 줄이 버튼을 누르면 마지막 줄이 열린 문을 넘어 다른 방으로 들어감
+		var pressing := false
+		var crossing := false
+		if wall_x >= 0:
+			var gate: bool = cfg.rooms == "gate"
+			room = home if gate else (home + ti) % 2
+			pressing = gate and ti == 0
+			crossing = gate and ti == cfg.ch - 1
 		var left: int = cfg.ch - ti - 1
 		var max_s: int = avail.size() - left
 		var steps: int = cfg.len[0] + Rules.R(cfg.len[1] - cfg.len[0] + 1)
@@ -1181,6 +1238,25 @@ class Gen:
 			var fx: bool = i > 0 and prev_k != "split" and pre > 0 and randf() < pre
 			if last_line and avail.size() <= 1:
 				fx = false   # 마지막 한 개는 내 도미노로 끝냄
+			if crossing:
+				if avail.size() < 2:
+					return null   # 문을 넘은 뒤에도 놓을 도미노가 남아야 함
+				var e := 0 if home == 0 else 4
+				if i > press_i and (hf < 0 or Rules.dir_diff(e, hf) <= 1):
+					var r3 = cross_step(c, e, avail, i > 0 and prev_k != "split" and pre > 0, cel)
+					if r3 != null:
+						var q: Dictionary = r3.p if r3.pi < 0 else hand[r3.pi]
+						turn.append({x = c.x, y = c.y, pi = r3.pi, dir = e, fixed = r3.pi < 0, fp = q})
+						prev_k = q.k
+						if q.el != "":
+							cel = "" if (cel == "fire" and q.el == "water") or (cel == "water" and q.el == "fire") else q.el
+						crossing = false
+						room = 1 - home
+						c = r3.c
+						hf = e
+						d = e
+						i += 1
+						continue
 			if fx:
 				if hf >= 0:
 					d = hf
@@ -1285,9 +1361,10 @@ class Gen:
 						for j in range(1, L + 1):
 							rs(t + f * j)
 						# 버튼: 구슬이 굴러 지나가는 칸에 (지나가면 눌려서 문이 열림)
-						if sw_line < 0 and aim == null and randf() < cfg.get("door", 0.0):
+						if sw_line < 0 and aim == null and (pressing or randf() < cfg.get("door", 0.0)):
 							setc(t + f * (1 + Rules.R(L)), "sw")
 							sw_line = ti
+							press_i = i
 						var z := t + f * (L + 1)
 						if mp.x != -99:
 							setc(mp, "mir")
@@ -1309,7 +1386,9 @@ class Gen:
 				if last:
 					if aim != null:
 						return null
-					if cfg.th == "elec" and cel == "elec" and randf() < 0.7:
+					if pressing and sw_line < 0:
+						put_button(t, ti, i)
+					elif cfg.th == "elec" and cel == "elec" and randf() < 0.7:
 						puddle(t)
 					else:
 						ph(t)
@@ -1337,10 +1416,15 @@ class Gen:
 					if aim != null:
 						return null
 					ph(a)
-					ph(b)
+					if pressing and sw_line < 0:
+						put_button(b, ti, i)
+					else:
+						ph(b)
 				else:
 					var r := randf()
-					if sw_line == ti and n_door == 0 and d % 2 == 0 and randf() < 0.7:
+					if pressing and sw_line < 0 and r < 0.7:
+						put_button(a, ti, i)   # 2칸 도미노가 버튼을 깔고 넘어지며 다음 칸까지 침
+					elif wall_x < 0 and sw_line == ti and n_door == 0 and d % 2 == 0 and randf() < 0.7:
 						# 문: 버튼을 지난 뒤, 2칸 도미노가 열린 문 칸을 넘어 다음 칸을 침
 						setc(a, "door")
 						rs(a)
@@ -1372,7 +1456,10 @@ class Gen:
 					if aim != null:
 						return null
 					ph(b1)
-					ph(b2)
+					if pressing and sw_line < 0:
+						put_button(b2, ti, i)
+					else:
+						ph(b2)
 				else:
 					var e1 := b1
 					var n1 := b2
@@ -1389,6 +1476,8 @@ class Gen:
 			i += 1
 		if goal != null and not hit_boss:
 			return null
+		if crossing or (pressing and sw_line < 0):
+			return null   # 잠긴 방에 못 들어갔거나 버튼을 못 누름
 		if last_line and goal != null and not avail.is_empty():
 			return null   # 보스를 너무 일찍 쳐서 도미노가 남음
 		return turn
@@ -1432,6 +1521,12 @@ class Gen:
 	func try_gen(strict: bool):
 		W = cfg.W
 		H = cfg.H
+		if cfg.has("rooms"):
+			wall_x = W >> 1
+			home = Rules.R(2)
+			for y in H:
+				setc(Vector2i(wall_x, y), "rock")
+				rs(Vector2i(wall_x, y))
 		var sol := []
 		var avail := []
 		for i in hand.size():
@@ -1466,6 +1561,14 @@ class Gen:
 			if turn == null:
 				return null
 			sol.append(turn)
+		room = -1
+		if wall_x >= 0:
+			# 한쪽 방이 텅 비지 않게: 방마다 말이 둘 이상
+			var there := [0, 0]
+			for p in phs:
+				there[side(p)] += 1
+			if mini(there[0], there[1]) < 2:
+				return null
 		cells = []
 		for i in W * H:
 			cells.append({t = ground.get(i, "f"), push = false})
@@ -1629,7 +1732,10 @@ class Gen:
 					var vp: bool = hand[s.pi].get("virtual", false)   # 가방에 없는 도미노 (캡슐로 구해야 함)
 					tl.append({x = s.x, y = s.y, dir = s.dir, pi = -1 if vp else s.pi, turn = ti, p = hand[s.pi]})
 			sol_out.append(tl)
-		return {W = W, H = H, cells = cells, enemies = real, balls = balls, theme = cfg.th, doms = fixed, sol = sol_out}
+		var made := {W = W, H = H, cells = cells, enemies = real, balls = balls, theme = cfg.th, doms = fixed, sol = sol_out}
+		if wall_x >= 0:
+			made.rooms = cfg.rooms
+		return made
 
 	# 이 종류 도미노가 c에서 a 방향으로 넘어질 때 닿는 칸이 비어 있는지
 	func fits(k: String, c: Vector2i, a: int) -> bool:
@@ -1834,7 +1940,7 @@ static var breath := Callable()
 
 # 여러 장 만들어 보고 가장 어려운 맵 (못 만들면 null)
 static func gen_best(st: int, cfg: Dictionary, hand: Array, relics: Dictionary, lap: int, tries := GEN_TRIES):
-	var want := mini(8 + lap * 8, 32)   # 시작점을 3개로 줄여도 쉬워지지 않게 넉넉히 만들어 보고 고름
+	var want := 1 if lap == 0 else mini(8 + lap * 8, 32)   # 1바퀴는 둘레 판보다 갑자기 어려워지지 않게 처음 나온 맵 그대로 (두 방 맵만 이리 옴). 시작점을 3개로 줄여도 쉬워지지 않게 넉넉히 만들어 보고 고름
 	var best = null
 	var best_sc := -1
 	var got := 0
@@ -1878,7 +1984,8 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 	var pool := usable_pieces(cfg0.th, hand)
 	var n := need
 	# 같은 개수로만 다시 구성한다. 프레임 사이의 다른 난수 사용과 분리한다.
-	for attempt in 3:
+	var rooms: bool = cfg0.has("rooms")
+	for attempt in (ROOM_ATTEMPTS if rooms else 3):
 		if attempt > 0: seed(hash([st,lap,hand,need,attempt]))
 		var sub := []
 		var rest := pool.duplicate()
@@ -1913,7 +2020,9 @@ static func gen_need(st: int, cfg0: Dictionary, hand: Array, relics: Dictionary,
 			r = await gen_best(st, k, sub, relics, lap, GEN_TRIES * 2 / 5) if lap > 0 else await _gen_first(st, k, sub, relics, 500)
 			if lap == 0 and r != null and r.enemies.size() < 3:
 				r = null   # 졸병이 거의 없으면 심심하니 보통 방식으로
-		if r == null:
+		if rooms:
+			r = await gen_best(st, c, sub, relics, lap, ROOM_TRIES)
+		elif r == null:
 			r = await gen_best(st, c, sub, relics, lap) if lap > 0 else await _gen_first(st, c, sub, relics)
 		elif lap > 0 and hard_score(r) < n + BOSS_EASY:   # 졸병이 너무 적은 쉬운 판이면 보통 방식도 만들어 보고 어려운 쪽
 			@warning_ignore("integer_division")
@@ -1957,6 +2066,13 @@ static func need_cfg(cfg0: Dictionary, n: int) -> Dictionary:
 	var grow := maxi(0, n - 6) / 2
 	c.W = mini(13, c.W + grow)
 	c.H = mini(9, c.H + grow)
+	if c.has("rooms"):
+		# 두 방: 벽 한 줄 양쪽에 같은 크기의 방. 줄은 적어도 둘
+		c.ch = clampi(c.ch, 2, STARTS_MAX)
+		if n >= 8:
+			c.link = 0.5 if c.rooms == "twin" else 0.4   # 방이 좁아 말이 적게 놓이기 쉬워서, 연쇄 사이에 말을 더 자주 끼움
+		c.W = 13 if n < 8 else (15 if n < 13 else 17)
+		c.H = 7 if n < 8 else (8 if n < 13 else 9)
 	# 줄 하나에 들어갈 길이 (회색 도미노 몫까지): 마지막 줄은 남은 걸 다 씀
 	var per: float = float(n) / c.ch / (1.0 - float(c.get("pre", 0.0)))
 	c.len = [maxi(1, int(per) - 1), maxi(2, int(ceil(per)) + 1)]
@@ -1974,6 +2090,32 @@ static func _gen_first(st: int, cfg: Dictionary, hand: Array, relics: Dictionary
 		if r != null:
 			return r
 	return null
+
+# ----- 두 방 맵 (2027-01-02 사용자 결정) -----
+#  twin = 두 방에 밀기 칸이 하나씩 있어서 한 번에 밀어 두 방을 모두 비움
+#  gate = 한 방은 밀기 칸이 없고 문으로 잠김. 옆방 연쇄가 버튼을 누르면 문이 열리고, 다른 줄이 그 문으로 들어감
+#  단계 번호를 정해 두지 않고 판마다 확률로 나옴 (사용자 결정: 매번 같은 단계에 나오면 재미없음). 보스판과 처음 세 판은 빼고
+const ROOM_FIRST := 4
+const ROOM_CHANCE := 0.15   # 처음 나올 수 있는 단계(ROOM_FIRST)의 확률
+const ROOM_STEP := 0.015    # 단계가 오를 때마다 더해지는 확률 (사용자 결정: 뒤로 갈수록 조금씩 자주)
+const ROOM_MAX := 0.5       # 아무리 올라도 이만큼까지
+const ROOM_GATE := 0.5              # 두 방 맵 가운데 문으로 잠긴 방이 나올 확률
+const ROOM_TRIES := 300
+const ROOM_ATTEMPTS := 2   # 이만큼 해도 안 나오면 보통 맵으로 (플레이가 멈추지 않게)
+static var room_force := ""   # 검사용: "twin"이나 "gate"를 넣으면 늘 그 맵, "off"면 안 나옴
+static func room_chance(stage: int) -> float:
+	return 0.0 if stage < ROOM_FIRST else minf(ROOM_MAX, ROOM_CHANCE + ROOM_STEP * (stage - ROOM_FIRST))
+
+static func room_kind(st: int, lap: int) -> String:
+	var roll := randf()
+	var gate := randf() < ROOM_GATE
+	if STAGES[st - 1].get("boss", false) or room_force == "off":
+		return ""
+	if room_force != "":
+		return room_force
+	if roll >= room_chance(lap * 9 + st):
+		return ""
+	return "gate" if gate else "twin"
 
 # 맵이 얼마나 어려운지 대충 매긴 점수: 적 수(체력 2 이상은 더, 보스는 체력만큼 더 쳐줌) + 정답에 놓아야 하는 도미노 수
 static func hard_score(m: Dictionary) -> int:
@@ -2013,6 +2155,13 @@ static func gen_slow(st: int, hand: Array, relics: Dictionary, lap: int = 0, nee
 		if cfg.get("boss", false):
 			cfg.bhp_min = 3 + lap
 	if need > 0:
+		var kind := room_kind(st, lap)
+		if kind != "":
+			var two := cfg.duplicate(true)
+			two.rooms = kind
+			var room_map = await gen_need(st, two, hand, relics, lap, need)
+			if room_map != null:
+				return room_map
 		var exact_map = await gen_need(st, cfg, hand, relics, lap, need)
 		return exact_map if exact_map != null else {}
 	cfg.ch = maxi(1, mini(cfg.ch, hand.size()))
