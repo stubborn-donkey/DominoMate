@@ -6,12 +6,13 @@ const TAB_W := 54      # 윗줄 갈래 하나의 폭
 # 스토리 갈래의 영상 이름(intro/films, 장면 그림은 art/story). GROUPS 마지막 줄과 순서가 같음
 const STORIES := ["first","normal","pond","elec","lava","mix","ending"]
 const SCENES := [preload("res://art/story/first.png"),preload("res://art/story/normal.png"),preload("res://art/story/pond.png"),preload("res://art/story/elec.png"),preload("res://art/story/lava.png"),preload("res://art/story/mix.png"),preload("res://art/story/ending.png")]
+const PAIRED := [1,2]   # 앞의 네 항목을 두 열로 놓는 갈래 (모드, 속성)
 const FRAMES = {fire=71, water=56, elec=62, plain=66, steam=65, shock=57, weak=62, pawn=60, bishop=64, knight=64, rook=67}
 const LEFT := 162      # 목록 "-" 표시가 놓이는 곳
 const RIGHT := 436     # 글이 넘으면 안 되는 오른쪽 끝
 const GROUPS = [
 	["첫 연쇄","배치와 회수","도미노 종류","맞는 방향","시점 조작"],
-	["스테이지","별 세 개","막혔을 때","도전 모드","코인과 힌트","도전 별","점수 계산"],
+	["스테이지","별 세 개","도전 규칙","점수 계산","막혔을 때","코인과 힌트","도전 별","메이트 아레나","위클리 메이트"],
 	["불","물","전기","무속성","증기","감전","약점과 면역"],
 	["폰","비숍","나이트","룩","퀸과 킹"],
 	["구멍과 바위","물과 용암","석탄과 낙뢰 자국","버튼과 문","구슬과 반사벽"],
@@ -62,7 +63,7 @@ func setup(owner_game):
 		tabs.append(hit(TABS[i],Rect2(12+i*TAB_W,2,TAB_W-1,36),select.bind(i)))
 	hit("닫기",Rect2(397,2,53,36),game.help.hide)
 	play_btn=hit("다시보기",Rect2(175,55,240,102),func(): game.replay_story(STORIES[page]))
-	for i in 7:
+	for i in 9:
 		topics.append(hit("",Rect2(),select_page.bind(i)))
 	select(0)
 
@@ -81,14 +82,14 @@ func hit(label:String,rect:Rect2,action:Callable) -> Button:
 func select(index:int):
 	tab=index
 	var count:int=GROUPS[tab].size()
-	var paired:=tab==2
+	var paired:=tab in PAIRED
 	var h:=int(196/(count-2 if paired else count))
 	for i in topics.size():
 		var b:=topics[i]
 		b.visible=i<count
 		if b.visible:
 			b.accessibility_name=GROUPS[tab][i]
-			# 기본 속성 네 개만 두 열에 배치해 모든 항목에 같은 높이를 확보한다.
+			# 앞의 네 개만 두 열에 배치해 모든 항목에 같은 높이를 확보한다.
 			if paired and i<4:
 				b.position=Vector2(14+(i%2)*61,47+int(i/2)*h)
 				b.size=Vector2(61,h)
@@ -209,11 +210,15 @@ static func text_page(t:int,p:int,K:Dictionary) -> Array:
 		[0,3]: return ["도미노의 등을 밀기",["등 쪽 45도 안에서 맞으면 넘어짐","옆면을 맞으면 흔들리고 멈춤","고정 도미노는 회수와 회전 불가","빈틈을 이어 다음 도미노까지 연결"]]
 		[0,4]: return ["시점 조작",[["이동","두 손가락으로 끌기"],["확대","두 손가락 벌리기"],["회전","두 손가락 비틀기"],["위에서 보기","오른쪽 아래 바둑판 버튼"],["처음 시점","오른쪽 아래 화살표 버튼"],["PC","우클릭 끌기, 휠, C 키"]]]
 		[1,0]: return ["스테이지 모드",["왕실 훈련장부터 테마별 퍼즐 진행","모든 말을 쓰러뜨리면 클리어","테마의 마지막 보스 처치 시 다음 테마 개방","다시 하기 무료"]]
-		[1,2]: return ["스테이지에서 막혔을 때",[["힌트","메뉴에서 정답 칸 하나씩 확인"],["힌트 값",Rules.tl("첫 힌트 무료, 다음부터 도전 별 %d개") %K.STAGE_HINT_STARS],["빨간 테두리","힌트 칸에 잘못 놓은 도미노"],["건너뛰기",Rules.tl("%d번 실패하면 결과 화면에 등장") %K.STAGE_SKIP_FAILS]]]
-		[1,3]: return ["도전 모드",["무작위 8판 뒤 보스 등장","남은 말 하나마다 체력 1 감소","보스가 남으면 체력 3 감소, 같은 판 재도전","체력이 남으면 다음 도전 계속"]]
-		[1,4]: return ["코인 사용",[["처치","4기까지 1코인씩, 이후 2기당 1코인"],["전멸","2코인, 다음 판 무료 보상 1장"],["캡슐","한 판에서 뽑을수록 4~8코인"],["다시 하기",Rules.tl("%d코인") %K.RETRY_COST],["힌트",Rules.tl("%d코인") %K.HINT_COST]]]
-		[1,5]: return ["도전 별",[Rules.tl("%d단계 보스를 처치하면 1개") %K.BOSS_STAR_STAGE,"별이 붙은 말을 포함해 모두 처치하면 1개","한 도전에서 최대 2개","스테이지 힌트와 도미노 꾸미기에 사용"]]
-		[1,6]: return ["도전 점수",[["통과","200점"],["전멸","80점 추가"],["처치","1기당 10점"],["보스 격파","150점 추가"],["최고 연쇄","1개당 15점"],["남은 도미노","1개당 5점, 최대 10개"],["힌트","40점 감점"],["다시 하기","20점 감점"]]]
+		[1,4]: return ["스테이지에서 막혔을 때",[["힌트","메뉴에서 정답 칸 하나씩 확인"],["힌트 값",Rules.tl("첫 힌트 무료, 다음부터 도전 별 %d개") %K.STAGE_HINT_STARS],["빨간 테두리","힌트 칸에 잘못 놓은 도미노"],["건너뛰기",Rules.tl("%d번 실패하면 결과 화면에 등장") %K.STAGE_SKIP_FAILS]]]
+		[1,2]: return ["도전 모드",["무작위 8판 뒤 보스 등장","남은 말 하나마다 체력 1 감소","보스가 남으면 체력 3 감소, 같은 판 재도전","체력이 남으면 다음 도전 계속"]]
+		[1,5]: return ["코인 사용",[["처치","4기까지 1코인씩, 이후 2기당 1코인"],["전멸","2코인, 다음 판 무료 보상 1장"],["캡슐","한 판에서 뽑을수록 4~8코인"],["다시 하기",Rules.tl("%d코인") %K.RETRY_COST],["힌트",Rules.tl("%d코인") %K.HINT_COST]]]
+		[1,6]: return ["도전 별",[Rules.tl("%d단계 보스를 처치하면 1개") %K.BOSS_STAR_STAGE,"별이 붙은 말을 포함해 모두 처치하면 1개","한 도전에서 최대 2개","스테이지 힌트와 도미노 꾸미기에 사용"]]
+		[1,3]: return ["도전 점수",[["통과","200점"],["전멸","80점 추가"],["처치","1기당 10점"],["보스 격파","150점 추가"],["최고 연쇄","1개당 15점"],["남은 도미노","1개당 5점, 최대 10개"],["힌트","40점 감점"],["다시 하기","20점 감점"]]]
+		[1,7]: return ["메이트 아레나",[["여는 법","마지막 스테이지 클리어"],["모두의 맵","다른 사람이 만든 맵에 도전"],["보관함","마음에 드는 맵 저장"],["코드 입력","친구에게 받은 맵 열기"],["맵 만들기","완성 시험 통과 후 공개"]]]
+		[1,8]:
+			var W=load("res://weekly.gd")
+			return ["위클리 메이트",[["여는 법","마지막 스테이지 클리어"],["새 맵","매주 월요일 오전 9시 공개"],["점수",Rules.tl("1기당 %d점, 전멸 %d점 추가") %[W.KILL,W.CLEAR]],["감점",Rules.tl("1칸 %d점, 2칸과 갈래 %d점, 속성 %d점") %[W.cost({k="n",el=""}),W.cost({k="big",el=""}),W.cost({k="n",el="fire"})]],["순위","못 깨도 점수대로 기록"]]]
 		[4,0]: return ["구멍과 바위",["구멍 위에는 배치 불가","2칸 도미노로 구멍 건너기","바위에 부딪히면 연쇄 중단","나이트도 막힌 길은 통과 불가"]]
 		[4,1]: return ["물과 용암",["물 위에는 물 연쇄만 통과","용암 위에는 불 연쇄만 통과","물과 용암에 직접 배치 불가","디딤돌 위에는 도미노 배치 가능"]]
 		[4,2]: return ["석탄과 낙뢰 자국",[["석탄","불이 닿으면 이어진 석탄으로 확산"],["석탄 옆 말","함께 불 피해"],["낙뢰 자국","전기가 이어진 길 전체에 전파"],["젖은 칸","낙뢰 자국처럼 전기 전달"]]]

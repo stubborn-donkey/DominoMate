@@ -194,7 +194,7 @@ msgid "스테이지"
 msgstr "Stage"
 
 msgid "별 세 개"
-msgstr "Three Stars"
+msgstr "3 Stars"
 
 msgid "도전 모드"
 msgstr "Challenge Mode"
@@ -1253,23 +1253,23 @@ msgstr "Wet Path"
 msgid "불 폰 떼"
 msgstr "Fire Pawns"
 
-msgid "연못 한가운데"
-msgstr "Mid-Pond"
+msgid "정원 한가운데"
+msgstr "Mid-Garden"
 
 msgid "작은 섬"
 msgstr "Small Isle"
 
-msgid "깊은 연못"
-msgstr "Deep Pond"
+msgid "깊은 물길"
+msgstr "Deep Water"
 
-msgid "안개 낀 연못"
-msgstr "Misty Pond"
+msgid "안개 낀 정원"
+msgstr "Misty Garden"
 
-msgid "연못지기"
-msgstr "Pond Keeper"
+msgid "정원지기"
+msgstr "Gardener"
 
-msgid "연못의 왕"
-msgstr "Pond King"
+msgid "정원의 왕"
+msgstr "Garden King"
 
 msgid "첫 낙뢰 자국"
 msgstr "First Scar"
@@ -3361,3 +3361,42 @@ msgstr "Clear the previous theme to unlock"
 
 msgid "마지막 스테이지 클리어 시 공개"
 msgstr "Clear the final stage to unlock"
+
+msgid "여는 법"
+msgstr "Unlock"
+
+msgid "친구에게 받은 맵 열기"
+msgstr "Open a map from a friend"
+
+msgid "마음에 드는 맵 저장"
+msgstr "Keep maps you like"
+
+msgid "맵 만들기"
+msgstr "Build"
+
+msgid "완성 시험 통과 후 공개"
+msgstr "Pass the test, then post"
+
+msgid "새 맵"
+msgstr "New map"
+
+msgid "매주 월요일 오전 9시 공개"
+msgstr "Every Monday, 9 AM Korea"
+
+msgid "1기당 %d점, 전멸 %d점 추가"
+msgstr "%d per piece, +%d for a clear"
+
+msgid "감점"
+msgstr "Cost"
+
+msgid "1칸 %d점, 2칸과 갈래 %d점, 속성 %d점"
+msgstr "1-tile %d, others %d, element %d"
+
+msgid "도전 규칙"
+msgstr "Runs"
+
+msgid "마지막 스테이지 클리어"
+msgstr "Clear the final stage"
+
+msgid "못 깨도 점수대로 기록"
+msgstr "Counts without a clear"

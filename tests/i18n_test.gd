@@ -100,7 +100,7 @@ func check_widths() -> void:
 	for t in ["화면을 누르면 다시보기", "이전 테마 클리어 시 공개", "마지막 스테이지 클리어 시 공개"]: fits("가이드 스토리", t, 280)
 	for i in Guide.GROUPS.size():
 		for j in Guide.GROUPS[i].size():
-			fits("가이드 항목", Guide.GROUPS[i][j], 57 if i == 2 and j < 4 else 116)
+			fits("가이드 항목", Guide.GROUPS[i][j], 57 if i in Guide.PAIRED and j < 4 else 116)
 	# 목록 글: "-" 표시와 이름 칸을 뺀 나머지 폭 안에 들어가는지
 	var K: Dictionary = load("res://main.gd").get_script_constant_map()
 	for locale in ["ko", "en"]:
