@@ -1992,6 +1992,21 @@ msgstr "Add a piece to knock down"
 msgid "가방에 도미노가 필요함"
 msgstr "Add dominoes to the bag"
 
+msgid "게임 주인의 구글 계정에서만 열림"
+msgstr "Only for the game owner's account"
+
+msgid "게임 주인의 구글 계정에서만 열림\n지금은 구글 로그인 안 됨"
+msgstr "Only for the game owner\nNot signed in with Google"
+
+msgid "로그인 확인 실패 · 인터넷 연결 확인"
+msgstr "Sign-in failed · Check connection"
+
+msgid "개발자 모드에서는 안 열림\n새로고침 뒤 다시 입력"
+msgstr "Not in developer mode\nReload and try again"
+
+msgid "없는 주차"
+msgstr "No such week"
+
 msgid "맵 코드가 아님"
 msgstr "This is not a map code"
 

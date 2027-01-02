@@ -40,6 +40,32 @@ func locked() -> bool:
 		if not stopped: return false
 	return true
 
+# 코드 입력의 "위클리 N"·"위클리 N 정답": 주인이 아니면 까닭을 알려 주고, 주인이면 그 주차가 열림
+func week_codes(acc) -> void:
+	var arena = game.arena
+	var why := func(code: String) -> String:
+		arena.take_code(code)
+		await wait(3)
+		var said: String = "\n".join(game.popup.lines) if game.modal.visible else ""
+		await shot("week_" + str(said.length()))
+		game.close_modal()
+		return said
+	game.show_screen("arena")
+	await wait(60)
+	check(game.tr("없는 주차") == await why.call("위클리999정답"), "없는 주차 안내")
+	check(not game.test_session or game.tr("개발자 모드에서는 안 열림\n새로고침 뒤 다시 입력") == await why.call("위클리1정답"), "개발자 모드 안내")
+	acc.me.google = false
+	acc.is_owner = false
+	check(game.tr("게임 주인의 구글 계정에서만 열림\n지금은 구글 로그인 안 됨") == await why.call("위클리1정답"), "로그인 안 했을 때 안내")
+	acc.me.google = true
+	acc.keep_login("t", "r", "다른 사람", 3600)
+	check(game.tr("게임 주인의 구글 계정에서만 열림") == await why.call(" 위클리 1 정답 "), "다른 계정일 때 안내")
+	acc.keep_login("t", "r", "주인", 3600)
+	arena.take_code("위클리 1")
+	await wait(60)
+	check(game.screen != "arena" and arena.playing.get("trial", false), "주인은 위클리 1 이 열림")
+	game.close_modal()
+
 func run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -90,6 +116,7 @@ func run() -> void:
 	check(not game.dev_on, "로그인만으로 저장이 멈추지 않음")
 	check(game.arena.weekly.ahead("위클리 1") == 0, "주인은 위클리 미리 해 보기 됨")
 	game.close_modal()
+	await week_codes(acc)
 	game.show_screen("menu")
 	await shot("4_owner_menu")
 	game.press_dev()

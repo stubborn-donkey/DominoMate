@@ -547,13 +547,9 @@ func ask_code() -> void:
 func take_code(text: String) -> void:
 	if text.strip_edges() == "":
 		return
-	if text.strip_edges().ends_with("정답") and game.account.is_owner:
-		var answer_week := weekly.ahead(text.strip_edges().trim_suffix("정답"))
-		if answer_week >= 0:
-			weekly.show_answer(answer_week)
-			return
-	var ahead := weekly.ahead(text)
-	if ahead >= 0: return weekly.practice(ahead)
+	if weekly.is_week_code(text):
+		take_week(text)
+		return
 	if full(): return
 	var r := Code.decode(text)
 	if r.has("error"):
@@ -570,6 +566,25 @@ func take_code(text: String) -> void:
 	save_soon()
 	refresh()
 	game.sfx.play("get_item", -3.0)
+
+# "위클리 3"(미리 해 보기)과 "위클리 3 정답"(컴퓨터 풀이). 게임 주인의 계정에서만 열리고, 안 열리면 까닭을 알려 줌
+func take_week(text: String) -> void:
+	var user = game.account
+	# 게임을 켠 직후나 인터넷이 끊겼던 뒤에는 로그인 확인이 아직 안 끝났을 수 있어서 먼저 기다림
+	if user.me.google and not user.is_owner: await user.login()
+	if not is_inside_tree() or game.screen != "arena" or game.tr_t0 >= 0: return
+	var answer := text.strip_edges().ends_with("정답")
+	if not (user.is_owner if answer else game.is_dev()):
+		var why := "게임 주인의 구글 계정에서만 열림"
+		if user.me.google and user.token == "": why = "로그인 확인 실패 · 인터넷 연결 확인"
+		elif not user.me.google: why = "게임 주인의 구글 계정에서만 열림\n지금은 구글 로그인 안 됨"
+		return game.show_modal("코드 확인 실패", why, [["확인", game.close_modal]])
+	var w := weekly.ahead(text.strip_edges().trim_suffix("정답"))
+	if w < 0: return game.show_modal("코드 확인 실패", "없는 주차", [["확인", game.close_modal]])
+	if answer and game.test_session:   # 개발자 모드에서는 서버에 묻지 않음
+		return game.show_modal("코드 확인 실패", "개발자 모드에서는 안 열림\n새로고침 뒤 다시 입력", [["확인", game.close_modal]])
+	if answer: weekly.show_answer(w)
+	else: weekly.practice(w)
 
 func ask_name() -> void:
 	ask_text(tr("맵 이름 (%d자까지)") % Code.NAME_MAX, maps[sel].map.name, Code.NAME_MAX, func(t: String):
