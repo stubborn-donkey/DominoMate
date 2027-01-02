@@ -2,19 +2,19 @@
 # turn = 앞에 온 땅의 번호(소수 가능). 여섯 칸을 넘어가도 계속 커지기만 해서 끝없이 돈다.
 extends Control
 
-const SHEET = preload("res://art/title/themes_hd.png")   # tests/theme_art.gd -- --hd=2
+const SHEET = preload("res://art/title/themes_hd.png")   # tests/theme_art.gd -- --hd=1.5
 const PIC := Vector2(136, 64)
 const FRAMES := 36                 # 모형 움직임 한 바퀴 (10fps, 3.6초)
-const CELL := Vector2(272, 128)    # 그림 한 칸
+const CELL := Vector2(204, 96)     # 그림 한 칸
 const FOOT := Vector2(68, 44)      # 그림 속 땅의 한가운데 (판에 닿는 자리)
-const NEAR := 2.5                  # 맨 앞 땅의 크기
-const DEEP := 4.4                  # 클수록 뒤쪽이 더 작고 멀어 보임
-const RADIUS := 425.0
-const HORIZON := 62.0              # 판이 아득히 멀어지면 닿는 높이
-const DROP := 114.0                # 그 높이에서 맨 앞 땅까지의 거리
-const STEP_PX := 180.0             # 한 칸 돌리는 데 끄는 거리
+const NEAR := 2.1                  # 맨 앞 땅의 크기
+const DEEP := 3.8                  # 클수록 뒤쪽이 더 작고 멀어 보임
+const RADIUS := 370.0
+const HORIZON := 60.0              # 판이 아득히 멀어지면 닿는 높이
+const DROP := 119.0                # 그 높이에서 맨 앞 땅까지의 거리
+const STEP_PX := 210.0             # 한 칸 돌리는 데 끄는 거리
 const TAP_PX := 7.0
-const GLIDE := 6.2                 # 작을수록 천천히 돌아감 (한 칸에 약 1초, 부드럽게 출발하고 멈춤)
+const GLIDE := 4.2                 # 작을수록 천천히 돌아감 (한 칸에 약 1.7초, 부드럽게 출발하고 멈춤)
 
 var game
 var turn := 0.0
