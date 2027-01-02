@@ -1,5 +1,5 @@
 # godot --script res://tests/theme_art.gd              → art/title/themes.png (136x64, 가로 24칸)
-# godot --script res://tests/theme_art.gd -- --hd=1.5    → art/title/themes_hd.png (회전판용, 1.5배로 촘촘하게, 땅마다 12칸씩 두 줄)
+# godot --script res://tests/theme_art.gd -- --hd=2    → art/title/themes_hd.png (회전판용, 2배로 촘촘하게, 땅마다 12칸씩 두 줄)
 # 게임의 블록과 기물을 작은 판 위에 렌더링한다. 런타임에는 이 한 장만 사용한다.
 extends SceneTree
 

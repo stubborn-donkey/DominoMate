@@ -5,7 +5,7 @@ extends Control
 const Ring = preload("res://theme_ring.gd")
 const IN := .62
 const OUT := .42
-const CLOSER := 1.75       # 다가갔을 때 땅이 커지는 배수
+const CLOSER := 1.5       # 다가갔을 때 땅이 커지는 배수
 var game
 var key: String
 var from: Rect2            # 시작할 때 땅 그림의 자리

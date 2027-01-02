@@ -6,7 +6,7 @@ uniform float drop = 122.0;
 uniform float deep = 3.0;
 uniform float radius = 325.0;
 uniform float turn = 0.0;
-const float EDGE = 1.17;
+const float EDGE = 1.10;
 varying float shown;   // 서서히 사라질 때의 투명도
 
 void vertex() {
@@ -32,10 +32,10 @@ vec4 paint(vec2 p) {
 	float a = atan(q.x, q.y) / TAU + turn;
 	float cell = mod(floor(a * 24.0 + 0.5) + floor(r * 5.0), 2.0);
 	vec3 c = mix(vec3(0.235, 0.196, 0.263), vec3(0.310, 0.263, 0.333), cell);
-	if (r > 1.05) c = vec3(0.42, 0.255, 0.15);
-	if (r > 1.13) c = vec3(0.73, 0.44, 0.16);
-	if (abs(r - 1.05) < 0.012) c = vec3(0.13, 0.08, 0.12);
-	if (r > 1.05 && r < 1.13 && abs(fract(a * 24.0 + 0.5) - 0.5) < 0.06) c = vec3(0.96, 0.77, 0.26);
+	if (r > 1.03) c = vec3(0.42, 0.255, 0.15);
+	if (r > 1.077) c = vec3(0.73, 0.44, 0.16);
+	if (abs(r - 1.03) < 0.008) c = vec3(0.13, 0.08, 0.12);
+	if (r > 1.03 && r < 1.077 && abs(fract(a * 24.0 + 0.5) - 0.5) < 0.06) c = vec3(0.96, 0.77, 0.26);
 	return vec4(c * mix(0.55, 1.0, smoothstep(0.25, 1.0, s)), 1.0);
 }
 
