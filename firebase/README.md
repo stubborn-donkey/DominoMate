@@ -195,7 +195,8 @@ FROM events WHERE schema=2 AND result='fail' AND dev=0 AND COALESCE(practice,0)=
 
 1. `tests/weekly_big.gd` 로 캐고 `tests/weekly_export.gd` 로 `weekly_maps.gd` 맨 뒤에 옮겨 적기
 2. `godot --headless -s tests/weekly_feed_export.gd -- 새파일.json 지금올라간파일.json` 으로 파일 만들기. 이미 열린 주의 맵이 달라지면 멈춤
-3. 새 파일을 홈 저장소의 `domino-mate/weekly.json` 으로 올리기. 이미 열린 주에는 맵을 더하거나 바꾸지 않기 (사람마다 다른 맵으로 겨루게 됨)
+3. **맵을 공개하기 전에 정답 넣기.** `godot --headless -s tests/weekly_answers_export.gd -- 새파일.json 정답.json 풀이1.var 풀이2.var ...` 로 모으고, 대시보드 저장소의 `node tools/send_weekly_answers.mjs 정답.json --send` 로 보내기. 대시보드와 게임의 `위클리1정답` 이 읽어요. 주인만 볼 수 있고, 정답 파일은 공개 저장소에 넣지 않기
+4. 새 파일을 홈 저장소의 `domino-mate/weekly.json` 으로 올리기. 이미 열린 주에는 맵을 더하거나 바꾸지 않기 (사람마다 다른 맵으로 겨루게 됨)
 
 새 말이나 장치처럼 연쇄 규칙이 달라지는 맵은 `arena_code.gd` 의 `RULES` 를 올린 앱에서만 열리고, 옛 앱에는 업데이트 안내가 나와요.
 
