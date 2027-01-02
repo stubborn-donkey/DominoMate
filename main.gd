@@ -5149,7 +5149,7 @@ func _process(delta: float) -> void:
 	welcome()
 	update_title_fx(delta)
 	if theme_ring.is_visible_in_tree() or title_sel.visible:
-		var frame := int(clock / 100.0) % 24
+		var frame := int(clock / 100.0) % ThemeRing.FRAMES
 		if theme_frame != frame:
 			theme_frame = frame
 			if title_sel.visible:

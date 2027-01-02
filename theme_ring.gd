@@ -4,6 +4,7 @@ extends Control
 
 const SHEET = preload("res://art/title/themes_hd.png")   # tests/theme_art.gd -- --hd=2
 const PIC := Vector2(136, 64)
+const FRAMES := 36                 # 모형 움직임 한 바퀴 (10fps, 3.6초)
 const CELL := Vector2(272, 128)    # 그림 한 칸
 const FOOT := Vector2(68, 44)      # 그림 속 땅의 한가운데 (판에 닿는 자리)
 const NEAR := 3.1                  # 맨 앞 땅의 크기
@@ -20,8 +21,6 @@ var goal := 0.0
 var faced := false                 # 처음 한 번은 지금 깰 땅을 앞에 둠
 var drag := {}
 var plate: Button
-var prev: Button
-var next: Button
 var face := Control.new()
 var disc := ColorRect.new()
 var dimmer: ColorRect
@@ -55,8 +54,6 @@ func setup(owner_game) -> void:
 	face.set_anchors_preset(PRESET_FULL_RECT)
 	face.draw.connect(draw_plate)
 	plate.add_child(face)
-	prev = arrow(-1, "이전 테마")
-	next = arrow(1, "다음 테마")
 	resized.connect(place)
 	place()
 
@@ -74,53 +71,10 @@ func bare(b: Button) -> void:   # 상자 없는 버튼
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 
-# 넘기는 버튼: 그쪽으로 차례로 쓰러지는 도미노 세 개
-func arrow(way: int, label: String) -> Button:
-	var b: Button = game.mk_btn("", step.bind(way), self)
-	bare(b)
-	b.size = Vector2(56, 40)
-	b.accessibility_name = tr(label)
-	var ic := TextureRect.new()
-	ic.texture = falling()
-	ic.flip_h = way < 0
-	ic.texture_filter = TEXTURE_FILTER_NEAREST
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	ic.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	ic.mouse_filter = MOUSE_FILTER_IGNORE
-	b.add_child(ic)
-	b.button_down.connect(func(): ic.modulate = Color(1.25, 1.1, .6))
-	b.button_up.connect(func(): ic.modulate = Color.WHITE)
-	return b
-
-static var fall_tex: ImageTexture
-static func falling() -> ImageTexture:
-	if fall_tex: return fall_tex
-	var img := Image.create(54, 32, false, Image.FORMAT_RGBA8)
-	# [밑동 오른쪽 아래, 기운 각도, 색]. 뒤엣것이 앞엣것에 기대는 모양
-	for d in [[Vector2(31, 28), 58., "fff1cc"], [Vector2(21, 28), 36., "e6d6b0"], [Vector2(12, 28), 14., "c2b18e"]]:
-		var up := Vector2.UP.rotated(deg_to_rad(d[1]))
-		var left := up.rotated(-PI / 2)
-		var fill := Color(d[2])
-		for y in 32:
-			for x in 54:
-				var q: Vector2 = Vector2(x + .5, y + .5) - d[0]
-				var h := q.dot(up)
-				var w := q.dot(left)
-				if h < -1.2 or h > 23.2 or w < -1.2 or w > 8.2: continue
-				var c := fill
-				if h < 0. or h > 22. or w < 0. or w > 7.: c = Color("1a1020")
-				elif w < 2.: c = fill.darkened(.3)   # 두께(아래로 향한 면)
-				elif absf(h - 11.) < .7: c = fill.darkened(.55)
-				img.set_pixel(x, y, c)
-	fall_tex = ImageTexture.create_from_image(img)
-	return fall_tex
-
 func place() -> void:
 	var y := lift() + 228
 	var x := roundf(size.x * .5)
 	plate.position = Vector2(x - 95, y)
-	prev.position = Vector2(x - 158, y)
-	next.position = Vector2(x + 102, y)
 
 func lift() -> float:   # 세로로 긴 화면에서는 가운데로 내림
 	return roundf(maxf(0., size.y - 270.) * .5)
@@ -278,9 +232,9 @@ func by_depth() -> Array:
 	order.sort_custom(func(a, b): return near_of(a) < near_of(b))
 	return order
 
-# 땅 k의 f번째 장면이 그림 한 장 안에서 있는 자리 (땅마다 12칸씩 두 줄)
+# 땅 k의 f번째 장면이 그림 한 장 안에서 있는 자리 (땅마다 12칸씩 세 줄)
 static func cell(k: int, f: int) -> Rect2:
-	return Rect2(Vector2(f % 12, k * 2 + f / 12) * CELL, CELL)
+	return Rect2(Vector2(f % 12, k * FRAMES / 12 + f / 12) * CELL, CELL)
 
 # 잠긴 땅: 색이 빠지고 움직임도 멈춘 석상 (첫 장면만 회색으로)
 static var stone_tex: ImageTexture

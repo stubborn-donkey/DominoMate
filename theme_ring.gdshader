@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// 테마 회전판의 둥근 나무 판. 원근이 있는 원을 도트 한 점씩 계산해 그린다.
+// 테마 회전판의 둥근 돌판. 모형이 돋보이도록 채도를 낮게 둔다. 원근이 있는 원을 도트 한 점씩 계산해 그린다.
 uniform vec2 view = vec2(480.0, 270.0);
 uniform float horizon = 58.0;
 uniform float drop = 122.0;
@@ -22,8 +22,8 @@ float reach(vec2 p) {   // 판 한가운데에서 떨어진 거리 (1 = 땅들�
 vec4 paint(vec2 p) {
 	float r = reach(p);
 	if (r > EDGE) {   // 판의 옆면: 몇 점 위에 판이 있으면 두께로 칠함
-		if (reach(p - vec2(0.0, 1.0)) <= EDGE) return vec4(0.64, 0.39, 0.18, 1.0);
-		if (reach(p - vec2(0.0, 6.0)) <= EDGE) return vec4(0.36, 0.22, 0.14, 1.0);
+		if (reach(p - vec2(0.0, 1.0)) <= EDGE) return vec4(0.36, 0.31, 0.30, 1.0);
+		if (reach(p - vec2(0.0, 6.0)) <= EDGE) return vec4(0.19, 0.16, 0.18, 1.0);
 		if (reach(p - vec2(0.0, 8.0)) <= EDGE) return vec4(0.09, 0.06, 0.11, 1.0);
 		return vec4(0.0);
 	}
@@ -31,11 +31,11 @@ vec4 paint(vec2 p) {
 	vec2 q = vec2((p.x - view.x * 0.5) / (radius * s), 1.0 - 2.0 * (1.0 / s - 1.0) / deep);
 	float a = atan(q.x, q.y) / TAU + turn;
 	float cell = mod(floor(a * 24.0 + 0.5) + floor(r * 5.0), 2.0);
-	vec3 c = mix(vec3(0.235, 0.196, 0.263), vec3(0.310, 0.263, 0.333), cell);
-	if (r > 1.03) c = vec3(0.42, 0.255, 0.15);
-	if (r > 1.077) c = vec3(0.73, 0.44, 0.16);
+	vec3 c = mix(vec3(0.175, 0.160, 0.195), vec3(0.225, 0.205, 0.245), cell);
+	if (r > 1.03) c = vec3(0.215, 0.185, 0.200);
+	if (r > 1.077) c = vec3(0.375, 0.325, 0.305);
 	if (abs(r - 1.03) < 0.008) c = vec3(0.13, 0.08, 0.12);
-	if (r > 1.03 && r < 1.077 && abs(fract(a * 24.0 + 0.5) - 0.5) < 0.06) c = vec3(0.96, 0.77, 0.26);
+	if (r > 1.03 && r < 1.077 && abs(fract(a * 24.0 + 0.5) - 0.5) < 0.06) c = vec3(0.56, 0.49, 0.37);
 	return vec4(c * mix(0.55, 1.0, smoothstep(0.25, 1.0, s)), 1.0);
 }
 
