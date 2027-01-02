@@ -51,7 +51,11 @@ static func pick(s: String, k: String, x, y):
 		"stars2", "skin_seen_bits": return x | y          # 별 1·2·3개를 비트로 적음
 		"best", "skin_kills": return maxi(x, y)
 		"skin_eq": return x if x != 0 else y
-		"stage_hints": return x if x.size() >= y.size() else y
+		"stage_hints":
+			var seen := []
+			for hint in x + y:
+				if not seen.has(hint): seen.append(hint)
+			return seen
 		"stage_stats": return x if x.get("pushes", 0) >= y.get("pushes", 0) else y
 		"skins":
 			if k == "final" or k == "pending":

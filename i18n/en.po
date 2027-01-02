@@ -3409,3 +3409,12 @@ msgstr "“And now I stand alone.”"
 
 msgid "미노킹  「체크메이트.」"
 msgstr "Mino King  “Checkmate.”"
+
+msgid "등록된 풀이 없음"
+msgstr "No solution registered"
+
+msgid "풀이 조회 실패"
+msgstr "Could not load solution"
+
+msgid "맵과 풀이가 일치하지 않음"
+msgstr "Solution does not match this map"

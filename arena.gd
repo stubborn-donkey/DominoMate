@@ -540,15 +540,21 @@ func copy_complete(status: String) -> void:
 	game.show_modal("코드 복사 완료", "대화창에 붙여넣어 보내기\n받은 사람은 코드 입력에 붙여넣기", [["확인", game.close_modal]])
 
 func ask_code() -> void:
-	if full():
+	if not game.is_dev() and full():
 		return
 	ask_text("받은 코드 입력", "", 1200, take_code)
 
 func take_code(text: String) -> void:
 	if text.strip_edges() == "":
 		return
+	if text.strip_edges().ends_with("정답") and game.account.is_owner:
+		var answer_week := weekly.ahead(text.strip_edges().trim_suffix("정답"))
+		if answer_week >= 0:
+			weekly.show_answer(answer_week)
+			return
 	var ahead := weekly.ahead(text)
 	if ahead >= 0: return weekly.practice(ahead)
+	if full(): return
 	var r := Code.decode(text)
 	if r.has("error"):
 		return game.show_modal("코드 확인 실패", r.error, [["확인", game.close_modal]])
@@ -746,7 +752,7 @@ func start(from_editor: bool) -> void:
 	if playing.has("weekly"): game.dock.arena.cost = weekly.cost
 	game.dock.enter_stage(0, game.groups().size())
 	game.begin_map("")
-	if not from_editor: record.start(chosen())
+	if not from_editor and not playing.has("trial"): record.start(chosen())
 
 # 목표 개수: 제작자가 쓴 수, 아직 없으면 가방 전체
 func goal() -> int:

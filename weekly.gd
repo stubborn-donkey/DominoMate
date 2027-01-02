@@ -249,6 +249,7 @@ func _process(delta: float) -> void:
 	keep()
 
 func keep() -> void:
+	if arena.playing.has("answer"): return
 	if arena.playing.has("trial") and arena.game.mode == "arena" and arena.game.screen == "" and arena.game.phase == "place":
 		var now_placed: Array = arena.placed_now(arena.game.map)
 		if now_placed != drafts.get(arena.playing.id, []):
@@ -260,3 +261,37 @@ func keep() -> void:
 	if placed != layout:
 		layout = placed
 		save()
+
+# 소유자 전용 검증. 저장 경로는 표시 주차 그대로 1부터 시작한다.
+var reading_answer := false
+
+static func checked_answer(w: int, data: Dictionary) -> Array:
+	if w < 0 or w >= maxi(feed.size(), Maps.MAPS.size()) or newer(w): return []
+	var m := info(w)
+	if data.get("mapId") != m.id or data.get("score") != m.par: return []
+	var text = data.get("sol")
+	if not text is String or text.length() >= 600: return []
+	var placed := preload("res://weekly_rank.gd").unpack(text)
+	if placed.size() != m.count or not Code.wins(board(w), placed): return []
+	var foes := Code.count_things(board(w), "piece")
+	return placed if score(foes, foes, placed) == m.par else []
+
+func show_answer(w: int) -> void:
+	var g = arena.game
+	var user = g.account
+	if reading_answer or not user.is_owner or g.test_session: return
+	reading_answer = true
+	var r: Dictionary = await user.authed(user.docs() + "/weeklyAnswers/" + str(w+1), HTTPClient.METHOD_GET)
+	reading_answer = false
+	if not user.is_owner or g.screen != "arena" or g.tr_t0 >= 0: return
+	if r.code != 200 or not r.data is Dictionary:
+		g.say("등록된 풀이 없음" if r.code == 404 else "풀이 조회 실패")
+		return
+	var placed := checked_answer(w, user.values(r.data.get("fields", {})))
+	if placed.is_empty():
+		g.say("맵과 풀이가 일치하지 않음")
+		return
+	var e := entry(w, true)
+	e.trial = true
+	e.answer = true
+	open(e, placed)
