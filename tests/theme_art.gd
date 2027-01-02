@@ -34,9 +34,9 @@ func render() -> void:
 		b.outline_pp.hide()
 		b.focus = Vector3(0,0.47,0)
 		b.pitch = 22
-		b.yaw = -0.36
-		b.size = 4.23 if Rules.THEME_ORDER[i] in ["normal","mix","elec"] else 4.0
-		b.terrain.scale.y = 0.93
+		b.yaw = -0.29
+		b.size = [4.26,4.65,4.08,4.20,4.08,4.55][i]
+		b.terrain.scale.y = 0.87
 		b.apply_camera(SIZE)
 		build(Rules.THEME_ORDER[i])
 		var th = Rules.THEME_ORDER[i]
@@ -46,11 +46,12 @@ func render() -> void:
 			for n in b.terrain.get_children():
 				if n.has_meta("water"):
 					n.material_override = b.liquid_mat(th=="lava",0,tick/2,n.get_meta("water"))
-				if n.has_meta("fire"):
-					var j = n.get_meta("fire")
-					var t = fposmod(tick/24.0+j*0.37,1.0)
-					n.position = Vector3(-1.6+j*0.17+sin(t*6+j)*0.1,0.49+t*1.02,0.19)
-					n.scale = Vector3.ONE*(1.2-0.87*t)
+				if n.has_meta("mote"):
+					var j:int=n.get_meta("mote")
+					var t=fposmod(tick/24.+j*.37,1.)
+					var origin:Vector3=n.get_meta("origin")
+					n.position=origin+Vector3(.17*sin(t*TAU+j),t*.94,0)
+					n.scale=Vector3.ONE*sin(PI*t)
 			for j in (3 if tick==0 else 1):
 				await RenderingServer.frame_post_draw
 			var img = vp.get_texture().get_image()
@@ -58,6 +59,10 @@ func render() -> void:
 				var used=img.get_used_rect()
 				crop.position.y = used.position.y+(used.size.y-pic.y)/2
 				print(th," ",used," ",crop)
+			if not crop.encloses(img.get_used_rect()):
+				push_error("Clipped miniature %s frame %d" % [th,tick])
+				quit(1)
+				return
 			sheet.blit_rect(img,crop,Vector2i(tick%cols,i*rows+tick/cols)*pic)
 		b.free()
 	vp.free()
@@ -80,66 +85,151 @@ func tile(x:float, z:float, element:String, lean:=0.0) -> void:
 	node.rotation.y = 0.35
 	node.set_meta("lean", lean)
 
+func mote(at:Vector3, j:int, color:String):
+	var n=b.glow_box(b.terrain,Vector3(.074,.093,.065),at,Color(color))
+	n.set_meta("origin",at)
+	n.set_meta("mote",j)
+
+func pillar(x:float,z:float,height:float,base:String,cap:String):
+	box(Vector3(x,height*.5,z),Vector3(.25,height,.27),base)
+	for y in [.08,height]:
+		box(Vector3(x,y,z),Vector3(.34,.12,.36),cap)
+
 func build(th:String) -> void:
 	var palette := {
-		"tutorial":["#a6c096","#6c9874"], "normal":["#a39285","#796961"],
-		"pond":["#4eb4e3","#3684bc"], "elec":["#697289","#40455c"],
-		"lava":["#a44d39","#793735"], "mix":["#9e5d77","#653e64"]
-	}
-	box(Vector3(0,-0.32,0),Vector3(3.91,0.25,1.91),"#302235")
+		"tutorial":["788c50","8d995a"],"normal":["625a6e","73677a"],
+		"pond":["3685a1","306d86"],"elec":["52536f","65647c"],
+		"lava":["813330","ae4230"],"mix":["4e3d5d","695675"]}
+	var trim:String={"tutorial":"664432","normal":"47384e","pond":"4e918f","elec":"38344e","lava":"672432","mix":"cf9443"}[th]
+	box(Vector3(0,-.29,0),Vector3(4.04,.14,2.04),trim)
+	box(Vector3(0,-.41,0),Vector3(3.83,.11,1.86),"261c31")
 	for x in 4:
 		for z in 2:
-			var pos := Vector3(x-1.5,0,z-0.5)
-			box(pos-Vector3.UP*0.13,Vector3(0.99,0.26,0.99),palette[th][(x+z)%2])
+			var pos := Vector3(x-1.5,0,z-.5)
+			box(pos-Vector3.UP*.115,Vector3(.99,.23,.99),palette[th][(x+z)%2])
 			if th in ["pond","lava"]:
-				b.floor_plane(b.terrain,Vector2.ONE,pos+Vector3.UP*0.01,b.liquid_mat(th=="lava",0,1,x+z)).set_meta("water",x+z)
+				b.floor_plane(b.terrain,Vector2.ONE,pos+Vector3.UP*.01,b.liquid_mat(th=="lava",0,1,x+z)).set_meta("water",x+z)
 	match th:
-		"tutorial":
-			tile(-1.57,0.12,"",0.44)
-			tile(-0.63,0.12,"",0.18)
-			tile(0.18,0.12,"")
-			piece("slime","",Vector3(1.28,0,0.08))
-		"normal":
-			b.make_switch(Vector3(-1.15,0,0.4))
-			b.make_door(Vector3(0.68,0,-0.19),0,0)
-			for x in [0.02,1.34]:
-				for j in 4:
-					box(Vector3(x,0.17+j*0.34,-0.19),Vector3(0.42,0.33,0.69),"#a49b98" if j%2 else "#756c79")
-			box(Vector3(0.68,1.44,-0.19),Vector3(1.95,0.2,0.79),"#d7c5a6")
-			box(Vector3(0.68,1.41,0.23),Vector3(0.24,0.27,0.09),"#ffc43d")
-			b.make_rock(Vector3(-1.41,0,-0.51),0,0)
-		"pond":
-			garden()
-		"elec":
-			b.m = Rules.parse_level({th="elec",map=["====","===="]},[])
-			for x in 4:
-				b.make_wire(Vector3(x-1.5,0,0.5),x,1)
-			for j in 9:
-				var h:float=[.48,.88,.52,.28,.57,.78,1.17,.79,.44][j]
-				box(Vector3((j-4)*.41,h/2,-.52),Vector3(.43,h,.53),"#48435e" if j%2 else "#35314a")
-				box(Vector3((j-4)*.41,h,-.52),Vector3(.43,.06,.53),"#8581a1")
-				box(Vector3((j-4)*.4,1.81+.09*sin(j*2.),-.71),Vector3(.64,.22,.42),"#45415c")
-			for j in 10:
-				var bolt=b.glow_box(b.terrain,Vector3(.12 if j!=4 else .33,.13,.09),Vector3(-.92-.064*j+(.24 if j>4 else .11 if j==4 else 0.),1.87-j*.116,-.17),Color("#e4faff"))
-				bolt.set_meta("bolt",true)
-			tile(0,0,"elec")
-			for j in 3:
-				var spark := b.glow_box(b.terrain,Vector3(.24,.08,.105),Vector3(0,.115,.5),Color("#ffea78" if j else "#efffff"))
-				spark.set_meta("spark",j)
-		"lava":
-			b.make_woodpile(b.terrain,Vector3(-1.17,0.03,0.18),Vector2i.ZERO)
-			piece("iron","fire",Vector3(0.87,0.04,-0.1))
-			for j in 7:
-				b.glow_box(b.terrain,Vector3(0.11,0.14,0.1),Vector3(-1.6+j*0.17,0.62+(j*5%7)*0.11,0.19),Color("#ffdb54" if j%2 else "#ff6722")).set_meta("fire",j)
-		"mix":
-			box(Vector3(0,0.06,0),Vector3(1.95,0.12,1.88),"#e8ab3b")
-			box(Vector3(0,0.15,0),Vector3(1.79,0.08,1.85),"#942c45")
-			piece("boss","",Vector3(0,0.19,0.12))
-			for x in [-1.48,1.48]:
-				piece("ice","",Vector3(x,0,-0.34))
+		"tutorial": training()
+		"normal": gate()
+		"pond": garden()
+		"elec": ridge()
+		"lava": canyon()
+		"mix": throne()
 
-# 한 주기 안에 순서대로 움직인다. 게임판의 스위치와 기물에는 영향을 주지 않는다.
+func training():
+	for x in [-1.8,-.6,.6,1.8]: pillar(x,-.76,.51,"684128","b27c46")
+	for h in [.16,.38]: box(Vector3(0,h,-.76),Vector3(3.75,.105,.11),"8c5936")
+	for j in 6:
+		box(Vector3((j-2.5)*.58,.025,.22),Vector3(.55,.05,.77),"b39969" if j%2 else "96815e")
+	for x in [-1.63,1.54]:
+		var y:float=1.24 if x<0 else .81
+		box(Vector3(x,.45,-.64),Vector3(.18,.9,.18),"694132")
+		for j in 3:
+			var size:float=[.95,.73,.39][j]
+			box(Vector3(x+.09*j,y+.22*j,-.63),Vector3(size,.39,size*.84),["3f6641","628943","9ab74d"][j])
+	for j in 3: tile(-1.29+.78*j,.3,"",.38-.17*j)
+	piece("slime","",Vector3(1.16,.045,.25))
+	for j in 3: mote(Vector3(-1.75+j*1.58,.23,.62),j,"ffd56a")
+
+func gate():
+	for side in [-1,1]:
+		var x:float=side*1.39
+		for j in 4:
+			box(Vector3(x,.19+.37*j,-.28),Vector3(.88,.357,.88),"756c83" if j%2 else "5d576d")
+		box(Vector3(x,1.51,-.28),Vector3(1.04,.17,1.01),"afa0a0")
+		for dx in [-.36,0,.36]:
+			box(Vector3(x+dx,1.71,-.28),Vector3(.22,.26,.94),"827688")
+		box(Vector3(x,.87,.18),Vector3(.57,.98,.06),"922b43")
+		box(Vector3(x,.89,.22),Vector3(.29,.26,.04),"e6ac55")
+		for dx in [-.14,0,.14]: box(Vector3(x+dx,1.06,.22),Vector3(.075,.14,.04),"ffe09d")
+		box(Vector3(x,.71,.22),Vector3(.41,.09,.04),"e6ac55")
+		for j in 6:
+			box(Vector3(x-side*.15*j,.55-.062*j,.36+.04*j),Vector3(.17,.12,.12),"312839" if j%2 else "8b8794")
+	box(Vector3(0,1.27,-.34),Vector3(2.,.26,.69),"b09a8b")
+	for x in [-.72,-.48,0,.48,.72]: box(Vector3(x,.65,-.43),Vector3(.09,1.25,.13),"272131")
+	b.make_door(Vector3(0,0,-.15),0,0)
+	b.make_switch(Vector3(-.32,0,.59))
+
+func ridge():
+	b.m=Rules.parse_level({th="elec",map=["....","===="]},[])
+	for x in 4: b.make_wire(Vector3(x-1.5,0,.5),x,1)
+	for j in 13:
+		var h:float=[.43,.62,.89,1.03,.91,.76,.53,.43,.59,.88,1.16,1.27,1.14][j]
+		var x:float=(j-6)*.3
+		box(Vector3(x,.5*h,-.67),Vector3(.32,h,.64),"433f5a" if j%3 else "514d67")
+		box(Vector3(x,h,-.67),Vector3(.32,.058,.64),"8a88aa")
+	for x in [-1.51,1.52]: b.theme_rock(Vector3(x,0,.04),"elec")
+	piece("ice","elec",Vector3(.13,.02,-.01))
+	# One short descending leader, a return stroke, then a fading ground pulse.
+	var path:=[Vector2(-.92,2.03),Vector2(-1.11,1.81),Vector2(-1.08,1.73),Vector2(-1.39,1.46),Vector2(-1.28,1.39),Vector2(-1.46,1.14),Vector2(-1.44,1.01),Vector2(-1.59,.63)]
+	arc(path,0)
+	arc([path[2],Vector2(-.86,1.54),Vector2(-.88,1.44),Vector2(-.69,1.27)],1)
+	arc([path[5],Vector2(-1.68,1.06),Vector2(-1.82,.86)],2)
+	for j in 5:
+		var spark=b.glow_box(b.terrain,Vector3(.052,.067,.05),Vector3.ZERO,Color("d2faff"))
+		spark.set_meta("shard",j)
+	# The board uses flat shading, so tint only the struck rock's own faces.
+	for rock in b.terrain.get_children():
+		if rock is MeshInstance3D or rock.position.x> -1.5: continue
+		rock.set_meta("strike",true)
+		for face in rock.get_children():
+			face.set_meta("base",face.material_override.get_shader_parameter("col"))
+	for j in 3:
+		var spark=b.glow_box(b.terrain,Vector3(.22,.066,.095),Vector3(0,.067,.5),Color("ffea78" if j else "efffff"))
+		spark.set_meta("spark",j)
+
+func arc(points:Array,branch:int):
+	for i in range(1,points.size()):
+		var d:Vector2=points[i]-points[i-1]
+		var mid:Vector2=points[i-1]+d*.5
+		var width:=.069 if branch==0 else .038
+		var segment=b.glow_box(b.terrain,Vector3(width,d.length()+.026,width),Vector3(mid.x,mid.y,.04),Color("def8ff"))
+		segment.rotation.z=-atan2(d.x,d.y)
+		segment.set_meta("arc",i)
+		segment.set_meta("branch",branch)
+
+func canyon():
+	for side in [-1,1]:
+		for j in 4:
+			var h:float=[.48,.73,1.11,.88][j]+side*.11
+			var x:float=side*(1.+.255*j)
+			box(Vector3(x,h*.5,-.59),Vector3(.29,h,.58),"382639")
+			box(Vector3(x,h,-.59),Vector3(.29,.055,.58),"844043")
+		box(Vector3(side*1.28,.091,.07),Vector3(1.38,.18,1.26),"432c39")
+		box(Vector3(side*1.56,.14,.71),Vector3(.64,.25,.34),"623543")
+		b.theme_rock(Vector3(side*1.57,.2,-.14),"lava")
+	b.make_woodpile(b.terrain,Vector3(-1.04,.2,.33),Vector2i.ZERO)
+	piece("iron","fire",Vector3(1.02,.19,.16))
+	for j in 8: mote(Vector3(-.44+j*.12,.13,.25),j,"ffcb43" if j%3 else "ff5424")
+
+func throne():
+	for j in 3:
+		box(Vector3(0,.06+j*.12,-.14*j),Vector3(2.19-.28*j,.12,1.88-.27*j),"9b723e")
+		box(Vector3(0,.124+j*.12,-.14*j),Vector3(1.74-.28*j,.025,1.88-.27*j),"9c233d")
+	box(Vector3(0,1.08,-.72),Vector3(1.17,1.64,.16),"64233c")
+	for x in [-.59,.59]:
+		box(Vector3(x,1.12,-.72),Vector3(.09,1.77,.21),"ce9144")
+	box(Vector3(0,1.96,-.72),Vector3(1.25,.12,.17),"efba62")
+	for side in [-1,1]:
+		var x:float=1.61*side
+		pillar(x,-.66,1.64,"635074","dda74e")
+		box(Vector3(x,1.25,-.45),Vector3(.48,.83,.06),"94263e")
+		box(Vector3(x,1.34,-.4),Vector3(.09,.42,.06),"f2c463")
+		box(Vector3(x,1.4,-.4),Vector3(.29,.09,.06),"f2c463")
+		piece("ice","",Vector3(x,0,.34))
+		for j in 3: mote(Vector3(side*(.58+j*.13),.45,.47),j,"fad37a")
+	piece("boss","",Vector3(0,.38,-.09))
+
 func garden() -> void:
+	for x in [-1.86,1.81]:
+		pillar(x,-.71,.64,"567675","a0b598")
+		box(Vector3(x,.74,-.71),Vector3(.31,.09,.29),"67974b")
+	for j in 6:
+		box(Vector3(-.57+j*.14,-.19,.994),Vector3(.14,.43+.11*sin(j*3.),.08),"4899c1" if j%2 else "79c8de")
+	for j in 3:
+		var fall=b.glow_box(b.terrain,Vector3(.079,.12,.05),Vector3.ZERO,Color("b8efff"))
+		fall.set_meta("fall",j)
 	for j in 3:
 		b.stepping_stone(Vector3(-1.42+j*1.15,.10,.48-j*.16),j)
 	piece("drop","water",Vector3(.88,.11,.16))
@@ -181,6 +271,9 @@ func animate(th: String, tick: int) -> void:
 	match th:
 		"pond":
 			for n in b.terrain.get_children():
+				if n.has_meta("fall"):
+					var j:int=n.get_meta("fall")
+					n.position=Vector3(-.51+j*.255,-.04-.34*fposmod(tick/8.+j*.41,1.),1.051)
 				if n.has_meta("spill"):
 					var j:int=n.get_meta("spill")
 					var t:=fposmod(tick/8.+j*.5,1.)
@@ -198,11 +291,28 @@ func animate(th: String, tick: int) -> void:
 			b.door_nodes[0].position.y = -.45 * press
 		"elec":
 			for node in b.terrain.get_children():
-				if node.has_meta("bolt"): node.visible=tick in [0,1,9,11,12,13,14]
+				var age:=tick-9
+				if node.has_meta("strike"):
+					var flash:float=[.045,.16,.75,.36,.17,.055][age+2] if age>=-2 and age<=3 else 0.
+					for face in node.get_children():
+						var base:Color=face.get_meta("base")
+						face.material_override=b.block_mat(base.lerp(Color("bceaff"),flash))
+				if node.has_meta("arc"):
+					var branch:int=node.get_meta("branch")
+					node.visible=(age==-1 and branch==0 and node.get_meta("arc")<=3) or age==0 or (age==1 and branch==0)
+					node.scale.x=1.35 if age==0 else .67
+					node.material_override.albedo_color=Color("f3ffff") if age==0 and branch==0 else Color("94bbec")
+				if node.has_meta("shard"):
+					var j:int=node.get_meta("shard")
+					node.visible=age>=0 and age<=3
+					var radius:=.08+.114*age
+					node.position=Vector3(-1.57+cos(.3+j*.61)*radius,.65+sin(.3+j*.61)*radius-.029*age*age,.16)
 				if node.has_meta("spark"):
-					var step := float(tick - 11) - .52 * float(node.get_meta("spark"))
+					var step := float(age-1) - .52 * float(node.get_meta("spark"))
 					node.visible = step >= 0 and step <= 7
-					node.position.x = (step / 7.0 - .5) * 3.5
+					node.position.x = -1.53 + step*.456
+					node.position.y = .066+.55*pow(1.-clampf(step,0.,1.),2.)
+					node.position.z = .5-.32*(1.-clampf(step,0.,1.))
 		"mix":
 			var flash := sin(PI * clampf((tick - 17) / 6.0, 0, 1))
 			for n in b.terrain.get_children():
@@ -210,5 +320,5 @@ func animate(th: String, tick: int) -> void:
 					n.free()
 			if flash > .01:
 				for size in [Vector3(.39,.06,.06), Vector3(.06,.39,.06)]:
-					var glint := b.glow_box(b.terrain,size * flash,Vector3(.21,1.94,.26),Color("#fffad4"))
+					var glint := b.glow_box(b.terrain,size * flash,Vector3(.21,2.10,.11),Color("#fffad4"))
 					glint.set_meta("glint",true)
