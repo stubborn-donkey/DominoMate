@@ -133,6 +133,22 @@ func blob_walk(start: Vector2i, n: int) -> Array:
 		path.append(cur)
 	return path
 
+# ----- tests/weekly_rooms.gd (두 방 판) 가 바꿔 쓰는 자리. 여기 기본값은 한 방 판 그대로 -----
+func prepare() -> void:                        # 깔기 전에 벽 세우기
+	pass
+func first_cell() -> Vector2i:                 # 첫 시작 칸
+	return Vector2i(randi() % W, randi() % H)
+func more_starts(_q: Array) -> void:           # 다른 방의 시작 칸
+	pass
+func can_dom(_c: Vector2i) -> bool:            # 이 칸에 도미노를 더 깔아도 되는가
+	return sol.size() < dmax
+func wants_piece(_c: Vector2i, waiting: int, target: int) -> bool:   # 이 칸 근처에 말이 더 필요한가
+	return ens.size() + waiting < target
+func door_spot(c: Vector2i) -> bool:           # 문을 달아도 되는 칸
+	return isfree(c)
+func sw_spot(_c: Vector2i) -> bool:            # 버튼을 놓아도 되는 칸
+	return true
+
 func build() -> bool:
 	cells = []
 	res = {}
@@ -147,7 +163,10 @@ func build() -> bool:
 	special = 0
 	for i in W * H:
 		cells.append({t = "f", push = false})
-	var p := Vector2i(randi() % W, randi() % H)
+	prepare()
+	var p := first_cell()
+	if not isfree(p):
+		return false
 	take(p)
 	cells[key(p)].push = true
 	var d := randi() % 8
@@ -158,6 +177,7 @@ func build() -> bool:
 	var el0 := tel(pick_theme()) if randf() < 0.35 else ""
 	sol.append({x = p.x, y = p.y, dir = d, k = "n", el = el0})
 	var q := [[p + D8[d], d, el0]]
+	more_starts(q)
 	var guard := 0
 	var n_en_target := min_en + randi() % 4
 	while q.size() > 0:
@@ -171,8 +191,8 @@ func build() -> bool:
 		var vv: Vector2i = D8[v]
 		if not isfree(c):
 			continue
-		var dom_ok := sol.size() < dmax
-		var want_more := ens.size() + q.size() < n_en_target
+		var dom_ok := can_dom(c)
+		var want_more := wants_piece(c, q.size(), n_en_target)
 		var th := pick_theme()
 		var te := tel(th)
 		# 속성 도미노 고르기: 지금 연쇄 속성이 테마 속성이 아니면 테마 속성 도미노로 바꿈 (물·불 섞이면 증기라 피함)
@@ -264,7 +284,7 @@ func build() -> bool:
 		if use_door and sw_done and not door_done and dom_ok and randf() < 0.8:
 			var f: int = v if v % 2 == 0 else (v + (1 if randf() < 0.5 else 7)) % 8
 			var dc: Vector2i = c + D8[f]
-			if isfree(dc) and isfree(dc + D8[f]):
+			if door_spot(dc) and isfree(dc + D8[f]):
 				take(c)
 				sol.append({x = c.x, y = c.y, dir = f, k = "big", el = ""})
 				cells[key(dc)].t = "door"
@@ -273,7 +293,7 @@ func build() -> bool:
 				door_done = n_door >= door_max
 				q.append([dc + D8[f], f, el])
 				continue
-		if use_door and not sw_done and randf() < 0.3 and q.size() > 0:
+		if use_door and not sw_done and sw_spot(c) and randf() < 0.3 and q.size() > 0:
 			cells[key(c)].t = "sw"
 			take(c)
 			sw_done = true
@@ -299,7 +319,7 @@ func build() -> bool:
 				take(c)
 				for j in range(1, L + 1):
 					take(c + vv * j)
-				if use_door and not sw_done:
+				if use_door and not sw_done and sw_spot(c):
 					cells[key(c + vv * (1 + randi() % L))].t = "sw"
 					sw_done = true
 				q.append([c + vv * (L + 1), v, el])

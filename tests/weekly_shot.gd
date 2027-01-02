@@ -22,7 +22,7 @@ func run() -> void:
 	var m: Dictionary = d.m.duplicate(true)
 	m.sol = []
 	var hand := []
-	for spec in [["n", "", 16], ["big", "", 3], ["split", "", 3], ["n", "fire", 3], ["n", "water", 3], ["n", "elec", 3]]:
+	for spec in [["n", "", 20], ["big", "", 4], ["split", "", 4], ["n", "fire", 4], ["n", "water", 4], ["n", "elec", 4]]:
 		for i in spec[2]: hand.append({k = spec[0], el = spec[1], id = hand.size()})
 	if a.size() > 3:
 		for p in d.wins[int(a[2])][int(a[3])]:
