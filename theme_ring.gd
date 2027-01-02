@@ -18,6 +18,8 @@ const TAP_PX := 7.0
 var game
 var turn := 0.0
 var goal := 0.0
+var since := 0.0                   # 지금 앞에 선 땅이 움직이기 시작한 때
+var moving := -1                   # 그 땅의 번호. 나머지는 첫 장면으로 멈춰 있음
 var faced := false                 # 처음 한 번은 지금 깰 땅을 앞에 둠
 var drag := {}
 var plate: Button
@@ -276,13 +278,17 @@ func _draw() -> void:
 			draw_set_transform(mid, tilt, Vector2.ONE * boost)
 			r.position -= mid
 		if open:
-			draw_texture_rect_region(SHEET, r, cell(k, game.theme_frame), tone)
+			draw_texture_rect_region(SHEET, r, cell(k, game.theme_frame if k == moving else 0), tone)
 		else:
 			draw_texture_rect_region(stone(), r, Rect2(0, CELL.y * k, CELL.x, CELL.y), tone)
 		draw_set_transform(Vector2.ZERO)
 
 func update_plate() -> void:
 	var k := front()
+	if k != moving:   # 새로 앞에 온 땅은 첫 장면부터 움직임
+		moving = k
+		since = game.clock
+		game.theme_frame = 0
 	var th := key()
 	var open := is_open(k)
 	var score: Vector2i = game.theme_progress(th)

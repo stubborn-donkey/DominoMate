@@ -77,6 +77,7 @@ func run() -> void:
 	await tap(Vector2(minf(ring.size.x - 12., beside.get_center().x + beside.size.x * .3), beside.get_center().y))
 	await frames(35)
 	check("오른쪽 땅을 누르면 → 능선", ring.key() == "elec" and ring.settled())
+	check("앞에 온 땅만 처음부터 움직임", ring.moving == 3 and game.theme_frame > 0 and game.theme_frame < 15)
 	await swipe(mid, -60, 4)
 	await frames(35)
 	check("짧게 휙 넘겨도 다음 땅 → 용암", ring.key() == "lava" and ring.settled())
