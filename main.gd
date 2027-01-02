@@ -3156,21 +3156,21 @@ func fountain(x,y):
 		var q=fmod(t*.45+j/3.,1.)
 		var half=26+roundi(18*q)
 		for side in [-1,1]: px(x+side*half-3,y+5,6,1,"8fd4f2" if q<.5 else "3f8fc0")
-		px(x-half*.5,y+12+roundi(5*q),half,1,"5fb0dc" if q<.5 else "2f78a8")
+		px(x-half*.5,y+12+roundi(3*q),half,1,"5fb0dc" if q<.5 else "2f78a8")
 	slab_px(x,y+5,54,19,"123c5a")
 	slab_px(x,y+2,50,17,"6f6a78")
 	slab_px(x,y-1,50,13,"c9bda6")
 	slab_px(x,y-1,42,8,"3fa4e6")
-	px(x-4,y-22,8,22,"8c8790")
-	px(x-4,y-22,3,22,"c9bda6")
-	slab_px(x,y-22,26,8,"8c8790")
-	slab_px(x,y-24,26,6,"d9cdb4")
-	px(x-9,y-25,18,2,"7fd0ff")
+	px(x-4,y-13,8,13,"8c8790")
+	px(x-4,y-13,3,13,"c9bda6")
+	slab_px(x,y-13,26,7,"8c8790")
+	slab_px(x,y-15,26,6,"d9cdb4")
+	px(x-9,y-16,18,2,"7fd0ff")
 	px(x+17,y-5,9,6,"123c5a")   # 깨진 테두리
 	for j in 6:
 		var q=fmod(t*1.1+j*.37,1.)
 		var side=-1 if j%2 else 1
-		px(x+side*(6+8*q),y-27+roundi(-14*q+36*q*q),2,3,"c9efff")
+		px(x+side*(6+8*q),y-17+roundi(-10*q+26*q*q),2,3,"c9efff")
 
 func pond_scene():
 	px(0,0,440,196,"1d5f97")
@@ -3195,33 +3195,33 @@ func pond_scene():
 			px(i*20,y,19,11,"4c4a5c" if i%2 else "5b586b")
 			px(i*20,y if side==0 else 185,19,3,"b9ad98" if i%2 else "a3988a")
 			if (i*3+side)%5==0: px(i*20+3,y+2,9,4,"5f8d4c")
-	for p in [[128,8,44,true],[262,6,32,false],[372,8,50,true],[120,183,38,false],[214,182,50,true],[338,183,44,false]]:
+	for p in [[78,8,46,true],[192,8,46,false],[306,8,46,true],[177,186,46,true],[305,186,46,false]]:   # 칸과 별에 안 가리는 자리
 		planter(p[0],p[1],p[2],p[3])
-	for p in [[146,98,18],[178,104,12],[292,101,16],[330,97,20],[420,94,16],[424,62,11],[8,62,12]]:   # 떠다니는 깨진 돌판
+	for p in [[146,98,18],[176,104,12],[211,99,20],[330,97,20],[420,94,16],[424,62,11],[8,62,12]]:   # 떠다니는 깨진 돌판
 		var bob=roundi(sin(clock*.0018+p[0]))
 		slab_px(p[0],p[1]+bob+3,p[2]+4,11,"123c5a")
 		slab_px(p[0],p[1]+bob,p[2],9,"857c84")
 		slab_px(p[0],p[1]+bob-1,p[2],6,"d1c5ad")
-	fountain(236,104)
+	fountain(268,100)   # 5번 칸의 별과 10번 칸 사이의 가장 넓은 틈. 칸 자리(lv_pos)를 바꾸면 함께 옮김
 	# 왕 앞의 아치: 덩굴이 덮인 돌 기둥과 둥근 돌 테
 	for x in [19,91]:
 		px(x-11,143,22,7,"123c5a")
-		px(x-8,98,16,47,"6f6a78")
-		px(x-8,98,9,47,"a49b98")
-		px(x-5,98,3,47,"d9cdb4")
-		for y in [95,140]: px(x-10,y,20,5,"d9c9a9")
+		px(x-8,109,16,36,"6f6a78")
+		px(x-8,109,9,36,"a49b98")
+		px(x-5,109,3,36,"d9cdb4")
+		for y in [106,140]: px(x-10,y,20,5,"d9c9a9")
 	for j in 13:
 		var a=PI*(j+.5)/13.
-		var c=Vector2(55-36*cos(a),97-20*sin(a))
+		var c=Vector2(55-36*cos(a),108-15*sin(a))
 		slab_px(c.x,c.y,13,12,"5d576a")
 		slab_px(c.x,c.y-1,11,9,"d9c9a9" if j%2==0 else "a49b98")
-	for p in [[14,92],[18,86],[24,81],[11,99],[13,108],[32,77],[95,96],[97,104]]:
+	for p in [[14,102],[18,97],[25,93],[11,109],[13,118],[33,90],[94,107],[96,115]]:
 		px(p[0],p[1],8,6,"5f8d4c")
 		px(p[0]+1,p[1]-1,5,3,"8cb85a")
-	slab_px(55,80,18,15,"51485c")
-	slab_px(55,79,14,11,"2f7fc4")
-	px(49,80,12,4,"ffc94c")
-	for x in [49,54,59]: px(x,77,2,4,"ffe480")
+	slab_px(55,93,18,14,"51485c")
+	slab_px(55,92,14,10,"2f7fc4")
+	px(49,92,12,4,"ffc94c")
+	for x in [49,54,59]: px(x,89,2,4,"ffe480")
 
 func roads():
 	var colors=REGIONS[cur_theme]

@@ -12,12 +12,14 @@ const DEEP := 4.4                  # 클수록 뒤쪽이 더 작고 멀어 보�
 const RADIUS := 425.0
 const HORIZON := 62.0              # 판이 아득히 멀어지면 닿는 높이
 const DROP := 114.0                # 그 높이에서 맨 앞 땅까지의 거리
-const STEP_PX := 150.0             # 한 칸 돌리는 데 끄는 거리
+const STEP_PX := 180.0             # 한 칸 돌리는 데 끄는 거리
 const TAP_PX := 7.0
+const GLIDE := 6.2                 # 작을수록 천천히 돌아감 (한 칸에 약 1초, 부드럽게 출발하고 멈춤)
 
 var game
 var turn := 0.0
 var goal := 0.0
+var pace := 0.0                    # 지금 도는 빠르기 (초당 칸)
 var since := 0.0                   # 지금 앞에 선 땅이 움직이기 시작한 때
 var moving := -1                   # 그 땅의 번호. 나머지는 첫 장면으로 멈춰 있음
 var faced := false                 # 처음 한 번은 지금 깰 땅을 앞에 둠
@@ -112,12 +114,14 @@ func refresh() -> void:
 	faced = true
 	turn = float(maxi(0, k))
 	goal = turn
+	pace = 0.
 	update_plate()
 
 # 해금: 바로 앞 땅에서 시작해 새 땅으로 한 칸 돌아감
 func approach(k: int) -> void:
 	turn = k - 1.
 	goal = k
+	pace = 0.
 	update_plate()
 
 func step(way: int) -> void:
@@ -150,9 +154,15 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	var was := front()
 	if drag.is_empty() and turn != goal:
-		turn = lerpf(turn, goal, 1. - exp(-delta * 11.))
-		if absf(turn - goal) < .004:
+		# 무게가 있는 판처럼: 천천히 움직이기 시작해 지나치지 않고 멈춤
+		var off := turn - goal
+		var push := (pace + GLIDE * off) * delta
+		var fade := exp(-GLIDE * delta)
+		turn = goal + (off + push) * fade
+		pace = (pace - GLIDE * push) * fade
+		if absf(turn - goal) < .006 and absf(pace) < .08:
 			turn = goal
+			pace = 0.
 		queue_redraw()
 	if was != front():
 		nope = 0.
@@ -182,6 +192,7 @@ func _gui_input(ev: InputEvent) -> void:
 			drag.at = game.clock
 			turn = to
 			goal = turn
+			pace = 0.
 			if was != front():
 				game.sfx.play("place", -15., 1.12)
 				update_plate()
@@ -195,6 +206,7 @@ func release(at: Vector2) -> void:
 		# 휙 넘기면 짧게 끌어도 다음 땅으로. 손을 멈췄다 떼면 가까운 땅으로
 		var flick: float = 0. if game.clock - d.at > 90. else clampf(d.speed * .12, -1., 1.)
 		goal = roundf(turn + flick)
+		pace = clampf(d.speed, -2.5, 2.5) if absf(flick) > .05 else 0.   # 손을 뗀 빠르기에서 이어짐
 		if absf(flick) > .2 and goal == roundf(d.from):
 			goal += signf(flick)
 		return
