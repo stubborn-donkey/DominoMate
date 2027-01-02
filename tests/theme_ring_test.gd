@@ -99,7 +99,7 @@ func run() -> void:
 	await frames(30)
 	await frames(5)
 	var side: Rect2 = ring.picture(0)
-	await tap(Vector2(side.get_center().x + side.size.x * .3, side.get_center().y))
+	await tap(Vector2(minf(ring.size.x - 12., side.get_center().x + side.size.x * .3), side.get_center().y))
 	await frames(35)
 	check("옆에 보이는 땅을 누르면 앞으로 옴", ring.key() == "tutorial" and game.screen == "themes")
 	ring.step(1)
