@@ -343,8 +343,8 @@ msgstr "Fixed dominoes can't be changed"
 msgid "빈틈을 이어 다음 도미노까지 연결"
 msgstr "Fill the gaps to reach the next domino"
 
-msgid "스테이지 모드"
-msgstr "Stage Mode"
+msgid "스토리 모드"
+msgstr "Story Mode"
 
 msgid "튜토리얼부터 테마별 퍼즐 진행"
 msgstr "Puzzles by theme, from the tutorial on"
@@ -1788,8 +1788,8 @@ msgstr "Topple all, incl. the star bearer: 1"
 msgid "한 도전에서 최대 2개"
 msgstr "Max 2 per run"
 
-msgid "스테이지 힌트와 도미노 꾸미기에 사용"
-msgstr "Spend on stage hints and domino skins"
+msgid "스토리 모드 힌트와 도미노 꾸미기에 사용"
+msgstr "For Story hints and domino skins"
 
 msgid "첫 힌트"
 msgstr "First hint"
@@ -2726,8 +2726,8 @@ msgstr "Play maps made by others"
 msgid "매주 새 맵에서 총점을 겨루는 곳"
 msgstr "Compete for score on a weekly map"
 
-msgid "스테이지 모드를 끝까지 깨면 열림"
-msgstr "Finish Stage Mode to unlock"
+msgid "스토리 모드를 끝까지 깨면 열림"
+msgstr "Finish Story Mode to unlock"
 
 msgid "새 모드 열림"
 msgstr "New Modes Unlocked"
@@ -3397,3 +3397,15 @@ msgstr "Clear the final stage"
 
 msgid "못 깨도 점수대로 기록"
 msgstr "Counts without a clear"
+
+msgid "체스킹  「왕좌는 둘이었건만…」"
+msgstr "Chess King  “There were two thrones…”"
+
+msgid "「난 그대의 몫까지 갖고 싶었다.」"
+msgstr "“Yet I wanted yours as well.”"
+
+msgid "「이젠 내 곁에 아무도 없구나.」"
+msgstr "“And now I stand alone.”"
+
+msgid "미노킹  「체크메이트.」"
+msgstr "Mino King  “Checkmate.”"

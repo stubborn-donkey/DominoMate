@@ -53,7 +53,7 @@ const STAGES := [
 	{W = 11, H = 9, ch = 3, len = [4, 7], rocks = 5, holes = 2, pre = 0.45, boss = true, th = "boss"},
 ]
 
-# ===== 스테이지 모드: 정해진 맵(씨앗 번호로 항상 같은 맵)과 정해진 가방 =====
+# ===== 스토리 모드: 정해진 맵(씨앗 번호로 항상 같은 맵)과 정해진 가방 =====
 # n=이름, hand=가방("n"=1칸 "big"=2칸 "split"=갈래, ":"뒤는 속성), lv=나오는 적 수준, tip=처음 안내
 # 테마 고르기 화면에 나오는 순서 (테마마다 판이 따로 있어요)
 const STAR_ORDER := [1, 4, 2]  # 처치, 도미노 목표, 첫 도전
@@ -1489,7 +1489,7 @@ class Gen:
 				return null
 		if n_mir < cfg.get("need_mir", 0) or n_door < cfg.get("need_door", 0) or n_ball < cfg.get("need_ball", 0):
 			return null
-		# 스테이지 모드: 가방의 도미노를 거의 다 써야 하는 맵만 (가방 수 - 1개 이상)
+		# 스토리 모드: 가방의 도미노를 거의 다 써야 하는 맵만 (가방 수 - 1개 이상)
 		if (cfg.has("need_mir") or cfg.has("need_door") or cfg.has("tip")) and not cfg.get("loose", false):
 			var used := 0
 			for t in sol:
@@ -1694,7 +1694,7 @@ static func legacy_id(i: int) -> String:
 			k += 1
 	return "%s_%d" % [th, k + 1]
 
-# 스테이지 모드 맵: 같은 번호면 항상 같은 맵 (씨앗 번호를 정해 두고 만듦)
+# 스토리 모드 맵: 같은 번호면 항상 같은 맵 (씨앗 번호를 정해 두고 만듦)
 static func level_hand(i: int) -> Array:
 	var h := []
 	var n := 0

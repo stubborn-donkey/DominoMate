@@ -30,7 +30,6 @@ Pixabay 콘텐츠 라이선스: 상업용 무료, 출처 표기 의무 없음(�
 | creak.ogg | Dragon Studio - Boat Creaking (636724) | 0s부터 1.1s |
 | fail.ogg | Universfield - Fail Trumpet (144746) | 0s부터 1.6s |
 | coin.ogg | driken5482 - Retro Coin 4 (236671) | 0s부터 0.18s |
-| bgm_menu.ogg | SamuelFJohanns - Intense Fantasy Soundtrack (201079) | 0.9s부터 20.9s, 반복 |
 | bgm_game.ogg | freesound_community - Monk Chant Fantasy (23137) | 전체 94s, 반복 |
 
 안 쓰는 원본: Universfield - Fast Body Fall Impact (352725), Heavy Object Falling (291096) — 도미노·폰 소리를 더 맞는 걸로 바꿈.
@@ -82,3 +81,9 @@ skin_{none,fire,water,elec}_{0,1,2}.ogg는 각 속성의 기본·중간·최고 
 - `boss_impact.ogg`는 음높이가 빠르게 낮아지는 북 세 겹과 대역별 잡음, 저음의 배음을 합성한 1.65초 타격음이다.
 - `crown_resolve.ogg`는 A와 E를 중심으로 쌓은 금관악기풍 화음과 북에 좌우 반사음과 잔향을 더한 2.85초 효과음이다.
 - 두 파일은 외부 음원 없이 직접 합성한 32 kHz 스테레오 Ogg Vorbis다.
+
+## 왕궁 테마 음악 및 메뉴 효과음
+
+- Sound로 생성한 오리지널 연주곡 8곡을 편집해 반복 재생한다. 파일은 bgm_menu, bgm_tutorial, bgm_normal, bgm_pond, bgm_elec, bgm_lava, bgm_mix, bgm_weekly이다.
+- 메뉴와 지역 진입 영상 5편은 B안의 관현악을 유지한다. 게임판에는 A안 7곡을 메뉴보다 3dB 낮게 재생한다. 영상에는 기존 환경음과 충격음도 섞었다.
+- ring_tick은 knock, place, stage_thud를 편집했다. menu_wave는 domino_1~4, knock, stage_thud, place를 혼합했다.

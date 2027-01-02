@@ -68,9 +68,9 @@ var touches := {}        # 화면에 닿은 손가락들 (번호 → 위치)
 var gesture = null       # 두 손가락 제스처 직전 상태
 var gesture_lock := false
 var rdrag = null         # 한 손가락/오른쪽 버튼으로 카메라 돌리는 중
-# 게임 모드: "stage" = 스테이지 모드(정해진 맵, 별 3개), "challenge" = 도전 모드(로그라이크)
+# 게임 모드: "stage" = 스토리 모드(정해진 맵, 별 3개), "challenge" = 도전 모드(로그라이크)
 var mode := "challenge"
-var level := 0           # 스테이지 모드에서 지금 판 번호 (0부터)
+var level := 0           # 스토리 모드에서 지금 판 번호 (0부터)
 var tries := 0           # 이번 스테이지에서 다시 한 횟수
 var stars := {}          # 스테이지별로 얻은 별 (비트: 1=전멸, 2=한 번에, 4=도미노 목표)
 var level_cache := {}    # 한 번 만든 스테이지 맵 (같은 번호는 항상 같은 맵)
@@ -346,7 +346,7 @@ const HintBurst = preload("res://hint_burst.gd")
 var hint_burst: HintBurst
 var hint_list := []
 var active_hint := []
-# 스테이지 모드에서 막혔을 때: 놓는 중에 메뉴에서 힌트, 여러 번 실패하면 결과 화면에 건너뛰기
+# 스토리 모드에서 막혔을 때: 놓는 중에 메뉴에서 힌트, 여러 번 실패하면 결과 화면에 건너뛰기
 const STAGE_SKIP_FAILS := 4
 const STAGE_HINT_STARS := 1   # 판마다 첫 힌트는 무료, 두 번째부터 내는 도전 별
 var stage_hints := {}   # 판 번호 → 지금까지 본 힌트 (저장됨)
@@ -435,7 +435,7 @@ func update_hints() -> void:
 				key = pk(s.p)
 	dock.mark_hint(key)
 
-# 다음에 보여 줄 정답 칸 [줄 번호, 몇째]. 없으면 null (스테이지·도전 모드 공통)
+# 다음에 보여 줄 정답 칸 [줄 번호, 몇째]. 없으면 null (스토리·도전 모드 공통)
 #  이미 보여 준 칸과 지금 맞게 놓은 칸은 빼고, 바로 앞 시도에서 맞혔던 칸은 다른 칸이 없을 때만 줌
 func next_hint() -> Variant:
 	var known: Variant = null
@@ -690,13 +690,13 @@ static func resume_price(d: Dictionary) -> Dictionary:
 	return {coins=mini(d.coins,price),free=price==0}
 
 # ----- 메이트 아레나(맵 만들기와 코드로 주고받기)와 위클리 메이트 -----
-# 스테이지 모드의 마지막 판을 깨면 둘 다 열림 (중간에 건너뛴 판이 있어도 됨). 게임 주인에게는 처음부터 열려 있음
+# 스토리 모드의 마지막 판을 깨면 둘 다 열림 (중간에 건너뛴 판이 있어도 됨). 게임 주인에게는 처음부터 열려 있음
 func more_modes() -> bool:
 	return is_dev() or cleared(Rules.theme_levels(Rules.THEME_ORDER[-1])[-1])
 
 func locked_mode(name_: String, about: String) -> bool:
 	if more_modes(): return false
-	show_modal(name_, tr(about) + "\n" + tr("스테이지 모드를 끝까지 깨면 열림"), [["확인", close_modal]])
+	show_modal(name_, tr(about) + "\n" + tr("스토리 모드를 끝까지 깨면 열림"), [["확인", close_modal]])
 	return true
 
 # 마지막 판을 깬 결과 창에서 모드 고르기로 감. 처음 깼으면 새로 열린 모드를 알려 줌
@@ -998,7 +998,7 @@ func make_breath() -> void:
 	await get_tree().process_frame
 	make_t = Time.get_ticks_msec()
 
-# 스테이지 모드: 정해진 맵과 정해진 가방으로 시작
+# 스토리 모드: 정해진 맵과 정해진 가방으로 시작
 const StageArrival = preload("res://stage_arrival.gd")
 var arrival: StageArrival
 var boss_entry: CanvasLayer
@@ -1071,7 +1071,7 @@ func finish_arrival() -> void:
 	overlay.queue_redraw()
 	greet_player()
 
-# 스테이지 모드: 테마마다 처음 들어간 판에서 닉네임을 한 번 부름
+# 스토리 모드: 테마마다 처음 들어간 판에서 닉네임을 한 번 부름
 const GREETINGS := {
 	tutorial = "「%s, 첫 도미노를 부탁해」",
 	normal = "「%s, 성문을 열자」",
@@ -1453,7 +1453,7 @@ func reset_stage() -> void:
 		say("처음 상태로 되돌림")
 	ui()
 
-# 다시 하기 (스테이지 모드는 공짜, 도전 모드는 코인 RETRY_COST개)
+# 다시 하기 (스토리 모드는 공짜, 도전 모드는 코인 RETRY_COST개)
 #  지금 가진 코인에서 값을 냄. 판 중에 뽑은 캡슐(도미노·유물)은 그대로 가지고 다시 시작
 func retry_price() -> int:
 	return RelicRules.price(relics, run, "hourglass", RETRY_COST)
@@ -1938,7 +1938,7 @@ func settle(result: Dictionary) -> void:
 		return show_modal("보스 생존", tr("체력 -%d, 남은 체력 %d\n캡슐 하나 받고 보스판 재도전") % [left, hp], [["계속", func(): gacha("free")]])
 	gacha("free")
 
-# ----- 스테이지 모드 결과: 별 3개 -----
+# ----- 스토리 모드 결과: 별 3개 -----
 #  ★ 전멸  ★ 처음 도전에 바로(첫 클리어 전 실패 없음)  ★ 도미노 목표 개수 이하로 전멸 (가방엔 여유 2개)
 func end_level() -> void:
 	phase = "result"
@@ -2444,7 +2444,7 @@ func unlocked(i: int) -> bool:
 
 # ----- 처음 화면 흐름 -----
 #  메인(왼쪽 버튼 3개, 뒤에 판이 천천히 돎) → [Game Start] → 게임 영상 2초 → 하얗게 밝아짐 → 모드 고르기(좌우 두 칸)
-#  → 스테이지 모드면 스테이지 고르기
+#  → 스토리 모드면 스테이지 고르기
 func show_title(select: bool) -> void:
 	show_screen("levels" if select else "menu")
 
@@ -2519,7 +2519,7 @@ func finish_mode_entry() -> void:
 		card.position.y = 0
 		card.modulate.a = 1
 
-# 모드 칸의 내 기록: 스테이지 = 모은 별 / 전체 별, 도전 = 최고 도달 STAGE
+# 모드 칸의 내 기록: 스토리 = 모은 별 / 전체 별, 도전 = 최고 도달 STAGE
 var name_plate: Button   # 모드 선택 오른쪽 위의 내 닉네임. 누르면 계정 창
 
 func show_name() -> void:
@@ -2653,7 +2653,7 @@ func open_dev() -> void:
 		dev_fill()
 		start_stage(), row)
 	mk_btn("유물 고르기 (%d)" % dev_relics.size(), func(): open_dev_relics(open_dev), row)
-	add_text("스테이지 모드", true)
+	add_text("스토리 모드", true)
 	var r2 := HBoxContainer.new()
 	modal_box.add_child(r2)
 	mk_btn("스테이지 전부 열기", func():
@@ -3536,14 +3536,7 @@ func update_curtain() -> void:
 	var q := clock - tr_t0
 	match tr_kind:
 		"flip":
-			# 물결이 퍼지는 동안 '타닥타닥' (칸 수만큼 다 내면 시끄러워서 몇 번만)
-			for i in 5:
-				if q > i * tr_cover / 5.0:
-					tr_sound("f%d" % i, func(): sfx.play("domino", -8.0, 1.0 + i * 0.06))
-			if q > tr_cover + 40:
-				for i in 3:
-					if q > tr_cover + 40 + i * tr_open / 4.0:
-						tr_sound("o%d" % i, func(): sfx.play("domino", -10.0, 1.25 - i * 0.06))
+			tr_sound("wave", func(): sfx.play("menu_wave", -7.0))
 		"gate":
 			if q > TR_FALL - 210:   # 소리 파일의 '쿵'이 0.2초쯤 뒤에 나서 미리 틀어 문이 닿는 때에 맞춤
 				tr_sound("thud", tr_thud)
@@ -4512,7 +4505,7 @@ func build_title() -> void:
 	mcc.add_child(hb)
 	mcc.resized.connect(fit_modes.bind(mcc,hb))
 	fit_modes(mcc,hb)
-	mode_card(hb, "스테이지", "퍼즐을 풀고\n별 모으기", [
+	mode_card(hb, "스토리", "퍼즐을 풀고\n별 모으기", [
 		"적을 모두 쓰러뜨리면 별 1개",
 		"힌트 없이 첫 시도에 성공하면 별 +1",
 		"목표 개수 이내로 깨면 별 1개 추가",
@@ -5160,6 +5153,23 @@ func rays_tex(c: Color) -> ImageTexture:
 # =====================================================================
 # 매 프레임: 연출 시계, 카메라, 그림
 # =====================================================================
+const WeeklyPanel = preload("res://weekly_panel.gd")
+
+func current_music() -> String:
+	if story != null or gate_memory != null or screen == "intro" or (logo_layer != null and not logo_left):
+		return ""
+	if stage_result != null and stage_result.in_ending():
+		return ""
+	if popup is WeeklyPanel and popup.is_visible_in_tree():
+		return "weekly"
+	if title.visible:
+		return "menu"
+	if mode == "arena":
+		return "weekly" if arena.playing.has("weekly") else "game"
+	var theme_key: String = map.get("decor", map.get("theme", ""))
+	if theme_key == "boss": return "mix"
+	return theme_key if theme_key in Rules.THEME_ORDER else "game"
+
 func _process(delta: float) -> void:
 	stall_watch.tick(self)
 	clock += delta * 1000.0
@@ -5182,9 +5192,7 @@ func _process(delta: float) -> void:
 				theme_ring.queue_redraw()
 	if lv_board and title_sel.visible:
 		lv_board.queue_redraw()
-	# 배경음악: 로고 화면엔 없음, 메뉴 화면은 메뉴 곡, 판 위에선 게임 곡
-	var ending: bool = stage_result != null and stage_result.in_ending()
-	sfx.music("" if story != null or gate_memory != null or ending or (logo_layer != null and not logo_left) else ("menu" if title.visible else "game"))
+	sfx.music(current_music())
 	var on_board := not title.visible and not play_away and not paused and story == null and boss_entry == null and not map.is_empty() and phase in ["place","anim"]
 	sfx.board_audio(map.get("decor",map.get("theme","")) if on_board else "", phase == "anim", delta)
 	if board.ambience:
@@ -7437,7 +7445,7 @@ func ui() -> void:
 	for c in chip_top.get_children() + chip_grid.get_children():
 		c.get_parent().remove_child(c)
 		c.queue_free()
-	# 아래 줄 정보는 꼭 필요한 것만: 스테이지 모드 = 목표 개수, 도전 모드 = 체력 · 코인
+	# 아래 줄 정보는 꼭 필요한 것만: 스토리 모드 = 목표 개수, 도전 모드 = 체력 · 코인
 	var chips := []
 	if mode != "challenge":
 		coin_chip = side_btn

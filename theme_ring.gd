@@ -166,7 +166,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if was != front():
 		nope = 0.
-		game.sfx.play("place", -15., 1.12)
+		game.sfx.play("ring_tick", -10.)
 		update_plate()
 
 func _gui_input(ev: InputEvent) -> void:
@@ -194,7 +194,7 @@ func _gui_input(ev: InputEvent) -> void:
 			goal = turn
 			pace = 0.
 			if was != front():
-				game.sfx.play("place", -15., 1.12)
+				game.sfx.play("ring_tick", -10.)
 				update_plate()
 			queue_redraw()
 		accept_event()

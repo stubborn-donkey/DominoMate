@@ -16,7 +16,7 @@ func present(game, key_name: String, rules: Array, first: bool, confirm: Callabl
 	hint_cost = game.STAGE_HINT_STARS
 	font = game.font_bold
 	caption_font = game.caption_font
-	heading = "스테이지 모드" if stage else "도전 모드"
+	heading = "스토리 모드" if stage else "도전 모드"
 	if arena_mode: heading = "메이트 아레나"
 	if daily_mode: heading = "위클리 메이트"
 	lines = PackedStringArray(rules)

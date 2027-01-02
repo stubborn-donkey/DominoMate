@@ -1,7 +1,7 @@
 extends Control
 
 # The frames are timed against the 30 fps masters, including the silent beats.
-const FRAMES = {"first":1120,"normal":150,"pond":180,"elec":180,"lava":180,"mix":240,"ending":480}
+const FRAMES = {"first":1120,"normal":150,"pond":180,"elec":180,"lava":180,"mix":240,"ending":1635}
 const FONT = preload("res://fonts/GmarketSansTTFBold.ttf")
 var player := VideoStreamPlayer.new()
 var captions := Control.new()
@@ -66,10 +66,13 @@ func make_lines() -> Array:
 			[884,976,tr("왕좌를 되찾기 위해, 미노킹은 도미노를 불러 모았다.")],
 			[1009,1101,invitation]]
 	if key=="ending":
-		return [[37,118,tr("체스킹이 쓰러지자 저주가 풀렸다.")],
-			[124,229,tr("도미노와 체스 말은 다시 나란히 섰다.")],
-			[244,320,tr("미노킹  「모두 돌아왔구나.」")],
-			[339,433,tr("「이제야 한 판에 다 모였네.」")]]
+		return [
+			[6,88,tr("체스킹  「왕좌는 둘이었건만…」")],
+			[89,187,tr("「난 그대의 몫까지 갖고 싶었다.」")],
+			[193,278,tr("「이젠 내 곁에 아무도 없구나.」")],
+			[298,354,tr("미노킹  「체크메이트.」")],
+			[1221,1277,tr("미노킹  「모두 돌아왔구나.」")],
+			[1281,1363,tr("「이제야 한 판에 다 모였네.」")]]
 	if key=="normal": return [[36,102,tr("체스킹  「성문을 닫아라.」")]]
 	var line := {"pond":tr("성문이 무너지자 물이 밀려들었다."),"elec":tr("물에 잠겼던 돌길은 능선까지 이어졌다."),"lava":tr("체스킹은 마지막 길마저 끊어 버렸다."),"mix":tr("마지막 방벽 너머, 체스킹이 기다리고 있었다.")}
 	if key=="lava": return [[8,66,tr("왕궁이 눈앞에 보였다.")],[69,167,line[key]]]
@@ -82,7 +85,7 @@ func draw_caption() -> void:
 	for cue in lines:
 		if last_frame < cue[0] or last_frame >= cue[1]: continue
 		var a := smoothstep(cue[0],cue[0]+9,last_frame)*(1.-smoothstep(cue[1]-10,cue[1],last_frame))
-		var middle := last_frame>=1009
+		var middle := key=="first" and last_frame>=1009
 		var pt := 16 if middle else 14
 		while pt>9 and FONT.get_string_size(cue[2],HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>462: pt-=1
 		captions.draw_string(FONT,Vector2(0,141 if middle else 259),cue[2],HORIZONTAL_ALIGNMENT_CENTER,480,pt,Color(1,.92,.74,a))

@@ -24,10 +24,14 @@ swoosh() {
 }
 cue 185 knock 0.65
 swoosh 565 1050
-cue 760 domino_1 0.82
+cue 760 domino_1 0.49
+cue 810 domino_2 0.52
 swoosh 1100 1450
-cue 1300 domino_3 0.84
-cue 1800 domino_5 0.97
+cue 1300 domino_3 0.50
+cue 1360 box_thud 0.35
+cue 1800 domino_5 0.58
+cue 1820 stage_thud 0.44
+swoosh 2160 880
 swoosh 2270 2150
 cue 2500 box_thud 0.68
 swoosh 2800 1900

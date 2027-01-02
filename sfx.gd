@@ -14,6 +14,8 @@ var _players := []
 # 이름 → 파일. 파일 출처는 sfx/CREDITS.md
 #  배열로 여러 개 넣으면 틀 때마다 그중 하나를 골라요 (매번 똑같은 소리면 기계 같아서)
 const SOUNDS := {
+	"ring_tick": preload("res://sfx/ring_tick.ogg"),
+	"menu_wave": preload("res://sfx/menu_wave.ogg"),
 	"boss_impact": preload("res://sfx/boss_impact.ogg"),
 	"crown_resolve": preload("res://sfx/crown_resolve.ogg"),
 	"guide_light": preload("res://sfx/guide_light.ogg"),
@@ -54,19 +56,27 @@ const SOUNDS := {
 	"fail": preload("res://sfx/fail.ogg"),                 # 실패 (적이 남음)
 	"coin": preload("res://sfx/coin.ogg"),                 # 코인 '찰랑'
 }
-# 배경음악: 메뉴 화면용, 게임(판) 화면용
+# 같은 테마에서는 판이 바뀌어도 재생을 이어간다.
 const MUSIC := {
+	"tutorial": preload("res://sfx/bgm_tutorial.ogg"),
+	"normal": preload("res://sfx/bgm_normal.ogg"),
+	"pond": preload("res://sfx/bgm_pond.ogg"),
+	"elec": preload("res://sfx/bgm_elec.ogg"),
+	"lava": preload("res://sfx/bgm_lava.ogg"),
+	"mix": preload("res://sfx/bgm_mix.ogg"),
+	"weekly": preload("res://sfx/bgm_weekly.ogg"),
 	"menu": preload("res://sfx/bgm_menu.ogg"),
 	"game": preload("res://sfx/bgm_game.ogg"),
 }
-const MUSIC_DB := -9.0   # 배경음악은 효과음보다 작게
+const MENU_MUSIC_DB := -9.0
+const BOARD_MUSIC_DB := -12.0
 var music_on := true
 var _bgm: AudioStreamPlayer
 var _bgm_name := ""
 var _bgm_tw: Tween
 
 # 같은 소리가 너무 촘촘히 겹치면 시끄러우니, 이 시간(ms) 안에는 한 번만
-const GAP := {"boss_impact": 250, "crown_resolve": 250, "blocked": 130, "chain_beat": 110, "royal_hit": 180, "break_boss": 250, "domino": 40, "enemy_hit": 60, "enemy_crack": 60, "fire": 250, "elec": 250, "water": 250, "ting": 50, "coin": 55, "knock": 60, "switch": 100, "door": 200, "roll": 300}
+const GAP := {"ring_tick": 75, "menu_wave": 250, "boss_impact": 250, "crown_resolve": 250, "blocked": 130, "chain_beat": 110, "royal_hit": 180, "break_boss": 250, "domino": 40, "enemy_hit": 60, "enemy_crack": 60, "fire": 250, "elec": 250, "water": 250, "ting": 50, "coin": 55, "knock": 60, "switch": 100, "door": 200, "roll": 300}
 var _last := {}
 var _spl := []   # 녹음 파일용 플레이어 묶음
 
@@ -188,7 +198,7 @@ func set_memory_volume(quiet: bool) -> void:
 	if not music_on or _bgm_name != "menu" or not _bgm.playing: return
 	if _bgm_tw: _bgm_tw.kill()
 	_bgm_tw = create_tween()
-	_bgm_tw.tween_property(_bgm, "volume_db", MUSIC_DB-10. if quiet else MUSIC_DB, .24)
+	_bgm_tw.tween_property(_bgm, "volume_db", MENU_MUSIC_DB-10. if quiet else MENU_MUSIC_DB, .24)
 
 # 배경음악 바꾸기: 같은 곡이면 그대로, 다른 곡이면 0.6초 동안 소리 줄였다가 새 곡
 func music(name: String) -> void:
@@ -208,7 +218,7 @@ func music(name: String) -> void:
 			_bgm.volume_db = -40.0
 			_bgm.play())
 	if want != "":
-		_bgm_tw.tween_property(_bgm, "volume_db", MUSIC_DB, 0.8)
+		_bgm_tw.tween_property(_bgm, "volume_db", MENU_MUSIC_DB if want == "menu" else BOARD_MUSIC_DB, 0.8)
 
 # 판 위에서만 재생하는 환경음. 음악 설정과 독립적으로 효과음 설정을 따른다.
 const ROOMS := {
