@@ -137,7 +137,7 @@ func run() -> void:
 	check(names.size() == 14400, "닉네임이 서로 달라야 함 (%d)" % names.size())
 	check(acc.name_text(99999) != "", "모르는 닉네임 번호도 읽혀야 함")
 	game.show_screen("modes")
-	await create_timer(1.0).timeout
+	await create_timer(1.6).timeout
 	await shot("1_modes")
 	game.open_rank()
 	await settle(rank)

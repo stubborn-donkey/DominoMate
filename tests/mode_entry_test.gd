@@ -19,7 +19,7 @@ func run() -> void:
 	game.tele.enabled = false
 	if game.logo_layer: game.leave_logo()
 	game.show_screen("menu")
-	for i in 30: await process_frame
+	for i in 50: await process_frame
 	game.start_game()
 	for i in 26: await process_frame
 	assert(game.screen == "intro" and game.intro_player.paused)
@@ -95,7 +95,7 @@ func run() -> void:
 			for b in game.popup.find_children("*","Button",true,false):
 				if b.text == "도전 시작": b.pressed.emit()
 		assert(game.tr_t0 >= 0 and game.mode_entry == null)
-		assert(game.tr_kind == ("flip" if idx == 0 else "piece"))
+		assert(game.tr_kind == ("gate" if idx == 0 else "piece"))
 		if idx == 0:
 			for i in 60: await process_frame
 			assert(game.screen == "themes")

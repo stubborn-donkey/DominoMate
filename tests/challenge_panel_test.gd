@@ -55,7 +55,7 @@ func run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lang="): TranslationServer.set_locale(a.substr(7))
 	game.show_screen("modes")
-	await create_timer(1.0).timeout
+	await create_timer(1.6).timeout
 	await shot("0_modes")
 	game.open_challenge()
 	check(game.popup.again.visible, "서버가 없으면 다시 시도")

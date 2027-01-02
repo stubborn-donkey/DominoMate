@@ -368,7 +368,7 @@ func show_card(cur: Dictionary) -> void:
 	if cur.got:
 		wide(r1, "플레이", false, play)
 	else:
-		wide(r1, "편집", false, func(): game.go(func(): game.show_screen("arena_edit")))
+		wide(r1, "편집", false, func(): game.go(func(): game.show_screen("arena_edit"), "gate"))
 		if not cur.map.sol.is_empty(): wide(r1, "공개 중" if cur.get("posted", "") != "" else "공개", true, post)
 	if not cur.map.sol.is_empty(): wide(r2, "코드 복사", true, copy_code)
 	var manage: Button = game.menu_btn("관리", true, manage_map, r2)
@@ -508,7 +508,7 @@ func make_new() -> void:
 		return
 	game.go(func():
 		new_map()
-		game.show_screen("arena_edit"))
+		game.show_screen("arena_edit"), "gate")
 
 func ask_delete() -> void:
 	game.show_modal("맵 삭제", tr("%s\n삭제하면 되돌릴 수 없음") % title_of(maps[sel].map), [["취소", game.close_modal], ["삭제", func():
@@ -647,7 +647,7 @@ func back() -> bool:
 	return false
 
 func leave_editor() -> void:
-	game.go(func(): game.show_screen("arena"))
+	game.go(func(): game.show_screen("arena"), "gate")
 
 # ----- 시험과 플레이 -----
 # 완성 시험: 놓아 둔 도미노로 모두 쓰러지는지 프로그램이 그 자리에서 계산함 (연쇄를 보여 주지는 않음)
@@ -726,7 +726,7 @@ func put_back(layout: Array) -> void:
 func play() -> void:
 	flush()
 	playing = chosen() if browsing else {}
-	game.go(func(): start(false))
+	game.go(func(): start(false), "piece")
 
 func start(from_editor: bool) -> void:
 	sandbox = from_editor
@@ -825,6 +825,6 @@ func leave() -> void:
 	if playing.has("weekly") and not playing.has("trial"):   # 모드 고르기 위에 순위 창을 다시 띄움
 		game.go(func():
 			game.show_screen("modes")
-			game.open_weekly.call_deferred())
+			game.open_weekly.call_deferred(), "gate")
 		return
-	game.go(func(): game.show_screen("arena"))
+	game.go(func(): game.show_screen("arena"), "gate")

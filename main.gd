@@ -568,7 +568,7 @@ func start_game() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	var enter := func():
 		close_modal()
-		go(func(): show_screen("intro"), "gate")
+		go(func(): show_screen("intro"), "gate", true)
 	if agreed(): enter.call()
 	else: ask_terms(enter, enter)
 
@@ -754,7 +754,7 @@ func open_arena() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	finish_mode_entry()
 	if locked_mode("메이트 아레나", "서로 만든 맵에 도전하는 곳"): return
-	var enter := func(): go(func(): show_screen("arena"))
+	var enter := func(): go(func(): show_screen("arena"), "gate")
 	if mode_briefed.has("arena"):
 		enter.call()
 	else:
@@ -967,7 +967,7 @@ func start_stage() -> void:
 	else:
 		begin_map((stage_name() + " " + note).strip_edges())   # 판 번호만 잠깐 (테마 설명 글은 뺌)
 
-# 도전 맵 만들기. 금방 끝나면 바로 돌려주고, 오래 걸리면 체스판 전환으로 화면을 덮고 로딩 그림을 보여 줌
+# 도전 맵 만들기. 금방 끝나면 바로 돌려주고, 오래 걸리면 킹 그림자 전환으로 화면을 덮고 로딩 그림을 보여 줌
 const MAKE_SLICE := 8   # 이만큼(ms) 만들 때마다 화면을 한 번 그림
 var make_t := 0
 
@@ -992,9 +992,9 @@ func make_breath() -> void:
 		tr_hold = true
 		tr_hold_ms = 0.0
 		if tr_t0 < 0:
-			go(func(): pass)
-		elif clock - tr_t0 > tr_cover:   # 다른 전환이 막 다 덮은 참이면 덮은 채로 멈춤
-			tr_t0 = clock - tr_cover
+			go(func(): pass, "piece")
+		elif (clock - tr_t0) * tr_speed > tr_cover:   # 다른 전환이 막 다 덮은 참이면 덮은 채로 멈춤
+			tr_t0 = clock - tr_cover / tr_speed
 	await get_tree().process_frame
 	make_t = Time.get_ticks_msec()
 
@@ -2262,7 +2262,7 @@ func leave_run_result(restart: bool) -> void:
 	if restart:
 		go(call_challenger, "piece")
 	else:
-		go(func(): show_screen("menu"))
+		go(func(): show_screen("menu"), "gate")
 
 # ----- 저장 (기기 안에 별 기록을 남김. 웹에서는 브라우저 저장소) -----
 const SAVE_PATH := "user://save.cfg"
@@ -3394,51 +3394,40 @@ func refresh_themes() -> void:
 		pending_theme = ""
 
 # =====================================================================
-# 화면 전환 (저주받은 보드게임 컨셉), 세 가지:
-#  "flip"  평소: 누른 곳부터 체스판 칸이 물결처럼 뒤집히며 덮었다가, 다시 뒤집히며 새 화면이 드러남
-#  "gate"  Game Start: 미노킹 무늬가 달린 왕궁 철창이 '쿵' 내려왔다가 다시 끌려 올라감
-#  "piece" 스테이지 입장: 거대한 체스말 그림자가 화면 쪽으로 '쿵' 쓰러져 덮고, 먼지가 걷히며 판이 나타남
+# 화면 전환 (저주받은 보드게임 컨셉), 두 가지:
+#  "gate"  화면을 오갈 때(로고 뒤, Play, 모드 드나들기, 맵 만들기, 처음 화면으로): 미노킹 무늬가 달린 왕궁 철창이 '쿵' 내려왔다가 다시 끌려 올라감
+#  "piece" 판에 들어갈 때(스테이지·도전·아레나·위클리): 거대한 체스말 그림자가 화면 쪽으로 '쿵' 쓰러져 덮고, 먼지가 걷히며 판이 나타남
 # 공통 흐름: 덮기(tr_cover ms) → 다음 화면으로 바꾸기(cb) → 걷기(tr_open ms)
 # =====================================================================
-const TR_CELL := 30.0            # 체스판 한 칸 크기 (480x270 화면이 16x9칸)
-const TR_FLIP := 110.0           # 칸 하나가 뒤집히는 시간(ms)
-const TR_WAVE := 16.0            # 물결이 한 칸 퍼지는 데 걸리는 시간(ms)
 const TR_FALL := 420.0           # 성문이 화면 위 바깥에서 떨어져 닫히는 시간(ms)
 const TR_HEAVE := 150.0          # 다시 열릴 때 먼저 '덜컹' 하고 조금 들리는 시간(ms)
+const GATE_SPEED := 1.5          # 메뉴를 오갈 때의 철창 빠르기 (약 1.4초 → 0.9초)
 const GATE_RAIL := 30.0          # 성문 아래 가로대 높이. 그 밑은 바닥에 박히는 창살 끝
 const GATE_DARK := Color(0.02, 0.012, 0.035)   # 창살 사이의 어둠
 const GATE_ART := preload("res://art/title/gate.png")           # tools/title/make_gate.py 로 만듦
 const GATE_RAIL_ART := preload("res://art/title/gate_rail.png")
-const TR_DARK := Color(0.10, 0.075, 0.06)
-const TR_LIGHT := Color(0.24, 0.18, 0.13)
 const TR_GOLD := Color(0.66, 0.52, 0.30)
 var curtain: Control
 var tr_t0 := -1.0
 var tr_cb = null
-var tr_kind := "flip"
-var tr_org := Vector2.ZERO       # 물결이 시작되는 곳(누른 자리)
+var tr_kind := "gate"
+var tr_speed := 1.0              # 전환을 몇 배 빠르게 보여 주는지
 var tr_cover := 360.0
 var tr_open := 360.0
 var tr_sounds := {}              # 이미 낸 소리 (한 번씩만)
 var tr_hold := false             # 맵을 만드는 중: 다 덮은 채로 기다리며 로딩 그림을 보여 줌
 var tr_hold_ms := 0.0            # 덮은 채로 기다린 시간 (0이면 아직 다 안 덮임)
 
-func go(cb: Callable, kind := "flip") -> void:
+# grand: 철창을 천천히 묵직하게 (Play 뒤에만. 나머지는 자주 오가니 빠르게)
+func go(cb: Callable, kind: String, grand := false) -> void:
 	if tr_t0 >= 0:
 		return
 	tr_t0 = clock
 	tr_cb = cb
 	tr_kind = kind
+	tr_speed = GATE_SPEED if kind == "gate" and not grand else 1.0
 	tr_sounds = {}
-	tr_org = curtain.get_local_mouse_position()
 	match kind:
-		"flip":
-			# 가장 먼 칸까지 물결이 닿는 시간 + 뒤집히는 시간
-			var far := 0.0
-			for c in [Vector2.ZERO, Vector2(curtain.size.x, 0), Vector2(0, curtain.size.y), curtain.size]:
-				far = maxf(far, tr_org.distance_to(c) / TR_CELL)
-			tr_cover = far * TR_WAVE + TR_FLIP
-			tr_open = tr_cover
 		"gate":
 			tr_cover = TR_FALL + 320.0     # 떨어져 닫힘 + 쿵 하고 잠깐 멈춤 (문장이 보일 만큼)
 			tr_open = 620.0
@@ -3450,7 +3439,7 @@ func go(cb: Callable, kind := "flip") -> void:
 
 # =====================================================================
 # 개발사 로고 화면: 어두운 바탕에 로고가 서서히 나타났다가 (0.8초), 잠시 머문 뒤
-# 체스판 칸 뒤집기 전환으로 메인 화면으로 넘어감. 아무 데나 누르면 바로 넘어감
+# 철창 전환으로 메인 화면으로 넘어감. 아무 데나 누르면 바로 넘어감
 # =====================================================================
 const LOGO_IN := 800.0
 const LOGO_HOLD := 2200.0
@@ -3501,14 +3490,7 @@ func leave_logo() -> void:
 	logo_img.modulate.a = 1.0
 	go(func():
 		logo_layer.queue_free()
-		logo_layer = null)
-	tr_org = curtain.size / 2   # 물결은 화면 가운데서 퍼짐
-	# 가운데서 퍼지면 덮는 시간이 짧아지므로 다시 계산
-	var far := 0.0
-	for c in [Vector2.ZERO, Vector2(curtain.size.x, 0), Vector2(0, curtain.size.y), curtain.size]:
-		far = maxf(far, tr_org.distance_to(c) / TR_CELL)
-	tr_cover = far * TR_WAVE + TR_FLIP
-	tr_open = tr_cover
+		logo_layer = null, "gate")
 
 func build_curtain() -> void:
 	var layer := CanvasLayer.new()
@@ -3533,12 +3515,10 @@ func tr_thud() -> void:
 func update_curtain() -> void:
 	if tr_t0 < 0:
 		return
-	var q := clock - tr_t0
+	var q := (clock - tr_t0) * tr_speed
 	match tr_kind:
-		"flip":
-			tr_sound("wave", func(): sfx.play("menu_wave", -7.0))
 		"gate":
-			if q > TR_FALL - 210:   # 소리 파일의 '쿵'이 0.2초쯤 뒤에 나서 미리 틀어 문이 닿는 때에 맞춤
+			if q > TR_FALL - 210 * tr_speed:   # 소리 파일의 '쿵'이 0.2초쯤 뒤에 나서 미리 틀어 문이 닿는 때에 맞춤
 				tr_sound("thud", tr_thud)
 			if q > tr_cover + 60:
 				tr_sound("creak", func(): sfx.play("creak", -8.0, 1.1))
@@ -3550,7 +3530,7 @@ func update_curtain() -> void:
 	if tr_hold and q >= tr_cover:
 		tr_hold_ms += q - tr_cover
 		view3d.visible = false   # 안 보이는 판은 그리지 않아서 맵을 더 빨리 만듦
-		tr_t0 = clock - tr_cover
+		tr_t0 = clock - tr_cover / tr_speed
 		q = tr_cover
 	if q >= tr_cover and tr_cb != null:
 		var cb: Callable = tr_cb
@@ -3566,9 +3546,8 @@ func update_curtain() -> void:
 func _draw_curtain() -> void:
 	if tr_t0 < 0:
 		return
-	var q := clock - tr_t0
+	var q := (clock - tr_t0) * tr_speed
 	match tr_kind:
-		"flip": _draw_flip(q)
 		"gate": _draw_gate(q)
 		"piece": _draw_piece(q)
 	if tr_hold:
@@ -3606,39 +3585,6 @@ func tr_shake(q: float, at: float, amp: float) -> Vector2:
 		return Vector2.ZERO
 	var k := amp * (1.0 - r)
 	return Vector2(roundf(sin(q * 0.11) * k), roundf(cos(q * 0.083) * k * 0.6))
-
-# --- 체스판 칸 뒤집기 ---
-func _draw_flip(q: float) -> void:
-	var vp := curtain.size
-	var nx := int(ceilf(vp.x / TR_CELL))
-	var ny := int(ceilf(vp.y / TR_CELL))
-	var opening := q >= tr_cover
-	var qq := q - tr_cover if opening else q
-	for j in ny:
-		for i in nx:
-			var p := Vector2(i * TR_CELL, j * TR_CELL)
-			var d := (p + Vector2(TR_CELL, TR_CELL) / 2).distance_to(tr_org) / TR_CELL
-			var r := clampf((qq - d * TR_WAVE) / TR_FLIP, 0.0, 1.0)
-			# 덮을 땐 0→1 (칸이 뒤집혀 나타남), 걷을 땐 1→0 (다시 뒤집혀 사라짐)
-			var s := r if not opening else 1.0 - r
-			if s <= 0.0:
-				continue
-			# 카드처럼 가로로 납작해졌다 펴짐: 폭을 정수로 맞춤
-			var w := roundf(TR_CELL * s)
-			if w < 2:
-				continue
-			var x := p.x + roundf((TR_CELL - w) / 2)
-			var dark := (i + j) % 2 == 0
-			var col := TR_DARK if dark else TR_LIGHT
-			if s < 0.999:
-				col = col.lightened(0.25 * (1.0 - s))   # 뒤집히는 중엔 옆면이 빛을 받음
-			curtain.draw_rect(Rect2(x, p.y, w, TR_CELL), col)
-			if s >= 0.999:
-				# 칸 테두리 한 점 (아래·오른쪽 어둡게, 위·왼쪽 밝게) 로 돌판 느낌
-				curtain.draw_rect(Rect2(x, p.y, w, 1), col.lightened(0.12))
-				curtain.draw_rect(Rect2(x, p.y + TR_CELL - 1, w, 1), col.darkened(0.35))
-				if not dark:
-					curtain.draw_rect(Rect2(x + 13, p.y + 13, 4, 4), col.darkened(0.2))
 
 # --- 왕궁 성문 ---
 # off 만큼 밀린 자리에 성문을 그림. 문짝은 화면 가운데, 가로대는 화면 맨 아래에 맞춰서
@@ -4510,7 +4456,7 @@ func build_title() -> void:
 		"힌트 없이 첫 시도에 성공하면 별 +1",
 		"목표 개수 이내로 깨면 별 1개 추가",
 		"스테이지마다 첫 힌트 무료",
-	], func(): go(func(): show_screen("themes")), "stage")
+	], func(): go(func(): show_screen("themes"), "gate"), "stage")
 	mode_card(hb, "도전", "무작위 8판\n뒤 보스전", [
 		"무작위 8판 후 보스 등장",
 		"남은 적마다 체력 1 감소 (보스는 3)",

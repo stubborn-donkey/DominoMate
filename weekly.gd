@@ -217,7 +217,7 @@ func open(e: Dictionary, placed: Array) -> void:
 	arena.game.go(func():
 		arena.start(false)
 		arena.put_back(placed)
-		arena.game.ui())
+		arena.game.ui(), "piece")
 
 # ----- 미리 해 보기: 아레나의 "코드 입력"에 "위클리 3" 이라고 쓰면 3주차 맵이 열림. 기록은 안 남음 -----
 # 만드는 사람이 난이도를 보려는 것이라, 게임 주인의 계정이나 개발자 모드에서만 됨
