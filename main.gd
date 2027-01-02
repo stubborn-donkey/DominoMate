@@ -2988,29 +2988,6 @@ func slab_px(x,y,w,h,c):
 	px(x-w/2+2,y-h/2+2,w-4,h-4,c)
 	px(x-w/2,y-h/2+5,w,h-10,c)
 
-func reeds(x,y):
-	for j in 3:
-		var h = [13,21,16][j]
-		px(x+4*j,y-h,2,h,"588644")
-		px(x+4*j,y-h,1,h,"bbca60")
-		px(x+4*j-1,y-h-5,4,8,"854524")
-		px(x+4*j-1,y-h-5,3,6,"eda749")
-	for j in 4:
-		px(x-4+j,y-10+2*j,2,6,"8cad4e")
-		px(x+13-j,y-10+2*j,2,6,"658c3a")
-
-func lotus(x,y,flower):
-	slab_px(x,y+2,22,11,"0e4451")
-	slab_px(x,y,22,11,"40915d")
-	px(x-7,y-5,12,2,"93bf57")
-	px(x+5,y,6,2,"17576b")
-	if flower:
-		px(x-5,y-6,10,5,"d45b8c")
-		px(x-2,y-10,4,8,"ffb5bf")
-		px(x-6,y-8,3,4,"fff2d3")
-		px(x+3,y-8,3,4,"fff2d3")
-		px(x-2,y-5,4,3,"ffd773")
-
 func pillar(x,y,h):
 	slab_px(x,y+3,24,10,"0f4457")
 	px(x-10,y-4,20,8,"37394d")
@@ -3028,7 +3005,7 @@ const REGIONS={
 	"elec":["1e2638","293449","6c7589","9aaec0","35626b","78cacf"],
 	"lava":["542338","762f35","443546","a87a69","864233","e77943"],
 	"mix":["281e39","352747","932a48","ffbd56","8b304f","ffd675"],
-	"pond":["18466a","1b5074","ae683c","ffc36d","537b71","bfd8ac"]}
+	"pond":["1d5f97","2a72ab","b0a48f","e6dabf","537b71","bfd8ac"]}
 func evergreen(x,y):
 	slab_px(x,y,24,9,"304637")
 	px(x-2,y-12,5,13,"643c2e")
@@ -3163,45 +3140,89 @@ func landscape():
 				px(x+6,13,4,7,"ffd172")
 	if cur_theme!="tutorial": arch()
 
+# 침수된 정원: 물에 잠긴 바둑판 돌길 위로 분수, 화단, 무너진 아치만 드러남
+func planter(x,y,w,bloom):
+	px(x-1,y+2,w+2,11,"123c5a")
+	px(x,y,w,10,"6f6a78")
+	px(x,y,w,3,"c9bda6")
+	px(x+2,y-4,w-4,5,"4f7f4b")
+	for i in range(0,w-6,6):
+		px(x+3+i,y-7-(i*5)%4,6,5,"6f9f4f" if (i/6)%2 else "88b257")
+		if bloom and i%12==0: px(x+5+i,y-9-(i*5)%4,3,3,"ffd35a")
+
+func fountain(x,y):
+	var t=clock*.001
+	for j in 3:   # 둘레로 번지는 물결
+		var q=fmod(t*.45+j/3.,1.)
+		var half=26+roundi(18*q)
+		for side in [-1,1]: px(x+side*half-3,y+5,6,1,"8fd4f2" if q<.5 else "3f8fc0")
+		px(x-half*.5,y+12+roundi(5*q),half,1,"5fb0dc" if q<.5 else "2f78a8")
+	slab_px(x,y+5,54,19,"123c5a")
+	slab_px(x,y+2,50,17,"6f6a78")
+	slab_px(x,y-1,50,13,"c9bda6")
+	slab_px(x,y-1,42,8,"3fa4e6")
+	px(x-4,y-22,8,22,"8c8790")
+	px(x-4,y-22,3,22,"c9bda6")
+	slab_px(x,y-22,26,8,"8c8790")
+	slab_px(x,y-24,26,6,"d9cdb4")
+	px(x-9,y-25,18,2,"7fd0ff")
+	px(x+17,y-5,9,6,"123c5a")   # 깨진 테두리
+	for j in 6:
+		var q=fmod(t*1.1+j*.37,1.)
+		var side=-1 if j%2 else 1
+		px(x+side*(6+8*q),y-27+roundi(-14*q+36*q*q),2,3,"c9efff")
+
 func pond_scene():
-	px(0,0,440,196,"18466a")
-	for y in 14:
-		for x in 15:
-			var dx = (x*31+y*13)%440
-			var dy = y*14 + (x*37+y*13)%10
-			px(dx,dy,16+(x*13+y)%19,5,"1b5074")
-			if (x+y)%3==0:
-				px(dx+round(2*sin(clock*.002+x)),dy,5+(x*y)%9,1,"418ba2")
-				px(dx+10,dy-2,3,1,"639bac")
-	for x in 44:
-		var depth = roundi(6+4*sin(x*.6)+5*cos(x*.29))
+	px(0,0,440,196,"1d5f97")
+	for j in 9:   # 물속으로 비치는 바둑판 돌바닥
+		for i in 19:
+			if (i*7+j*5)%11==0: continue   # 떠내려가고 없는 돌
+			var wobble=roundi(1.2*sin(clock*.0015+j*.9+i*.3))
+			px(i*24-8+wobble,j*23-4,22,21,"2a72ab" if (i+j)%2 else "195487")
+	for y in 13:   # 수면의 반짝이는 물살
+		for x in 11:
+			var dx=(x*47+y*23)%440
+			var dy=y*15+(x*11)%9
+			if (x+y)%3: continue
+			px(dx+roundi(3*sin(clock*.002+x)),dy,9+(x*y)%11,1,"6fc3ee")
+			px(dx+14,dy+3,4,1,"a6e2fb")
+	# 위아래 둘레: 군데군데 무너진 정원 담
+	for i in 22:
+		var gone=(i*5)%7==0
 		for side in 2:
-			var d=maxi(1,depth+int(abs(x-22)*.4)-4)
-			for j in 4:
-				var h=maxi(0,d-[0,3,6,9][j])
-				px(x*10,0 if side==0 else 196-h,10,h,["112f47","345758","547741","91a552"][j])
-	for p in [[8,35],[414,27],[11,182],[417,176],[255,22]]:
-		reeds(p[0],p[1])
-	for p in [[16,65],[93,23],[185,100],[333,97],[317,181],[423,106],[184,172]]:
-		lotus(p[0],p[1],p[0]%2==0)
-	pillar(162,111,16)
-	pillar(240,108,14)
-	pillar(325,42,24)
-	# 왕의 수문
-	for x in [19,91]: pillar(x,150,54)
-	px(11,90,89,10,"39364c")
-	px(9,87,93,6,"998e86")
-	px(14,85,83,3,"d1b890")
-	px(18,85,22,4,"809745")
-	px(22,88,6,8,"51703d")
-	px(43,82,24,16,"524459")
-	px(45,83,20,12,"8f6851")
-	px(49,87,12,5,"ffc94c")
-	for x in [49,54,59]: px(x,84,2,5,"ffe480")
-	for x in [28,76]:
-		px(x,100,7,16,"762545")
-		px(x+1,100,5,13,"c54d45")
-		px(x,111,7,2,"ffc056")
+			if gone and side==i%2: continue
+			var y=0 if side==0 else 185
+			px(i*20,y,19,11,"4c4a5c" if i%2 else "5b586b")
+			px(i*20,y if side==0 else 185,19,3,"b9ad98" if i%2 else "a3988a")
+			if (i*3+side)%5==0: px(i*20+3,y+2,9,4,"5f8d4c")
+	for p in [[128,8,44,true],[262,6,32,false],[372,8,50,true],[120,183,38,false],[214,182,50,true],[338,183,44,false]]:
+		planter(p[0],p[1],p[2],p[3])
+	for p in [[146,98,18],[178,104,12],[292,101,16],[330,97,20],[420,94,16],[424,62,11],[8,62,12]]:   # 떠다니는 깨진 돌판
+		var bob=roundi(sin(clock*.0018+p[0]))
+		slab_px(p[0],p[1]+bob+3,p[2]+4,11,"123c5a")
+		slab_px(p[0],p[1]+bob,p[2],9,"857c84")
+		slab_px(p[0],p[1]+bob-1,p[2],6,"d1c5ad")
+	fountain(236,104)
+	# 왕 앞의 아치: 덩굴이 덮인 돌 기둥과 둥근 돌 테
+	for x in [19,91]:
+		px(x-11,143,22,7,"123c5a")
+		px(x-8,98,16,47,"6f6a78")
+		px(x-8,98,9,47,"a49b98")
+		px(x-5,98,3,47,"d9cdb4")
+		for y in [95,140]: px(x-10,y,20,5,"d9c9a9")
+	for j in 13:
+		var a=PI*(j+.5)/13.
+		var c=Vector2(55-36*cos(a),97-20*sin(a))
+		slab_px(c.x,c.y,13,12,"5d576a")
+		slab_px(c.x,c.y-1,11,9,"d9c9a9" if j%2==0 else "a49b98")
+	for p in [[14,92],[18,86],[24,81],[11,99],[13,108],[32,77],[95,96],[97,104]]:
+		px(p[0],p[1],8,6,"5f8d4c")
+		px(p[0]+1,p[1]-1,5,3,"8cb85a")
+	slab_px(55,80,18,15,"51485c")
+	slab_px(55,79,14,11,"2f7fc4")
+	px(49,80,12,4,"ffc94c")
+	for x in [49,54,59]: px(x,77,2,4,"ffe480")
+
 func roads():
 	var colors=REGIONS[cur_theme]
 	for k in range(1,lv_pos.size()):
@@ -3237,7 +3258,7 @@ func roads():
 			px(p.x-w/2,p.y-h/2,w,2,colors[3] if cleared_path else "93818a")
 			if cur_theme=="elec":
 				px(p.x-2,p.y-2,4,4,"ffda61" if cleared_path else "192931")
-			elif cur_theme=="pond": px(p.x-1,p.y-h/2+3,2,2,"543848")
+			elif cur_theme=="pond": px(p.x-w/2+(j*5)%maxi(1,w-4),p.y+1,4,1,"6f6a78")   # 돌판의 금
 	if tiles_t < TILE_FALL and tiles_shown():   # 떨어지는 칸 밑 그림자: 가까워질수록 커지고 진해짐
 		var near := tile_down()
 		for p in lv_pos:
@@ -5999,7 +6020,7 @@ func _input(ev: InputEvent) -> void:
 	if cinematic != null:
 		get_viewport().set_input_as_handled()
 		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel"):
-			cinematic.finish()
+			cinematic.tap()
 		return
 	if theme_reveal:
 		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("ui_accept") or (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):

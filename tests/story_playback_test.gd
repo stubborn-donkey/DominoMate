@@ -50,6 +50,11 @@ func run():
 		assert(game.story and game.story.key==expected)
 		var tap=InputEventScreenTouch.new()
 		tap.pressed=true
+		for i in 15: await process_frame
+		game._input(tap)
+		game._input(tap)
+		assert(game.story and game.story.asking())
+		for i in 15: await process_frame
 		game._input(tap)
 		assert(game.story==null)
 		for i in 50: await process_frame

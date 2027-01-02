@@ -7,11 +7,11 @@ const PIC := Vector2(136, 64)
 const FRAMES := 36                 # 모형 움직임 한 바퀴 (10fps, 3.6초)
 const CELL := Vector2(272, 128)    # 그림 한 칸
 const FOOT := Vector2(68, 44)      # 그림 속 땅의 한가운데 (판에 닿는 자리)
-const NEAR := 3.1                  # 맨 앞 땅의 크기
-const DEEP := 5.0                  # 클수록 뒤쪽이 더 작고 멀어 보임
-const RADIUS := 505.0
-const HORIZON := 60.0              # 판이 아득히 멀어지면 닿는 높이
-const DROP := 117.0                # 그 높이에서 맨 앞 땅까지의 거리
+const NEAR := 2.5                  # 맨 앞 땅의 크기
+const DEEP := 4.4                  # 클수록 뒤쪽이 더 작고 멀어 보임
+const RADIUS := 425.0
+const HORIZON := 62.0              # 판이 아득히 멀어지면 닿는 높이
+const DROP := 114.0                # 그 높이에서 맨 앞 땅까지의 거리
 const STEP_PX := 150.0             # 한 칸 돌리는 데 끄는 거리
 const TAP_PX := 7.0
 

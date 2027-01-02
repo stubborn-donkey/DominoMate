@@ -812,6 +812,9 @@ msgstr "%s stars"
 msgid "도전 단계"
 msgstr "Challenge"
 
+msgid "한 번 더 탭하여 건너뛰기"
+msgstr "Tap again to skip"
+
 msgid "탭하여 건너뛰기"
 msgstr "Tap to skip"
 

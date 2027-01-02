@@ -39,6 +39,10 @@ func run() -> void:
 	await wait(75)
 	await snap("2")
 	await tap(Vector2(200, 120))
+	assert(g.story != null, "첫 탭은 안내만")
+	await wait(15)
+	await snap("ask")
+	await tap(Vector2(200, 120))
 	await wait(2)
 	assert(g.story == null and g.help.visible and g.title.visible, "건너뛰면 가이드로")
 	for page in range(1, 7):

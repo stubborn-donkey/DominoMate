@@ -12,6 +12,10 @@ var callback: Callable
 var done := false
 var elapsed := 0.0
 var last_frame := -1
+# 실수로 넘기지 않게: 첫 탭은 안내만 띄우고, 안내가 떠 있는 동안 다시 누르면 건너뜀
+const ASK := 2.5
+const AGAIN := .35   # 이보다 빠른 연타나 터치와 함께 오는 마우스 신호는 세지 않음
+var asked := -10.0
 
 func begin(owner_game, film: String, after: Callable) -> void:
 	game = owner_game
@@ -72,6 +76,9 @@ func make_lines() -> Array:
 	return [[FRAMES[key]-111,FRAMES[key]-13,line[key]]]
 
 func draw_caption() -> void:
+	if asking():
+		var left := ASK - (elapsed - asked)
+		captions.draw_string(FONT,Vector2(0,22),tr("한 번 더 탭하여 건너뛰기"),HORIZONTAL_ALIGNMENT_RIGHT,468,12,Color(1,.945,.8,minf(1.,left*3.)))
 	for cue in lines:
 		if last_frame < cue[0] or last_frame >= cue[1]: continue
 		var a := smoothstep(cue[0],cue[0]+9,last_frame)*(1.-smoothstep(cue[1]-10,cue[1],last_frame))
@@ -86,10 +93,20 @@ func _process(delta: float) -> void:
 	if player.paused: return
 	elapsed += delta
 	var frame := int(player.stream_position*30.)
-	if frame != last_frame:
+	if frame != last_frame or asked >= 0.:
 		last_frame = frame
 		captions.queue_redraw()
 	if frame >= FRAMES[key] or elapsed > FRAMES[key]/30.+1.: finish()
+
+func asking() -> bool:
+	return elapsed - asked < ASK
+
+func tap() -> void:
+	if done or elapsed < AGAIN: return
+	if not asking():
+		asked = elapsed
+		captions.queue_redraw()
+	elif elapsed - asked >= AGAIN: finish()
 
 func close() -> void:
 	done = true

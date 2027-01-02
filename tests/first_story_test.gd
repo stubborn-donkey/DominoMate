@@ -24,7 +24,10 @@ func run() -> void:
 	assert(game.story != null and not game.visit_on)
 	var tap := InputEventScreenTouch.new()
 	tap.pressed = true
-	game._input(tap)
+	for n in 2:   # 첫 탭은 안내만, 두 번째에 건너뜀
+		for j in 15: await process_frame
+		assert(game.story != null)
+		game._input(tap)
 	assert(game.story == null and game.visit_on and game.map.doms.is_empty())
 	assert(game.first_step().cell == Vector2i(1,1))
 	game.click_cell(2,1,null)

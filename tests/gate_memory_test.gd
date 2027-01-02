@@ -45,7 +45,11 @@ func run() -> void:
 	game.select_theme("normal")
 	var touch := InputEventScreenTouch.new()
 	touch.pressed=true
+	for j in 15: await process_frame
 	game._input(touch)
+	game._input(touch)   # 연타는 한 번으로 셈
+	assert(game.gate_memory and game.gate_memory.asking())
+	for j in 15: await process_frame
 	game._input(touch)
 	for j in 45: await process_frame
 	assert(game.gate_memory==null and game.screen=="levels")
