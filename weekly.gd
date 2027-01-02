@@ -262,7 +262,7 @@ func keep() -> void:
 		layout = placed
 		save()
 
-# 소유자 전용 검증. 저장 경로는 표시 주차 그대로 1부터 시작한다.
+# 소유자 전용: 컴퓨터가 찾은 정답 보기. 정말 전멸하고 점수가 맞는지 다시 확인한 뒤에 보여 준다.
 var reading_answer := false
 
 static func checked_answer(w: int, data: Dictionary) -> Array:
@@ -281,7 +281,8 @@ func show_answer(w: int) -> void:
 	var user = g.account
 	if reading_answer or not user.is_owner or g.test_session: return
 	reading_answer = true
-	var r: Dictionary = await user.authed(user.docs() + "/weeklyAnswers/" + str(w+1), HTTPClient.METHOD_GET)
+	var m := info(w)   # 정답은 맵을 만들 때 events 에 함께 넣어 둠. events 는 규칙상 주인만 읽음
+	var r: Dictionary = await user.authed(user.docs() + "/events/weekly_answer_%s_%d" % [m.id, m.par], HTTPClient.METHOD_GET)
 	reading_answer = false
 	if not user.is_owner or g.screen != "arena" or g.tr_t0 >= 0: return
 	if r.code != 200 or not r.data is Dictionary:
