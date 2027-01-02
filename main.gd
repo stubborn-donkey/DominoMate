@@ -568,7 +568,7 @@ func start_game() -> void:
 	if modal.visible or tr_t0 >= 0: return
 	var enter := func():
 		close_modal()
-		go(func(): show_screen("intro"), "box")
+		go(func(): show_screen("intro"), "gate")
 	if agreed(): enter.call()
 	else: ask_terms(enter, enter)
 
@@ -3396,14 +3396,19 @@ func refresh_themes() -> void:
 # =====================================================================
 # 화면 전환 (저주받은 보드게임 컨셉), 세 가지:
 #  "flip"  평소: 누른 곳부터 체스판 칸이 물결처럼 뒤집히며 덮었다가, 다시 뒤집히며 새 화면이 드러남
-#  "box"   Game Start: 낡은 보드게임 상자 뚜껑이 '쿵' 닫혔다가 위로 열림
+#  "gate"  Game Start: 미노킹 무늬가 달린 왕궁 철창이 '쿵' 내려왔다가 다시 끌려 올라감
 #  "piece" 스테이지 입장: 거대한 체스말 그림자가 화면 쪽으로 '쿵' 쓰러져 덮고, 먼지가 걷히며 판이 나타남
 # 공통 흐름: 덮기(tr_cover ms) → 다음 화면으로 바꾸기(cb) → 걷기(tr_open ms)
 # =====================================================================
 const TR_CELL := 30.0            # 체스판 한 칸 크기 (480x270 화면이 16x9칸)
 const TR_FLIP := 110.0           # 칸 하나가 뒤집히는 시간(ms)
 const TR_WAVE := 16.0            # 물결이 한 칸 퍼지는 데 걸리는 시간(ms)
-const TR_FALL := 400.0           # 상자 뚜껑이 화면 위 바깥에서 떨어져 닫히는 시간(ms)
+const TR_FALL := 420.0           # 성문이 화면 위 바깥에서 떨어져 닫히는 시간(ms)
+const TR_HEAVE := 150.0          # 다시 열릴 때 먼저 '덜컹' 하고 조금 들리는 시간(ms)
+const GATE_RAIL := 30.0          # 성문 아래 가로대 높이. 그 밑은 바닥에 박히는 창살 끝
+const GATE_DARK := Color(0.02, 0.012, 0.035)   # 창살 사이의 어둠
+const GATE_ART := preload("res://art/title/gate.png")           # tools/title/make_gate.py 로 만듦
+const GATE_RAIL_ART := preload("res://art/title/gate_rail.png")
 const TR_DARK := Color(0.10, 0.075, 0.06)
 const TR_LIGHT := Color(0.24, 0.18, 0.13)
 const TR_GOLD := Color(0.66, 0.52, 0.30)
@@ -3434,9 +3439,9 @@ func go(cb: Callable, kind := "flip") -> void:
 				far = maxf(far, tr_org.distance_to(c) / TR_CELL)
 			tr_cover = far * TR_WAVE + TR_FLIP
 			tr_open = tr_cover
-		"box":
-			tr_cover = TR_FALL + 180.0     # 떨어져 닫힘 + 쿵 하고 잠깐 멈춤
-			tr_open = 420.0
+		"gate":
+			tr_cover = TR_FALL + 320.0     # 떨어져 닫힘 + 쿵 하고 잠깐 멈춤 (문장이 보일 만큼)
+			tr_open = 620.0
 		"piece":
 			tr_cover = 520.0 + 140.0
 			tr_open = 650.0
@@ -3512,6 +3517,7 @@ func build_curtain() -> void:
 	curtain = Control.new()
 	curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	curtain.visible = false
+	curtain.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # 성문 그림의 도트를 또렷하게
 	curtain.draw.connect(_draw_curtain)
 	layer.add_child(curtain)
 
@@ -3538,8 +3544,8 @@ func update_curtain() -> void:
 				for i in 3:
 					if q > tr_cover + 40 + i * tr_open / 4.0:
 						tr_sound("o%d" % i, func(): sfx.play("domino", -10.0, 1.25 - i * 0.06))
-		"box":
-			if q > TR_FALL - 210:   # 소리 파일의 '쿵'이 0.2초쯤 뒤에 나서 미리 틀어 뚜껑 닫히는 때에 맞춤
+		"gate":
+			if q > TR_FALL - 210:   # 소리 파일의 '쿵'이 0.2초쯤 뒤에 나서 미리 틀어 문이 닿는 때에 맞춤
 				tr_sound("thud", tr_thud)
 			if q > tr_cover + 60:
 				tr_sound("creak", func(): sfx.play("creak", -8.0, 1.1))
@@ -3570,7 +3576,7 @@ func _draw_curtain() -> void:
 	var q := clock - tr_t0
 	match tr_kind:
 		"flip": _draw_flip(q)
-		"box": _draw_box(q)
+		"gate": _draw_gate(q)
 		"piece": _draw_piece(q)
 	if tr_hold:
 		_draw_loading(tr_hold_ms)
@@ -3641,60 +3647,57 @@ func _draw_flip(q: float) -> void:
 				if not dark:
 					curtain.draw_rect(Rect2(x + 13, p.y + 13, 4, 4), col.darkened(0.2))
 
-# --- 보드게임 상자 뚜껑 ---
-func _draw_lid(r: Rect2) -> void:
-	var o := Color(0.05, 0.035, 0.03)
-	curtain.draw_rect(r, o)
-	var inner := r.grow(-3)
-	curtain.draw_rect(inner, Color(0.20, 0.13, 0.09))
-	# 닳은 결: 가로 줄무늬 몇 개
-	for k in ceili((inner.size.y - 14) / 28):
-		var y := inner.position.y + 14 + k * 28
-		curtain.draw_rect(Rect2(inner.position.x, y, inner.size.x, 1), Color(0.16, 0.10, 0.07))
-	# 금색 테두리 띠와 모서리 쇠장식
-	curtain.draw_rect(Rect2(inner.position + Vector2(8, 8), inner.size - Vector2(16, 16)), TR_GOLD, false, 2)
-	curtain.draw_rect(Rect2(inner.position + Vector2(13, 13), inner.size - Vector2(26, 26)), TR_GOLD.darkened(0.5), false, 1)
-	for c in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
-		var cp: Vector2 = inner.position + (inner.size - Vector2(18, 18)) * c
-		curtain.draw_rect(Rect2(cp, Vector2(18, 18)), Color(0.36, 0.30, 0.24))
-		curtain.draw_rect(Rect2(cp + Vector2(7, 7), Vector2(4, 4)), Color(0.12, 0.10, 0.08))
-	# 가운데: 체스판 문양 + 제목
-	var mid := r.get_center()
-	for j in 4:
-		for i in 4:
-			var cc := TR_GOLD if (i + j) % 2 == 0 else Color(0.12, 0.08, 0.06)
-			curtain.draw_rect(Rect2(mid + Vector2(-24 + i * 12, -88 + j * 12), Vector2(12, 12)), cc)
-	var font: Font = font_bold
-	for k in 2:
-		var txt: String = ["Domino", "Mate"][k]
-		var fs := 36
-		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var pos := Vector2(roundf(mid.x - tw / 2), roundf(mid.y + 2 + k * 40))
-		curtain.draw_string(font, pos + Vector2(0, 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.8))
-		curtain.draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, TR_GOLD.lightened(0.2))
-
-func _draw_box(q: float) -> void:
+# --- 왕궁 성문 ---
+# off 만큼 밀린 자리에 성문을 그림. 문짝은 화면 가운데, 가로대는 화면 맨 아래에 맞춰서
+# 어떤 화면 비율에서도 문장은 가운데에, 가로대는 바닥에 옴
+func _draw_gate_at(off: Vector2) -> void:
 	var vp := curtain.size
-	var full := Rect2(Vector2(-6, -6), vp + Vector2(12, 12))
+	var bottom := vp.y - GATE_RAIL + off.y
+	var at := ((vp - GATE_ART.get_size()) / 2).floor() + off
+	# 문짝에서 가로대보다 아래로 나온 부분은 잘라 냄
+	var h := clampf(bottom + 2 - at.y, 0.0, GATE_ART.get_height())
+	curtain.draw_texture_rect_region(GATE_ART, Rect2(at, Vector2(GATE_ART.get_width(), h)), Rect2(0, 0, GATE_ART.get_width(), h))
+	curtain.draw_texture(GATE_RAIL_ART, Vector2(at.x, bottom))
+
+func _draw_gate(q: float) -> void:
+	var vp := curtain.size
+	var far := vp.y + 24.0   # 창살 끝까지 화면 위로 다 숨는 거리
 	if q < TR_FALL:
-		# 화면 위 바깥에서 시작해 점점 빠르게 떨어져 닫힘 + 아래 그림자가 짙어짐
+		# 화면 위 바깥에서 점점 빠르게 떨어짐. 창살 사이로 보이는 뒤 화면은 점점 어두워짐
 		var r := q / TR_FALL
 		var e := r * r
-		curtain.draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.55 * e))
-		_draw_lid(Rect2(full.position - Vector2(0, roundf(full.size.y * (1.0 - e))), full.size))
+		curtain.draw_rect(Rect2(Vector2.ZERO, vp), Color(GATE_DARK, 0.7 * e))
+		_draw_gate_at(Vector2(0, -roundf(far * (1.0 - e))))
 	elif q < tr_cover:
-		var sh := tr_shake(q, TR_FALL, 4)
-		_draw_lid(Rect2(full.position + sh, full.size))
-		# 쿵 할 때 가장자리에서 먼지가 퍼짐
-		_draw_dust(q - TR_FALL, vp, 0.6)
+		# 창살 사이가 완전히 캄캄해진 뒤에야 다음 화면으로 바뀌어서, 바뀌는 순간이 안 보임
+		curtain.draw_rect(Rect2(Vector2.ZERO, vp), Color(GATE_DARK, minf(0.7 + 0.3 * (q - TR_FALL) / 180.0, 1.0)))
+		_draw_gate_at(tr_shake(q, TR_FALL, 5))
+		_draw_dust(q - TR_FALL, vp, 1.0)
+		_draw_sparks(q - TR_FALL, vp)
 	else:
-		# 뚜껑이 위로 열리며 살짝 기울어짐
-		var r2 := clampf((q - tr_cover) / tr_open, 0.0, 1.0)
-		var e2 := r2 * r2
-		curtain.draw_rect(Rect2(Vector2.ZERO, vp), Color(0, 0, 0, 0.55 * (1.0 - r2)))
-		curtain.draw_set_transform(Vector2(0, roundf(-vp.y * 1.15 * e2)), -0.12 * e2, Vector2.ONE)
-		_draw_lid(full)
-		curtain.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		# 사슬에 걸려 '덜컹' 조금 들렸다가, 단숨에 위로 끌려 올라감
+		var t := q - tr_cover
+		var up := 10.0 * (1.0 - pow(1.0 - clampf(t / (TR_HEAVE * 0.6), 0.0, 1.0), 3.0))
+		if t > TR_HEAVE:
+			var r2 := clampf((t - TR_HEAVE) / (tr_open - TR_HEAVE), 0.0, 1.0)
+			up += (far - 10.0) * r2 * r2 * (1.6 - 0.6 * r2)
+		curtain.draw_rect(Rect2(Vector2.ZERO, vp), Color(GATE_DARK, 1.0 - clampf(t / (tr_open * 0.8), 0.0, 1.0)))
+		_draw_gate_at(Vector2(0, -roundf(up)))
+		_draw_dust(q - TR_FALL, vp, 1.0)
+
+# 쇠가 돌바닥을 칠 때 튀는 불똥: 창살이 박힌 자리에서 위로 튀었다 떨어짐
+func _draw_sparks(t: float, vp: Vector2) -> void:
+	var r := t / 300.0
+	if r >= 1.0:
+		return
+	for k in 26:
+		var h1 := fposmod(sin(k * 17.137) * 43758.5453, 1.0)
+		var h2 := fposmod(sin(k * 53.711) * 12543.137, 1.0)
+		var x := vp.x / 2 + (floorf(h1 * 24.0) - 11.5) * 24.0 + (h2 - 0.5) * 70.0 * r
+		var y := vp.y - (70.0 + 90.0 * h2) * r + 130.0 * r * r
+		var sz := 3.0 if r < 0.35 else (2.0 if r < 0.7 else 1.0)
+		var col := Color("ffec9e") if r < 0.3 else (Color("f4c43d") if r < 0.65 else Color("c4582c"))
+		curtain.draw_rect(Rect2(Vector2(x, y).round(), Vector2(sz, sz)), col)
 
 # 먼지: 화면 아래쪽에서 도트 알갱이가 퍼지며 사라짐 (같은 순서로 나오게 정해진 난수)
 func _draw_dust(t: float, vp: Vector2, amount: float) -> void:
