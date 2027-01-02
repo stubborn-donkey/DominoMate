@@ -3111,7 +3111,7 @@ msgid "불이 닿으면 이어진 석탄으로 확산"
 msgstr "Fire spreads to linked coal"
 
 msgid "석탄 옆 말"
-msgstr "Next to it"
+msgstr "Near coal"
 
 msgid "함께 불 피해"
 msgstr "Pieces take fire damage"
@@ -3159,7 +3159,7 @@ msgid "같은 속성으로 공격하면 피해 0"
 msgstr "Same element deals 0 damage"
 
 msgid "이어진 낙뢰 자국과 젖은 칸을 따라 이동"
-msgstr "Follows scars and wet tiles"
+msgstr "Follows lightning scars and wet tiles"
 
 msgid "메뉴에서 정답 칸 하나씩 확인"
 msgstr "Shows one correct spot"
@@ -3246,7 +3246,7 @@ msgid "미노킹  「첫 도미노는 네가 밀어 줘.」"
 msgstr "Mino King  “Give the first domino a push.”"
 
 msgid "체스킹이 쓰러지자 저주가 풀렸다."
-msgstr "The King fell, and the curse was broken."
+msgstr "The Chess King fell, and the curse broke."
 
 msgid "도미노와 체스 말은 다시 나란히 섰다."
 msgstr "Dominoes and chess pieces stood together again."
@@ -3318,7 +3318,7 @@ msgid "스테이지 기록 초기화, 왕실 훈련장 1부터"
 msgstr "Progress reset to Royal Yard 1"
 
 msgid "왕실 훈련장부터 테마별 퍼즐 진행"
-msgstr "Start in the Royal Yard"
+msgstr "Theme puzzles, from the Royal Yard on"
 
 msgid "물 도미노로 물길을 건너 봐"
 msgstr "Cross the water with a water domino."
